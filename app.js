@@ -5694,7 +5694,7 @@ const LIVE_SRC={
   mail:{server:'Gmail',tool:'search_threads',every:10*60e3,input:()=>({query:'newer_than:7d -category:promotions -category:social (u-bordeaux OR moodle OR toeic OR etsglobal OR zoom)',pageSize:15}),on:p=>{ LIVE.mail=parseMail(p); }},
   docs:{server:'Google Drive',tool:'search_files',every:30*60e3,input:()=>({query:"mimeType = 'application/vnd.google-apps.document' and modifiedTime > '2026-08-15T00:00:00Z'",pageSize:80,excludeContentSnippets:true}),on:p=>{ LIVE.docs=parseDocs(p); }},
 };
-if(window.QG_P){ delete LIVE_SRC.hyp; LIVE_SRC.mail.input=()=>({query:'newer_than:7d -category:promotions -category:social -category:forums -category:updates',pageSize:15}); if(!QG_P.modules.google){ delete LIVE_SRC.cal; delete LIVE_SRC.mail; delete LIVE_SRC.docs; } }
+if(window.QG_P){ delete LIVE_SRC.hyp; LIVE_SRC.mail.input=()=>({query:'newer_than:7d -category:promotions -category:social -category:forums -category:updates',pageSize:15}); if(!QG_P.modules.google){ delete LIVE_SRC.cal; delete LIVE_SRC.mail; delete LIVE_SRC.docs; } if(QG_P.cal==='ics'&&QG_P.ics){ LIVE_SRC.cal={server:'ICS',tool:'list_events',every:15*60e3,input:()=>({url:QG_P.ics,startTime:today,days:15}),on:p=>{ LIVE.cal=parseCal((p||{}).events,'cal'); }}; } }
 const LIVE_UN={}, LIVE_RETRY={}, LIVE_PERM={};
 function watchSrc(k){ const s=LIVE_SRC[k]; if(LIVE_UN[k]){ try{ LIVE_UN[k](); }catch(e){} delete LIVE_UN[k]; }
   try{ LIVE_UN[k]=MCP.watchTool(s.server,s.tool,s.input(),ev=>{
