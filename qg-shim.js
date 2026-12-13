@@ -6,42 +6,99 @@ const CFG = window.QG_CONFIG;
 const sb = supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth:{ persistSession:true, autoRefreshToken:true } });
 window.QG_SB = sb;
 
-/* ---------- connexion : « Qui es-tu ? » ---------- */
-let sessionReady;
+/* ---------- écran d'accueil : profils + classement, puis connexion par mot de passe ---------- */
+let sessionReady, curSession = null, entered = false;
 const ready = new Promise(r => sessionReady = r);
 const lsGet = (k, d) => { try{ const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; }catch(e){ return d; } };
 const lsSet = (k, v) => { try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} };
 const escH = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
-function loginScreen(){
+const DIVS0 = [['Bronze','🥉'],['Argent','🥈'],['Or','🥇'],['Saphir','💠'],['Rubis','♦️'],['Émeraude','💚'],['Améthyste','🔮'],['Diamant','💎']];
+const fhA = s => { const m = Math.round((s || 0) / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); };
+function monA(){ const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function enter(s){ if(entered) return; entered = true; try{ sessionStorage.setItem('qg.entered', '1'); }catch(e){} const l = document.getElementById('qgLogin'); if(l) l.remove(); sessionReady(s); }
+async function landing(){
   if(document.getElementById('qgLogin')) return;
-  const d = document.createElement('div'); d.id = 'qgLogin';
-  const profs = lsGet('qg.profiles', []);
-  d.innerHTML = '<div class="qgl-box"><h1>Le QG</h1><p>Qui es-tu ?</p><div class="qgl-profs">'
-    + profs.map((p, i) => '<button class="qgl-prof" data-i="' + i + '"><span>' + escH((p.name || '?')[0].toUpperCase()) + '</span>' + escH(p.name || p.email) + '</button>').join('')
+  const d = document.createElement('div'); d.id = 'qgLogin'; document.body.appendChild(d);
+  let rows = [];
+  try{ const r = await sb.from('qg_league').select('owner,name,division,week,secs'); rows = r.data || []; }catch(e){}
+  const local = lsGet('qg.profiles', []), w = monA(), me = curSession && curSession.user;
+  const people = rows.map(r => ({ owner: r.owner, name: r.name, email: (local.find(p => p.owner === r.owner || p.name === r.name) || {}).email || '' }));
+  local.forEach(p => { if(!people.some(x => x.owner && x.owner === p.owner) && !people.some(x => !x.owner && x.email === p.email)) people.push({ owner: p.owner || '', name: p.name, email: p.email }); });
+  if(me) people.sort((a, b) => (b.owner === me.id) - (a.owner === me.id));
+  const rank = rows.map(r => ({ ...r, s: r.week === w ? r.secs : 0 })).sort((a, b) => b.division - a.division || b.s - a.s);
+  const byDiv = {}; rank.forEach(r => (byDiv[r.division] = byDiv[r.division] || []).push(r));
+  d.innerHTML = '<div class="qgl-box qgl-wide"><h1>Le QG</h1><p>Qui es-tu ?</p><div class="qgl-profs">'
+    + people.map((p, i) => '<button class="qgl-prof' + (me && p.owner === me.id ? ' qgl-me' : '') + '" data-i="' + i + '"><span>' + escH((p.name || '?')[0].toUpperCase()) + '</span>' + escH(p.name || p.email) + (me && p.owner === me.id ? '<em>▶ Entrer</em>' : '') + '</button>').join('')
     + '<button class="qgl-prof qgl-new" id="qglNew"><span>+</span>Nouveau profil</button></div>'
-    + '<div id="qglForm" hidden><p id="qglWho"></p><input id="qglMail" type="email" placeholder="ton@mail.fr" autocomplete="email"><button id="qglGo" class="qgl-main">Recevoir le lien de connexion</button></div>'
-    + '<p id="qglMsg"></p></div>';
-  document.body.appendChild(d);
-  const form = d.querySelector('#qglForm'), inp = d.querySelector('#qglMail'), go = d.querySelector('#qglGo'), msg = d.querySelector('#qglMsg'), who = d.querySelector('#qglWho');
-  const send = async email => {
-    if(!email) return; go.disabled = true; msg.textContent = 'Envoi…';
-    const { error } = await sb.auth.signInWithOtp({ email, options:{ emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } });
-    go.disabled = false;
-    msg.textContent = error ? 'Erreur : ' + error.message : 'C\'est envoyé à ' + email + '. Ouvre le lien du mail sur cet appareil.';
+    + '<div id="qglForm" hidden></div>'
+    + (rank.length ? '<div class="qgl-rank"><h3>🏆 Classement de la semaine</h3>' + Object.keys(byDiv).sort((a, b) => b - a).map(k => '<div class="qgl-div">' + DIVS0[k][1] + ' ' + DIVS0[k][0] + '</div>' + byDiv[k].map((r, i) => '<div class="qgl-rr' + (me && r.owner === me.id ? ' me' : '') + '"><b>' + (i + 1) + '</b><span>' + escH(r.name) + '</span><em>' + fhA(r.s) + '</em></div>').join('')).join('') + '</div>' : '')
+    + '</div>';
+  const form = d.querySelector('#qglForm');
+  const showForm = (p, isNew) => {
+    form.hidden = false;
+    form.innerHTML = '<p class="qgl-who">' + (isNew ? 'Crée ton profil' : 'Salut ' + escH(p.name) + ' !') + '</p>'
+      + '<input id="qglMail" type="email" placeholder="Ton adresse mail" autocomplete="email" value="' + escH(p && p.email || '') + '">'
+      + '<input id="qglPw" type="password" placeholder="' + (isNew ? 'Choisis un mot de passe (6 caractères min.)' : 'Mot de passe') + '" autocomplete="' + (isNew ? 'new-password' : 'current-password') + '">'
+      + '<button id="qglGo" class="qgl-main">' + (isNew ? 'Créer mon profil' : 'Se connecter') + '</button>'
+      + (isNew ? '' : '<button id="qglCode" class="qgl-link">Pas de mot de passe ou oublié ? Recevoir un lien par mail</button>')
+      + '<div id="qglCodeBox" hidden><input id="qglCodeIn" inputmode="numeric" autocomplete="one-time-code" placeholder="Code reçu par mail"><button id="qglCodeGo" class="qgl-main">Valider le code</button></div>'
+      + '<p id="qglMsg"></p>';
+    const $f = s => form.querySelector(s), msg = t => { $f('#qglMsg').textContent = t; };
+    const mail = () => $f('#qglMail').value.trim().toLowerCase();
+    if(!p || !p.email) setTimeout(() => $f('#qglMail').focus(), 30); else setTimeout(() => $f('#qglPw').focus(), 30);
+    $f('#qglGo').onclick = async () => {
+      const email = mail(), password = $f('#qglPw').value; if(!email || !password) return msg('Mets ton mail et ton mot de passe');
+      $f('#qglGo').disabled = true; msg('…');
+      if(curSession && curSession.user.email !== email){ await sb.auth.signOut(); curSession = null; }
+      const r = isNew ? await sb.auth.signUp({ email, password }) : await sb.auth.signInWithPassword({ email, password });
+      $f('#qglGo').disabled = false;
+      if(r.error){ const m = r.error.message || ''; return msg(/not confirmed/i.test(m) ? 'Confirme d\'abord ton mail : clique sur le lien reçu à l\'inscription.' : /invalid login/i.test(m) ? 'Mail ou mot de passe incorrect. Pas encore de mot de passe ? Demande un lien par mail juste en dessous.' : /already registered/i.test(m) ? 'Ce mail a déjà un profil : clique sur ton profil pour te connecter.' : /at least/i.test(m) ? 'Mot de passe trop court (6 caractères minimum)' : 'Erreur : ' + m); }
+      if(!r.data.session){ if(r.data.user) lsSet('qg.pwset.' + r.data.user.id, true); return msg('📩 Dernière étape : ouvre le mail de confirmation et clique sur le lien. Ensuite, reviens ici et connecte-toi avec ton mot de passe (sur iPhone, Mac…).'); }
+      lsSet('qg.pwset.' + r.data.session.user.id, true); curSession = r.data.session; enter(r.data.session);
+    };
+    $f('#qglPw').onkeydown = e => { if(e.key === 'Enter') $f('#qglGo').click(); };
+    if($f('#qglCode')) $f('#qglCode').onclick = async () => {
+      const email = mail(); if(!email) return msg('Mets ton mail');
+      msg('Envoi…');
+      const { error } = await sb.auth.signInWithOtp({ email, options:{ shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname } });
+      if(error) return msg(/rate limit/i.test(error.message) ? 'Trop de mails envoyés, réessaie dans un moment (limite du service de mail).' : 'Erreur : ' + error.message);
+      msg('📩 Lien envoyé à ' + email + '. Ouvre-le : il te connecte (dans Safari sur iPhone), puis le QG te fait choisir un mot de passe. Ensuite tu te connectes partout avec ce mot de passe.');
+    };
+    $f('#qglCodeGo').onclick = async () => {
+      const token = $f('#qglCodeIn').value.replace(/\s/g, ''); if(!token) return;
+      const { data, error } = await sb.auth.verifyOtp({ email: mail(), token, type: 'email' });
+      if(error) return msg('Code incorrect ou expiré');
+      curSession = data.session; enter(data.session);
+    };
   };
-  d.querySelectorAll('.qgl-prof[data-i]').forEach(bt => bt.onclick = () => { const p = profs[+bt.dataset.i]; form.hidden = false; who.textContent = 'Salut ' + (p.name || '') + ' !'; inp.value = p.email; send(p.email); });
-  d.querySelector('#qglNew').onclick = () => { form.hidden = false; who.textContent = 'Ton adresse mail (elle sert juste à te connecter) :'; inp.value = ''; msg.textContent = ''; inp.focus(); };
-  go.onclick = () => send(inp.value.trim());
-  inp.onkeydown = e => { if(e.key === 'Enter') go.click(); };
-  if(!profs.length) d.querySelector('#qglNew').click();
+  d.querySelectorAll('.qgl-prof[data-i]').forEach(bt => bt.onclick = () => {
+    const p = people[+bt.dataset.i];
+    if(me && p.owner === me.id){ enter(curSession); return; }
+    d.querySelectorAll('.qgl-prof').forEach(x => x.classList.toggle('on', x === bt)); showForm(p, false);
+  });
+  d.querySelector('#qglNew').onclick = () => { d.querySelectorAll('.qgl-prof').forEach(x => x.classList.remove('on')); d.querySelector('#qglNew').classList.add('on'); showForm(null, true); };
+  if(!people.length) d.querySelector('#qglNew').click();
 }
 sb.auth.getSession().then(({ data }) => {
-  if(data.session){ sessionReady(data.session); return; }
-  if(document.body) loginScreen(); else addEventListener('DOMContentLoaded', loginScreen);
+  curSession = data.session;
+  let again = false; try{ again = sessionStorage.getItem('qg.entered') === '1'; }catch(e){}
+  if(curSession && again){ enter(curSession); return; }
+  if(document.body) landing(); else addEventListener('DOMContentLoaded', landing);
 });
 sb.auth.onAuthStateChange((ev, s) => {
-  if(s){ const l = document.getElementById('qgLogin'); if(l) l.remove(); sessionReady(s); }
+  if(s) curSession = s;
+  if(ev === 'SIGNED_IN' && s && /type=magiclink|access_token/.test(location.hash + location.search)) enter(s); // retour par le lien du mail
 });
+/* mot de passe : pour ceux qui se connectaient par lien */
+window.QG_setPassword = (fromCode) => {
+  const d = document.createElement('div'); d.id = 'qgPw';
+  d.innerHTML = '<div class="qgl-box"><h1>🔑 Mot de passe</h1><p>' + (fromCode ? 'Choisis un mot de passe : la prochaine fois tu te connectes sans mail.' : 'Choisis ton mot de passe pour te connecter partout (iPhone, Mac…).') + '</p><input id="qpw1" type="password" autocomplete="new-password" placeholder="Nouveau mot de passe (6 caractères min.)"><input id="qpw2" type="password" autocomplete="new-password" placeholder="Encore une fois"><button class="qgl-main" id="qpwGo">Enregistrer</button><button class="qgl-link" id="qpwX">Plus tard</button><p id="qpwMsg"></p></div>';
+  document.body.appendChild(d);
+  const $p = s => d.querySelector(s);
+  $p('#qpwX').onclick = () => d.remove();
+  $p('#qpwGo').onclick = async () => { const a = $p('#qpw1').value, b = $p('#qpw2').value; if(a.length < 6) return $p('#qpwMsg').textContent = '6 caractères minimum'; if(a !== b) return $p('#qpwMsg').textContent = 'Les deux ne sont pas pareils';
+    const { error } = await sb.auth.updateUser({ password: a }); if(error) return $p('#qpwMsg').textContent = 'Erreur : ' + error.message; d.remove(); try{ lsSet('qg.pwset.' + (await uid()), true); }catch(e){} try{ QG_toast('🔑 Mot de passe enregistré'); }catch(e){} };
+};
 const uid = async () => (await ready).user.id;
 
 /* ---------- base de données (imite db de Claude) ---------- */
@@ -330,20 +387,22 @@ function onboarding(prev, done){
   };
   draw();
 }
-function rememberProfile(name, email){
-  const L = lsGet('qg.profiles', []).filter(p => p.email !== email); L.unshift({ name, email }); lsSet('qg.profiles', L.slice(0, 8));
+function rememberProfile(name, email, owner){
+  const L = lsGet('qg.profiles', []).filter(p => p.email !== email); L.unshift({ name, email, owner }); lsSet('qg.profiles', L.slice(0, 8));
 }
 function startApp(p, session){
   const P = p ? derive(p) : null; window.QG_P = P;
   const name = P ? P.name : 'Louis';
-  rememberProfile(name, session.user.email);
+  rememberProfile(name, session.user.email, session.user.id);
   document.title = 'Le QG de ' + name;
   const b = document.body; if(P){ b.classList.add('qgp'); if(!P.modules.ville) b.classList.add('qgp-noville'); if(!P.modules.notes) b.classList.add('qgp-nonotes'); }
   window.QG_EXTRA_ACTIONS = window.QG_EXTRA_ACTIONS || [];
   if(P) QG_EXTRA_ACTIONS.push(['Réglages','👤','Mon profil (matières, options)', () => onboarding(P.raw, np => setDoc('meta/profile', np).then(() => location.reload()))]);
-  QG_EXTRA_ACTIONS.push(['Réglages','🔁','Changer de profil', () => window.QG_logout()]);
+  QG_EXTRA_ACTIONS.push(['Réglages','🔁','Changer de profil', () => { try{ sessionStorage.removeItem('qg.entered'); }catch(e){} location.reload(); }]);
+  QG_EXTRA_ACTIONS.push(['Réglages','🔑','Mon mot de passe', () => window.QG_setPassword(false)]);
   if(P && !P.modules.google) gNeedAuth = false;
   lgStart(name);
+  if(!lsGet('qg.pwset.' + session.user.id, false)){ lsSet('qg.pwset.' + session.user.id, 'asked'); setTimeout(() => window.QG_setPassword(true), 5000); }
   const sc = document.createElement('script'); sc.src = 'app.js?v=' + (CFG.v || 1); document.body.appendChild(sc);
   if(P){
     const sel = ['.seg button[data-pane="toeic"]','.seg button[data-pane="avenir"]','div.pane[data-pane="toeic"]','div.pane[data-pane="avenir"]','#v8Toeic']

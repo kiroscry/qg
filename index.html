@@ -1,13 +1,20 @@
 <!doctype html><html><head><meta name="theme-color" content="#1b2a4a"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.png">
 <style>
-#qgLogin,#qgOnb{position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#1b2a4a,#3b2a6a);font:15px -apple-system,BlinkMacSystemFont,sans-serif;color:#111;padding:16px;box-sizing:border-box;overflow:auto}
-#qgLogin .qgl-box,#qgOnb .qo-box{background:#fff;border-radius:20px;padding:26px 24px;width:min(420px,100%);box-shadow:0 20px 60px rgba(0,0,0,.35);text-align:center;color:#111}
-#qgLogin h1{margin:0 0 6px;font-size:24px;color:#111} #qgLogin p{color:#555;margin:8px 0}
+#qgLogin,#qgOnb,#qgPw{position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#1b2a4a,#3b2a6a);font:15px -apple-system,BlinkMacSystemFont,sans-serif;color:#111;padding:16px;box-sizing:border-box;overflow:auto}
+#qgLogin .qgl-box,#qgOnb .qo-box,#qgPw .qgl-box{background:#fff;border-radius:20px;padding:26px 24px;width:min(420px,100%);box-shadow:0 20px 60px rgba(0,0,0,.35);text-align:center;color:#111}
+#qgLogin h1,#qgPw h1{margin:0 0 6px;font-size:24px;color:#111} #qgPw p{color:#555} #qgLogin p{color:#555;margin:8px 0}
 .qgl-profs{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin:14px 0}
 .qgl-prof{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 8px;border:1.5px solid #e3e5ee;border-radius:16px;background:#f7f8fc;color:#111;font:600 14px -apple-system,sans-serif;cursor:pointer}
 .qgl-prof span{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#3b5bdb;color:#fff;font-size:20px}
+#qgLogin{align-items:flex-start} #qgLogin .qgl-wide{width:min(520px,100%);margin:auto}
+.qgl-prof{position:relative} .qgl-prof.on{border-color:#3b5bdb;background:#eef1ff} .qgl-me{border-color:#3b5bdb} .qgl-me em{font-style:normal;font-size:12px;color:#3b5bdb}
+.qgl-who{font-weight:700;color:#111!important}
+.qgl-link{display:block;width:100%;margin-top:8px;border:0;background:none;color:#3b5bdb;font-size:13px;cursor:pointer;text-decoration:underline}
+.qgl-rank{margin-top:18px;text-align:left;border-top:1px solid #eceef5;padding-top:12px} .qgl-rank h3{margin:0 0 6px;font-size:16px;text-align:center}
+.qgl-div{font-weight:800;font-size:13px;color:#555;margin:10px 0 4px}
+.qgl-rr{display:grid;grid-template-columns:24px 1fr auto;gap:8px;padding:7px 10px;border-radius:10px;background:#f6f7fb;margin-bottom:4px;font-size:14px} .qgl-rr b{color:#888} .qgl-rr em{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums} .qgl-rr.me{background:#eef1ff;outline:1.5px solid #3b5bdb}
 .qgl-new span{background:#e3e5ee;color:#3b5bdb}
-#qgLogin input,#qgOnb input:not([type=checkbox]){width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #ccd;border-radius:10px;font-size:15px;margin:8px 0;background:#fff;color:#111}
+#qgLogin input,#qgPw input,#qgOnb input:not([type=checkbox]){width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #ccd;border-radius:10px;font-size:15px;margin:8px 0;background:#fff;color:#111}
 .qgl-main,.qo-next{width:100%;padding:11px;border:0;border-radius:10px;background:#3b5bdb;color:#fff;font-size:15px;font-weight:600;cursor:pointer}
 #qgOnb h2{margin:6px 0;font-size:21px} #qgOnb p{color:#555;margin:6px 0 10px}
 .qo-dots{display:flex;gap:6px;justify-content:center;margin-bottom:10px} .qo-dots i{width:22px;height:5px;border-radius:3px;background:#e3e5ee} .qo-dots i.on{background:#3b5bdb}
@@ -44,8 +51,8 @@ html body.qgp-noville #spTabs.sp-tabs button[data-sp="ville"],html body.qgp-novi
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
-<script>window.QG_CONFIG={"supabaseUrl": "https://zcijdygisimucuouphfh.supabase.co", "supabaseKey": "sb_publishable_FwcLpvQilewtD9wxncsjig_0lKZoKLG", "googleClientId": "887873741732-4fr7ia0ikr3vn5uj3n7mjet7ic08cso0.apps.googleusercontent.com", "v": 1797175754};</script>
-<script src="qg-shim.js?v=1797175754"></script>
+<script>window.QG_CONFIG={"supabaseUrl": "https://zcijdygisimucuouphfh.supabase.co", "supabaseKey": "sb_publishable_FwcLpvQilewtD9wxncsjig_0lKZoKLG", "googleClientId": "887873741732-4fr7ia0ikr3vn5uj3n7mjet7ic08cso0.apps.googleusercontent.com", "v": 1797176878};</script>
+<script src="qg-shim.js?v=1797176878"></script>
 <meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Le QG</title>
 <meta name="claude:viewport-fit-sides" content="cover">
