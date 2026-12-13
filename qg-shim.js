@@ -20,7 +20,7 @@ async function landing(){
   if(document.getElementById('qgLogin')) return;
   const d = document.createElement('div'); d.id = 'qgLogin'; document.body.appendChild(d);
   let rows = [];
-  try{ const r = await sb.from('qg_league').select('owner,name,division,week,secs'); rows = r.data || []; }catch(e){}
+  try{ const r = await sb.from('qg_league').select('owner,name,division,week,secs,avatar'); rows = r.data || []; }catch(e){}
   const local = lsGet('qg.profiles', []), w = monA(), me = curSession && curSession.user;
   const people = rows.map(r => ({ owner: r.owner, name: r.name, email: (local.find(p => p.owner === r.owner || p.name === r.name) || {}).email || '' }));
   local.forEach(p => { if(!people.some(x => x.owner && x.owner === p.owner) && !people.some(x => !x.owner && x.email === p.email)) people.push({ owner: p.owner || '', name: p.name, email: p.email }); });
@@ -28,11 +28,12 @@ async function landing(){
   const rank = rows.map(r => ({ ...r, s: r.week === w ? r.secs : 0 })).sort((a, b) => b.division - a.division || b.s - a.s);
   const byDiv = {}; rank.forEach(r => (byDiv[r.division] = byDiv[r.division] || []).push(r));
   d.innerHTML = '<div class="qgl-box qgl-wide"><h1>Le QG</h1><p>Qui es-tu ?</p><div class="qgl-profs">'
-    + people.map((p, i) => '<button class="qgl-prof' + (me && p.owner === me.id ? ' qgl-me' : '') + '" data-i="' + i + '"><span>' + escH((p.name || '?')[0].toUpperCase()) + '</span>' + escH(p.name || p.email) + (me && p.owner === me.id ? '<em>▶ Entrer</em>' : '') + '</button>').join('')
+    + people.map((p, i) => '<button class="qgl-prof' + (me && p.owner === me.id ? ' qgl-me' : '') + '" data-i="' + i + '"><span>' + (((rows.find(r => r.owner === p.owner) || {}).avatar) ? escH(rows.find(r => r.owner === p.owner).avatar) : escH((p.name || '?')[0].toUpperCase())) + '</span>' + escH(p.name || p.email) + (me && p.owner === me.id ? '<em>▶ Entrer</em>' : '') + '</button>').join('')
     + '<button class="qgl-prof qgl-new" id="qglNew"><span>+</span>Nouveau profil</button></div>'
     + '<div id="qglForm" hidden></div>'
-    + (rank.length ? '<div class="qgl-rank"><h3>🏆 Classement de la semaine</h3>' + Object.keys(byDiv).sort((a, b) => b - a).map(k => '<div class="qgl-div">' + DIVS0[k][1] + ' ' + DIVS0[k][0] + '</div>' + byDiv[k].map((r, i) => '<div class="qgl-rr' + (me && r.owner === me.id ? ' me' : '') + '"><b>' + (i + 1) + '</b><span>' + escH(r.name) + '</span><em>' + fhA(r.s) + '</em></div>').join('')).join('') + '</div>' : '')
+    + (rank.length ? '<div class="qgl-rank"><h3>🏆 Classement de la semaine</h3>' + '<div class="qgl-podwrap">' + podium(rank.slice().sort((a, b) => b.s - a.s), me && me.id) + '</div>' + Object.keys(byDiv).sort((a, b) => b - a).map(k => '<div class="qgl-div">' + DIVS0[k][1] + ' ' + DIVS0[k][0] + '</div>' + byDiv[k].map((r, i) => '<div class="qgl-rr' + (me && r.owner === me.id ? ' me' : '') + '"><b>' + (i + 1) + '</b><span>' + escH(r.name) + '</span><em>' + fhA(r.s) + '</em></div>').join('')).join('') + '</div>' : '')
     + '</div>';
+  if(/iPhone|iPad|iPod|Android/.test(navigator.userAgent) && !isStandalone()){ const ib = document.createElement('button'); ib.className = 'qgl-inst'; ib.innerHTML = '📲 <b>Installe le QG comme une appli</b><span>Voir comment (30 s) ›</span>'; ib.onclick = () => installGuide(); d.querySelector('.qgl-box').prepend(ib); }
   const form = d.querySelector('#qglForm');
   const showForm = (p, isNew) => {
     form.hidden = false;
@@ -481,11 +482,44 @@ function onboarding(prev, done, only){
 }
 const saveProfile = np => setDoc('meta/profile', np).then(() => { try{ sessionStorage.setItem('qg.entered', '1'); }catch(e){} location.reload(); });
 window.QG_calSetup = () => { if(window.QG_P) onboarding(QG_P.raw, saveProfile, 'cal'); };
+let deferredInstall = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; });
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 function installGuide(){
   if(document.getElementById('qgInst')) return;
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua), android = /Android/.test(ua), crios = /CriOS/.test(ua);
   const d = document.createElement('div'); d.id = 'qgInst';
-  d.innerHTML = '<div class="qgl-box"><div class="qo-big">📲</div><h1>Mets le QG sur ton iPhone</h1><p>Comme une vraie appli, avec les notifs.</p><ol class="qo-ol"><li>En bas de Safari, touche <b>Partager</b> <span class="qo-k">⬆︎</span></li><li>Fais défiler et touche <b>Sur l\'écran d\'accueil</b> <span class="qo-k">⊞</span></li><li>Touche <b>Ajouter</b> en haut à droite</li><li>Ouvre le QG <b>depuis la nouvelle icône</b> et connecte-toi avec ton <b>mot de passe</b></li></ol><button class="qgl-main" id="qiOk">J\'ai compris</button></div>';
-  document.body.appendChild(d); d.querySelector('#qiOk').onclick = () => { d.remove(); if(window.QG_P) setTimeout(() => qgTour(false, guideFirst), 300); };
+  const phone = inner => '<div class="ig-phone">' + inner + '</div>';
+  const SL = ios ? [
+    ['Touche le bouton <b>Partager</b>', crios ? 'Dans Chrome, il est en haut à droite, dans la barre d\'adresse.' : 'C\'est le carré avec une flèche, en bas de Safari.',
+      phone('<div class="ig-page"><div class="ig-line"></div><div class="ig-line s"></div><div class="ig-line"></div></div><div class="ig-bar"><span>‹</span><span>›</span><span class="ig-hl">⬆︎</span><span>📖</span><span>⧉</span></div>')],
+    ['Touche <b>Sur l\'écran d\'accueil</b>', 'Si tu ne le vois pas, fais défiler la liste vers le bas.',
+      phone('<div class="ig-sheet"><div class="ig-row">Copier <span>⧉</span></div><div class="ig-row">Ajouter aux favoris <span>☆</span></div><div class="ig-row ig-hl">Sur l\'écran d\'accueil <span>⊞</span></div><div class="ig-row">Imprimer <span>🖨</span></div></div>')],
+    ['Touche <b>Ajouter</b>', 'En haut à droite. Le nom « Le QG » est déjà rempli.',
+      phone('<div class="ig-top"><span>Annuler</span><b>Écran d\'accueil</b><span class="ig-hl">Ajouter</span></div><div class="ig-app"><span class="ig-ico">QG</span><span>Le QG</span></div>')],
+    ['Ouvre le QG <b>depuis l\'icône</b>', 'Connecte-toi avec ton mot de passe. C\'est fait : le QG marche comme une appli, avec les notifs.',
+      phone('<div class="ig-home">' + ['📷','💬','🗺️','🎵','⚙️','📅','🌤️'].map(x => '<span>' + x + '</span>').join('') + '<span class="ig-hl ig-ico">QG</span></div>')]
+  ] : [
+    ['Touche le menu <b>⋮</b>', 'En haut à droite de Chrome.', phone('<div class="ig-top"><span>🔒 kiroscry.github.io</span><span class="ig-hl">⋮</span></div><div class="ig-page"><div class="ig-line"></div><div class="ig-line s"></div></div>')],
+    ['Touche <b>Installer l\'application</b>', 'Ou « Ajouter à l\'écran d\'accueil ».', phone('<div class="ig-sheet"><div class="ig-row">Nouvel onglet</div><div class="ig-row">Favoris</div><div class="ig-row ig-hl">Installer l\'application <span>⊞</span></div><div class="ig-row">Partager</div></div>')],
+    ['Touche <b>Installer</b>', 'Le QG arrive sur ton écran d\'accueil.', phone('<div class="ig-app"><span class="ig-ico">QG</span><span>Le QG</span></div><div class="ig-top"><span>Annuler</span><span class="ig-hl">Installer</span></div>')],
+    ['Ouvre le QG <b>depuis l\'icône</b>', 'Connecte-toi avec ton mot de passe. C\'est fait !', phone('<div class="ig-home">' + ['📷','💬','🗺️','🎵','⚙️','📅','🌤️'].map(x => '<span>' + x + '</span>').join('') + '<span class="ig-hl ig-ico">QG</span></div>')]
+  ];
+  let i = 0;
+  const draw = () => {
+    const [t, sub, ill] = SL[i];
+    d.innerHTML = '<div class="ig-box"><button class="ig-x" aria-label="Fermer">✕</button><div class="ig-k">📲 Mettre le QG sur ton téléphone</div>'
+      + (android && deferredInstall && i === 0 ? '<button class="qgl-main ig-one">Installer en 1 clic</button><p class="ig-or">ou à la main :</p>' : '')
+      + '<div class="ig-ill">' + ill + '</div><div class="ig-n">Étape ' + (i + 1) + ' sur ' + SL.length + '</div><h2>' + t + '</h2><p>' + sub + '</p>'
+      + '<div class="ig-dots">' + SL.map((_, k) => '<i class="' + (k === i ? 'on' : '') + '"></i>').join('') + '</div>'
+      + '<div class="ig-nav">' + (i ? '<button class="ig-b">← Retour</button>' : '<span></span>') + '<button class="qgl-main ig-f">' + (i === SL.length - 1 ? 'J\'ai compris ✓' : 'Suivant →') + '</button></div></div>';
+    d.querySelector('.ig-x').onclick = close;
+    if(d.querySelector('.ig-b')) d.querySelector('.ig-b').onclick = () => { i--; draw(); };
+    d.querySelector('.ig-f').onclick = () => { if(i === SL.length - 1) close(); else { i++; draw(); } };
+    if(d.querySelector('.ig-one')) d.querySelector('.ig-one').onclick = async () => { deferredInstall.prompt(); try{ await deferredInstall.userChoice; }catch(e){} deferredInstall = null; close(); };
+  };
+  const close = () => { d.remove(); if(window.QG_P) setTimeout(() => qgTour(false, guideFirst), 300); };
+  document.body.appendChild(d); draw();
 }
 window.QG_installGuide = installGuide;
 /* liste « Premiers pas » pour les nouveaux profils */
@@ -653,8 +687,8 @@ async function lgSync(){
   const W = window.QG_weekWork && QG_weekWork(); if(!W) return;
   const u = await uid(), secs = W.tot, week = W.mon;
   const before = myDivRows(), mineBefore = LG.last;
-  if(!LG.me || LG.me.secs !== secs || LG.me.week !== week || LG.me.name !== LG.myName){
-    const { error } = await sb.from('qg_league').upsert({ owner: u, name: LG.myName, week, secs });
+  if(!LG.me || LG.me.secs !== secs || LG.me.week !== week || LG.me.name !== LG.myName || (LG.me.avatar || null) !== ((window.QG_P && QG_P.avatar) || LG.avatar || null)){
+    const { error } = await sb.from('qg_league').upsert({ owner: u, name: LG.myName, week, secs, avatar: (window.QG_P && QG_P.avatar) || LG.avatar || null });
     if(error) console.warn('ligue', error.message);
   }
   await lgLoad();
@@ -671,24 +705,37 @@ function lgBtn(){
   const L = myDivRows(), r = L.findIndex(x => x.owner === me.owner) + 1, D = DIVS[me.division] || DIVS[0];
   b.innerHTML = D[1] + ' <b>' + (r || '–') + '<sup>' + (r === 1 ? 'er' : 'e') + '</sup></b><small>' + D[0] + '</small>';
   b.style.setProperty('--lg', D[2]);
+  try{ lgCard(); }catch(e){}
 }
 function seasonLeft(){ const d = new Date(), end = new Date(d); end.setDate(d.getDate() + (7 - (d.getDay() + 6) % 7)); end.setHours(0, 0, 0, 0); const ms = end - d, h = Math.floor(ms / 3600e3); return h >= 24 ? Math.floor(h / 24) + ' j ' + (h % 24) + ' h' : h + ' h ' + Math.floor(ms % 3600e3 / 60e3) + ' min'; }
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 function pushState(){ if(!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) return isIOS && !standalone ? 'ios' : 'no'; return Notification.permission; }
+const avOf = r => r.avatar ? '<span class="lg-emo">' + escH(r.avatar) + '</span>' : escH((r.name || '?')[0].toUpperCase());
+let lgTab = 'div';
+function podium(L, meId){
+  const P3 = [L[1], L[0], L[2]], cls = ['p2','p1','p3'], med = ['🥈','🥇','🥉'];
+  return '<div class="lg-pod">' + P3.map((r, i) => r ? '<div class="lg-pc ' + cls[i] + (r.owner === meId ? ' me' : '') + '"><div class="lg-pav">' + avOf(r) + '<i>' + med[i] + '</i></div><b>' + escH(r.name) + '</b><span>' + fhL(r.s) + '</span><div class="lg-step">' + (i === 1 ? 1 : i === 0 ? 2 : 3) + '</div></div>' : '<div class="lg-pc ' + cls[i] + ' empty"><div class="lg-step"></div></div>').join('') + '</div>';
+}
 function lgDraw(){
   const m = document.getElementById('qgLg'); if(!m) return;
-  const me = LG.me, D = me ? DIVS[me.division] || DIVS[0] : DIVS[0], L = myDivRows(), n = L.length;
-  const up = me && me.division < DIVS.length - 1 && n >= 2 ? Math.max(1, Math.floor(n * 0.3)) : 0, down = me && me.division > 0 && n >= 3 ? Math.max(1, Math.floor(n * 0.3)) : 0;
+  const me = LG.me, D = me ? DIVS[me.division] || DIVS[0] : DIVS[0], w = curMon();
+  const L = lgTab === 'all' ? LG.rows.map(r => ({ ...r, s: r.week === w ? r.secs : 0 })).sort((a, b) => b.s - a.s || b.division - a.division) : myDivRows();
+  const n = L.length, inDiv = lgTab !== 'all';
+  const up = inDiv && me && me.division < DIVS.length - 1 && n >= 2 ? Math.max(1, Math.floor(n * 0.3)) : 0, down = inDiv && me && me.division > 0 && n >= 3 ? Math.max(1, Math.floor(n * 0.3)) : 0;
   const pv = me && me.prev, showPrev = pv && pv.week && !lsGet('qg.lgprev.' + pv.week, false);
-  const ps = pushState();
+  const ps = pushState(), myI = me ? L.findIndex(r => r.owner === me.owner) : -1;
+  const gap = myI > 0 ? '⚔️ Encore <b>' + fhL(L[myI - 1].s - L[myI].s + 60) + '</b> pour passer devant <b>' + escH(L[myI - 1].name) + '</b>' : myI === 0 && n > 1 ? '👑 Tu es devant ! <b>' + escH(L[1].name) + '</b> est à ' + fhL(L[0].s - L[1].s) : '';
   m.querySelector('.lg-box').innerHTML =
     '<button class="lg-x" id="lgX">✕</button>'
-    + '<div class="lg-head" style="--lg:' + D[2] + '"><div class="lg-badge">' + D[1] + '</div><h2>Ligue ' + D[0] + '</h2><p>Fin de la saison dans <b>' + seasonLeft() + '</b> · ' + n + ' joueur' + (n > 1 ? 's' : '') + '</p></div>'
+    + '<div class="lg-head" style="--lg:' + D[2] + '"><div class="lg-badge">' + D[1] + '</div><h2>Ligue ' + D[0] + '</h2><p>⏳ Fin de la saison dans <b>' + seasonLeft() + '</b></p></div>'
+    + '<div class="lg-tabs"><button class="' + (inDiv ? 'on' : '') + '" data-tab="div">Ma division</button><button class="' + (!inDiv ? 'on' : '') + '" data-tab="all">Tout le monde</button></div>'
     + (showPrev ? '<div class="lg-prev">' + (pv.to > pv.from ? '🎉 Tu es monté' : pv.to < pv.from ? '📉 Tu es descendu' : '🏁 Tu es resté') + ' en <b>' + DIVS[pv.to][0] + '</b>' + (pv.rank ? ' (' + pv.rank + 'e sur ' + pv.n + ', ' + fhL(pv.secs) + ')' : '') + ' la semaine dernière. <button id="lgPrevOk">OK</button></div>' : '')
-    + '<div class="lg-list">' + (L.length ? L.map((r, i) => {
+    + (n ? podium(L, me && me.owner) : '')
+    + (gap ? '<div class="lg-gap">' + gap + '</div>' : '')
+    + '<div class="lg-list">' + (n ? L.map((r, i) => {
         const zone = i < up ? 'up' : (i >= n - down ? 'down' : ''), mine = me && r.owner === me.owner;
-        return (i === 0 && up ? '<div class="lg-line up">▲ Montent en ' + (DIVS[me.division + 1] || D)[0] + ' (top ' + up + ')</div>' : '') + (i === up && up ? '<div class="lg-line"></div>' : '') + (i === n - down && down ? '<div class="lg-line down">▼ Redescendent en ' + (DIVS[me.division - 1] || D)[0] + '</div>' : '')
-          + '<div class="lg-row ' + zone + (mine ? ' me' : '') + '"><span class="lg-r">' + (i + 1) + '</span><span class="lg-av">' + escH((r.name || '?')[0].toUpperCase()) + '</span><span class="lg-n">' + escH(r.name) + (mine ? ' (toi)' : '') + '</span><span class="lg-h">' + fhL(r.s) + '</span>'
+        return (i === 0 && up ? '<div class="lg-line up">▲ Montent en ' + (DIVS[me.division + 1] || D)[0] + ' lundi</div>' : '') + (i === up && up ? '<div class="lg-line"></div>' : '') + (i === n - down && down ? '<div class="lg-line down">▼ Redescendent en ' + (DIVS[me.division - 1] || D)[0] + '</div>' : '')
+          + '<div class="lg-row ' + zone + (mine ? ' me' : '') + '"><span class="lg-r">' + (i + 1) + '</span><span class="lg-av">' + avOf(r) + '</span><span class="lg-n">' + escH(r.name) + (mine ? ' (toi)' : '') + (inDiv ? '' : ' <small>' + (DIVS[r.division] || DIVS[0])[1] + '</small>') + '</span><span class="lg-h">' + fhL(r.s) + '</span>'
           + (mine ? '<span class="lg-poke"></span>' : '<button class="lg-poke" data-poke="' + r.owner + '" title="Le secouer">👊</button>') + '</div>';
       }).join('') : '<p class="lg-empty">Lance ton chrono pour entrer dans la ligue.</p>') + '</div>'
     + '<div class="lg-notif">' + (ps === 'granted' ? '🔔 Notifs activées sur cet appareil. <button id="lgTest">Tester</button>'
@@ -696,13 +743,30 @@ function lgDraw(){
         : ps === 'no' ? 'Ce navigateur ne gère pas les notifs.'
         : ps === 'denied' ? '🔕 Notifs bloquées : autorise-les dans les réglages du navigateur pour ce site.'
         : '<button id="lgPush" class="lg-main">🔔 Activer les notifs sur cet appareil</button><small>Tu sais quand on te dépasse, quand on te secoue et quand tu montes.</small>') + '</div>'
-    + '<p class="lg-rules">Seul le temps de <b>chrono</b> sur tes matières compte (hors pauses). Chaque lundi, les 30 % du haut montent de division, ceux du bas descendent. Pas de chrono de la semaine = tu descends.</p>';
+    + '<p class="lg-rules">Seul le temps de <b>chrono</b> sur tes matières compte (hors pauses). Chaque lundi, les 30 % du haut montent de division, ceux du bas descendent. 👊 = secouer quelqu\'un (notif).</p>';
   const $m = s => m.querySelector(s);
   $m('#lgX').onclick = lgClose;
+  m.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { lgTab = b.dataset.tab; lgDraw(); });
   if($m('#lgPrevOk')) $m('#lgPrevOk').onclick = () => { lsSet('qg.lgprev.' + pv.week, true); lgDraw(); };
   m.querySelectorAll('[data-poke]').forEach(b => b.onclick = async () => { b.disabled = true; try{ const r = await lgFn({ action:'notify', kind:'nudge', to: b.dataset.poke }); lgToast(r.sent ? '👊 Secoué !' : '👊 Envoyé (il ou elle n\'a pas encore activé les notifs)'); }catch(e){ lgToast(e.code === 'too_soon' ? 'Déjà secoué il y a moins d\'une heure' : 'Pas envoyé'); } });
   if($m('#lgPush')) $m('#lgPush').onclick = lgEnablePush;
   if($m('#lgTest')) $m('#lgTest').onclick = () => lgFn({ action:'test' }).then(r => lgToast(r.sent ? 'Notif envoyée 📲' : 'Aucun appareil abonné')).catch(() => lgToast('Pas envoyé'));
+}
+/* carte « Duel » en haut de la page Aujourd'hui */
+function lgCard(){
+  const pane = document.getElementById('todayPane'); if(!pane || !LG.me) return;
+  let c = document.getElementById('qgDuel');
+  if(!c){ c = document.createElement('button'); c.id = 'qgDuel'; c.onclick = () => lgOpen();
+    const h = [...pane.querySelectorAll('h1,h2,h3,b,strong,div')].find(e => /^Lancer le chrono$/.test((e.textContent || '').trim()));
+    let card = h; while(card && card.parentElement && card.parentElement !== pane) card = card.parentElement;
+    if(card && card.parentElement === pane) pane.insertBefore(c, card); else pane.insertBefore(c, pane.firstElementChild ? pane.firstElementChild.nextSibling : null); }
+  const me = LG.me, D = DIVS[me.division] || DIVS[0], L = myDivRows(), i = L.findIndex(r => r.owner === me.owner), top = L.slice(0, 3);
+  const line = L.length < 2 ? 'Invite tes potes : plus on est, plus c\'est drôle 😈' : i > 0 ? '⚔️ <b>' + fhL(L[i - 1].s - L[i].s + 60) + '</b> pour passer devant <b>' + escH(L[i - 1].name) + '</b>' : '👑 Tu mènes ! <b>' + escH(L[1].name) + '</b> à ' + fhL(L[0].s - L[1].s);
+  const sig = JSON.stringify([me.division, L.map(r => [r.owner, Math.round(r.s / 60), r.avatar])]);
+  if(c.dataset.sig === sig) return; c.dataset.sig = sig;
+  c.style.setProperty('--lg', D[2]);
+  c.innerHTML = '<div class="dl-l"><span class="dl-div">' + D[1] + ' Ligue ' + D[0] + '</span><span class="dl-rank">' + (i + 1) + '<sup>' + (i === 0 ? 'er' : 'e') + '</sup><small>/' + L.length + '</small></span></div>'
+    + '<div class="dl-m"><div class="dl-pod">' + top.map((r, k) => '<span class="dl-a' + (r.owner === me.owner ? ' me' : '') + '" title="' + escH(r.name) + '">' + avOf(r) + '<i>' + ['🥇','🥈','🥉'][k] + '</i></span>').join('') + '</div><div class="dl-t">' + line + '</div></div><span class="dl-go">›</span>';
 }
 function lgOpen(){ let m = document.getElementById('qgLg'); if(!m){ m = document.createElement('div'); m.id = 'qgLg'; m.innerHTML = '<div class="lg-box"></div>'; m.onclick = e => { if(e.target === m) lgClose(); }; document.body.appendChild(m); } LG.open = true; lgDraw(); lgLoad().then(() => { lgBtn(); lgDraw(); }); }
 function lgClose(){ LG.open = false; const m = document.getElementById('qgLg'); if(m) m.remove(); }
@@ -728,9 +792,14 @@ function lgStart(name){
   lgBtn();
   lgFn({ action:'tick' }).catch(() => {});
   sb.channel('qg_league').on('postgres_changes', { event:'*', schema:'public', table:'qg_league' }, p => {
-    const r = p.new; if(!r || !r.owner) return; const i = LG.rows.findIndex(x => x.owner === r.owner); if(i >= 0) LG.rows[i] = r; else LG.rows.push(r);
+    const r = p.new; if(!r || !r.owner) return;
+    const before = myDivRows(), meI = LG.me ? before.findIndex(x => x.owner === LG.me.owner) : -1;
+    const i = LG.rows.findIndex(x => x.owner === r.owner); if(i >= 0) LG.rows[i] = r; else LG.rows.push(r);
+    if(LG.me && r.owner !== LG.me.owner){ const after = myDivRows(), meJ = after.findIndex(x => x.owner === LG.me.owner), oI = before.findIndex(x => x.owner === r.owner), oJ = after.findIndex(x => x.owner === r.owner);
+      if(meI >= 0 && meJ > meI && oI > meI && oJ < meJ) lgToast('⚡ ' + r.name + ' vient de te dépasser ! Lance ton chrono 🔥'); }
     if(LG.me && r.owner === LG.me.owner) LG.me = r; lgBtn(); if(LG.open) lgDraw();
   }).subscribe();
+  new MutationObserver(() => { if(LG.me && !document.getElementById('qgDuel')) try{ lgCard(); }catch(e){} }).observe(document.body, { childList:true, subtree:true });
   const go = () => lgSync().catch(e => console.warn('ligue', e));
   setTimeout(go, 4000); setInterval(go, 60000);
 }
