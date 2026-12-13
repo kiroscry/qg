@@ -540,7 +540,7 @@ function openDeadline(id, pre){
   const d = id ? S.deadlines[id] : {title:'',col:'micro',date:'',time:'',kind:'eval',diff:3,imp:8,...(pre||{})};
   let diff=d.diff||3, imp=d.imp||8;
   const html = '<h3>'+(id?'Modifier l\'échéance':'Nouvelle échéance')+'</h3><p class="sub">Les tâches liées remontent en priorité 3 jours avant.</p>'+
-    '<div class="field"><label for="eTitle">Intitulé</label><input id="eTitle" class="inp" value="'+esc(d.title)+'" placeholder="ex. Éval micro TD2" autofocus></div>'+
+    '<div class="field"><label for="eTitle">Intitulé</label><input id="eTitle" class="inp" value="'+esc(d.title)+'" placeholder="'+(window.QG_P?'ex. Contrôle de maths':'ex. Éval micro TD2')+'" autofocus></div>'+
     '<div class="row"><div class="field"><label for="eKind">Type</label><select id="eKind" class="inp">'+[['eval','Éval'],['rendu','Rendu'],['rdv','À assister (emploi du temps)'],['autre','Autre']].map(([v,l])=>'<option value="'+v+'"'+(v===d.kind?' selected':'')+'>'+l+'</option>').join('')+'</select></div>'+
     '<div class="field"><label for="eCol">Matière</label><select id="eCol" class="inp">'+SUBJECTS.map(s=>'<option value="'+s+'"'+(s===d.col?' selected':'')+'>'+COL[s].name+'</option>').join('')+'</select></div></div>'+
     '<div class="row"><div class="field"><label for="eDate">Date</label><input id="eDate" class="inp" type="date" value="'+esc(d.date||'')+'"></div>'+
@@ -10148,6 +10148,7 @@ openGradeSim=nxOpenSim;
 
 window.QG_weekWork=()=>{ try{ const W=v8WeekData(0); return {tot:Math.round(W.tot), mon:ymd(W.mon), running:!!(T&&T.start)}; }catch(e){ return null; } };
 window.QG_toast=(m)=>{ try{ toast(m); }catch(e){} };
+window.QG_openComposer=(v,o)=>{ try{ openComposer(v,o); }catch(e){ console.warn(e); } };
 })();
 
 

@@ -45,6 +45,13 @@
 #qgTour{position:fixed;inset:0;z-index:2147483642} #qgTour .tr-hole{position:fixed;border-radius:14px;box-shadow:0 0 0 9999px rgba(5,6,18,.72);transition:all .25s;pointer-events:none;outline:2px solid #fff}
 #qgTour .tr-tip{position:fixed;background:#fff;color:#111;border-radius:16px;padding:14px 14px 12px;box-shadow:0 14px 40px rgba(0,0,0,.4);font:15px/1.4 -apple-system,sans-serif;transition:top .25s,left .25s} #qgTour .tr-tip p{margin:0 0 10px;font-weight:600}
 #qgTour .tr-tip div{display:flex;justify-content:space-between;gap:8px} #qgTour button{border:0;border-radius:10px;padding:8px 12px;cursor:pointer;font-weight:700} .tr-skip{background:none;color:#888} .tr-next{background:#3b5bdb;color:#fff}
+html body button#netBadge{position:fixed!important;left:50%!important;right:auto!important;top:auto!important;bottom:calc(150px + env(safe-area-inset-bottom,0px))!important;transform:translateX(-50%)!important;width:auto!important;height:auto!important;max-width:90vw;min-height:0!important;padding:6px 12px!important;border-radius:999px!important;font:600 12px -apple-system,sans-serif!important;background:rgba(20,22,40,.9)!important;color:#fff!important;border:1px solid rgba(255,255,255,.15)!important;z-index:9989!important;display:inline-flex!important;align-items:center;gap:4px}
+html body button#netBadge[hidden]{display:none!important}
+#qgCoach{position:fixed;left:50%;transform:translateX(-50%);z-index:2147483641;width:min(380px,calc(100vw - 20px));background:#fff;color:#111;border-radius:16px;padding:12px 14px;box-shadow:0 14px 40px rgba(0,0,0,.45);font:15px/1.4 -apple-system,sans-serif;border:2px solid #3b5bdb}
+#qgCoach .co-s{font-size:11px;font-weight:800;color:#3b5bdb;text-transform:uppercase;letter-spacing:.04em} #qgCoach p{margin:4px 0 8px;font-weight:600} #qgCoach small{display:block;color:#777;margin:-4px 0 8px}
+#qgCoach.mini{padding:6px 10px;width:auto;max-width:calc(100vw - 20px);border-radius:12px} #qgCoach.mini small,#qgCoach.mini .co-s{display:none} #qgCoach.mini p{margin:0;font-size:13px;display:inline} #qgCoach.mini div{display:inline-flex;margin-left:6px;vertical-align:middle} #qgCoach.mini .co-skip{padding:2px 6px;font-size:12px}
+body:has(.cp) #qgFs,body:has(.cp) #qgLgBtn,body:has(#modalRoot:not(:empty)) #qgFs,body:has(#modalRoot:not(:empty)) #qgLgBtn{display:none!important}
+#qgCoach div{display:flex;justify-content:space-between;gap:8px} #qgCoach button{border:0;border-radius:10px;padding:8px 12px;font-weight:700;cursor:pointer} .co-skip{background:none;color:#888} .co-go{background:#3b5bdb;color:#fff}
 #qgGPill{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:2147483645;padding:10px 16px;border:0;border-radius:999px;background:#1a73e8;color:#fff;font:600 13px -apple-system,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer}
 html body.qgp .seg button[data-pane="toeic"],html body.qgp .seg button[data-pane="avenir"],html body.qgp div.pane[data-pane="toeic"],html body.qgp div.pane[data-pane="avenir"],html body.qgp #v8Toeic{display:none!important}
 html body.qgp-nonotes .seg button[data-pane="notes"],html body.qgp-nonotes div.pane[data-pane="notes"]{display:none!important}
@@ -72,8 +79,8 @@ html body.qgp-noville #spTabs.sp-tabs button[data-sp="ville"],html body.qgp-novi
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
-<script>window.QG_CONFIG={"supabaseUrl": "https://zcijdygisimucuouphfh.supabase.co", "supabaseKey": "sb_publishable_FwcLpvQilewtD9wxncsjig_0lKZoKLG", "googleClientId": "887873741732-4fr7ia0ikr3vn5uj3n7mjet7ic08cso0.apps.googleusercontent.com", "v": 1797179867};</script>
-<script src="qg-shim.js?v=1797179867"></script>
+<script>window.QG_CONFIG={"supabaseUrl": "https://zcijdygisimucuouphfh.supabase.co", "supabaseKey": "sb_publishable_FwcLpvQilewtD9wxncsjig_0lKZoKLG", "googleClientId": "887873741732-4fr7ia0ikr3vn5uj3n7mjet7ic08cso0.apps.googleusercontent.com", "v": 1797181248};</script>
+<script src="qg-shim.js?v=1797181248"></script>
 <meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Le QG</title>
 <meta name="claude:viewport-fit-sides" content="cover">

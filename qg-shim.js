@@ -109,19 +109,27 @@ let loadP = null, subOnce = false;
 const listeners = new Set(); // {kind:'coll'|'doc', key, cb}
 const err = (code, message) => Object.assign(new Error(message || code), { code });
 
+let chanOn = false;
 async function loadAll(){
   await ready;
-  const rows = []; let from = 0;
-  for(;;){
-    const { data, error } = await sb.from('qg_docs').select('path,data').range(from, from + 999);
-    if(error) throw err('unavailable', error.message);
-    rows.push(...data); if(data.length < 1000) break; from += 1000;
+  for(let t = 0; ; t++){
+    try{
+      const rows = []; let from = 0;
+      for(;;){
+        const { data, error } = await sb.from('qg_docs').select('path,data').range(from, from + 999);
+        if(error) throw error;
+        rows.push(...data); if(data.length < 1000) break; from += 1000;
+      }
+      rows.forEach(r => store[r.path] = r.data);
+      break;
+    }catch(e){ if(t >= 6) throw err('unavailable', e.message); await new Promise(r => setTimeout(r, 800 * (t + 1))); }
   }
-  rows.forEach(r => store[r.path] = r.data);
-  sb.channel('qg_docs').on('postgres_changes', { event:'*', schema:'public', table:'qg_docs' }, p => {
-    if(p.eventType === 'DELETE'){ const path = p.old && p.old.path; if(path && path in store){ delete store[path]; emit(path); } }
-    else { const r = p.new; if(!r) return; if(JSON.stringify(store[r.path]) === JSON.stringify(r.data)) return; store[r.path] = r.data; emit(r.path); }
-  }).subscribe(st => { if(st !== 'SUBSCRIBED') return; if(subOnce) resync(); subOnce = true; });
+  if(!chanOn){ chanOn = true;
+    sb.channel('qg_docs_' + Math.random().toString(36).slice(2)).on('postgres_changes', { event:'*', schema:'public', table:'qg_docs' }, p => {
+      if(p.eventType === 'DELETE'){ const path = p.old && p.old.path; if(path && path in store){ delete store[path]; emit(path); } }
+      else { const r = p.new; if(!r) return; if(JSON.stringify(store[r.path]) === JSON.stringify(r.data)) return; store[r.path] = r.data; emit(r.path); }
+    }).subscribe(st => { if(st !== 'SUBSCRIBED') return; if(subOnce) resync(); subOnce = true; });
+  }
 }
 /* après une coupure : relit tout pour ne rien rater */
 async function resync(){
@@ -149,7 +157,7 @@ function sub(kind, key, cb, onErr){
 async function setDoc(path, data){
   const owner = await uid();
   const { error } = await sb.from('qg_docs').upsert({ owner, path, coll: collOf(path), data, updated_at: new Date().toISOString() });
-  if(error) throw err(/fetch|network/i.test(error.message) ? 'unavailable' : 'internal', error.message);
+  if(error){ console.warn('QG écriture', path, error); window.QG_lastErr = error.message; throw err(/fetch|network|load failed|timeout/i.test(error.message || '') || !error.code ? 'unavailable' : 'invalid_argument', error.message); }
   store[path] = clone(data); emit(path);
 }
 async function delDoc(path){
@@ -477,7 +485,7 @@ function installGuide(){
   if(document.getElementById('qgInst')) return;
   const d = document.createElement('div'); d.id = 'qgInst';
   d.innerHTML = '<div class="qgl-box"><div class="qo-big">📲</div><h1>Mets le QG sur ton iPhone</h1><p>Comme une vraie appli, avec les notifs.</p><ol class="qo-ol"><li>En bas de Safari, touche <b>Partager</b> <span class="qo-k">⬆︎</span></li><li>Fais défiler et touche <b>Sur l\'écran d\'accueil</b> <span class="qo-k">⊞</span></li><li>Touche <b>Ajouter</b> en haut à droite</li><li>Ouvre le QG <b>depuis la nouvelle icône</b> et connecte-toi avec ton <b>mot de passe</b></li></ol><button class="qgl-main" id="qiOk">J\'ai compris</button></div>';
-  document.body.appendChild(d); d.querySelector('#qiOk').onclick = () => { d.remove(); setTimeout(() => qgTour(false), 300); };
+  document.body.appendChild(d); d.querySelector('#qiOk').onclick = () => { d.remove(); if(window.QG_P) setTimeout(() => qgTour(false, guideFirst), 300); };
 }
 window.QG_installGuide = installGuide;
 /* liste « Premiers pas » pour les nouveaux profils */
@@ -506,10 +514,45 @@ function firstSteps(P){
   };
   draw(); setInterval(() => { if(document.body.contains(el)) draw(); }, 5000);
 }
+/* premières actions guidées : tâche, échéance, chrono (chaque étape peut être passée) */
+function coach(stepTxt, text, sub, actLabel, onAct, onSkip, pos){
+  let c = document.getElementById('qgCoach'); if(c) c.remove();
+  c = document.createElement('div'); c.id = 'qgCoach';
+  c.innerHTML = '<span class="co-s">' + stepTxt + '</span><p>' + text + '</p>' + (sub ? '<small>' + sub + '</small>' : '') + '<div><button class="co-skip">Passer</button>' + (actLabel ? '<button class="co-go">' + actLabel + '</button>' : '<span></span>') + '</div>';
+  c.style.top = pos === 'top' ? 'calc(10px + env(safe-area-inset-top,0px))' : 'auto'; c.style.bottom = pos === 'top' ? 'auto' : 'calc(96px + env(safe-area-inset-bottom,0px))';
+  document.body.appendChild(c);
+  c.querySelector('.co-skip').onclick = () => { c.remove(); onSkip && onSkip(); };
+  if(actLabel) c.querySelector('.co-go').onclick = () => onAct && onAct();
+  return c;
+}
+function guideFirst(){
+  const K = 'qg.guide'; let st = lsGet(K, 0); if(st >= 3) return;
+  const count = pre => Object.keys(store).filter(p => p.startsWith(pre)).length;
+  const watch = (test, next) => { const iv = setInterval(() => { if(test()){ clearInterval(iv); const c = document.getElementById('qgCoach'); if(c) c.remove(); next(); } }, 700); return iv; };
+  let iv = null;
+  const go = n => { if(iv){ clearInterval(iv); iv = null; } st = n; lsSet(K, n); run(); };
+  const clickTab = re => setTimeout(() => { const b = [...document.querySelectorAll('.cp button, [class*=cp] button')].find(x => re.test(x.textContent || '')); if(b) b.click(); }, 250);
+  function run(){
+    if(st === 0){
+      const n0 = count('tasks/');
+      coach('Étape 1 sur 3', '✍️ Ajoute ta première tâche', 'Une chose à faire bientôt. Ex. « Réviser le chapitre 2 demain 45min »', 'Écrire ma tâche', () => { window.QG_openComposer && QG_openComposer(); setTimeout(() => { const c = document.getElementById('qgCoach'); if(c){ c.style.top = 'calc(10px + env(safe-area-inset-top,0px))'; c.style.bottom = 'auto'; c.querySelector('p').textContent = '✍️ Écris ta tâche, puis touche « Ajouter »'; c.classList.add('mini'); const g = c.querySelector('.co-go'); if(g) g.remove(); } }, 200); }, () => go(1));
+      iv = watch(() => count('tasks/') > n0, () => { try{ QG_toast('✅ Première tâche ajoutée !'); }catch(e){} go(1); });
+    } else if(st === 1){
+      const n0 = count('deadlines/');
+      coach('Étape 2 sur 3', '🎯 Ajoute ta prochaine échéance', 'Un contrôle, un rendu, un exam… avec sa date. Le QG te prévient avant.', 'Ajouter une échéance', () => { window.QG_openComposer && QG_openComposer(); clickTab(/Échéance/); setTimeout(() => { const c = document.getElementById('qgCoach'); if(c){ c.style.top = 'calc(10px + env(safe-area-inset-top,0px))'; c.style.bottom = 'auto'; c.querySelector('p').textContent = '🎯 Écris le nom, choisis la date, puis « Enregistrer »'; c.classList.add('mini'); const g = c.querySelector('.co-go'); if(g) g.remove(); } }, 300); }, () => go(2));
+      iv = watch(() => count('deadlines/') > n0, () => { try{ QG_toast('✅ Échéance ajoutée !'); }catch(e){} go(2); });
+    } else if(st === 2){
+      coach('Étape 3 sur 3', '⏱️ Lance le chrono', 'Touche une de tes matières dans « Lancer le chrono » : le temps compte pour la ligue.', 'Montre-moi', () => { location.hash = '#jour'; setTimeout(() => { const el = [...document.querySelectorAll('h1,h2,h3,b,strong,div')].find(e => /^Lancer le chrono$/.test((e.textContent || '').trim())); if(el) el.scrollIntoView({ block:'center' }); }, 300); }, () => go(3));
+      iv = watch(() => { const W = window.QG_weekWork && QG_weekWork(); return W && W.running; }, () => { lsSet('qg.fs.chrono', true); try{ QG_toast('🔥 C\'est parti ! Ton QG est prêt.'); }catch(e){} go(3); });
+    }
+  }
+  run();
+}
+window.QG_guide = () => { lsSet('qg.guide', 0); guideFirst(); };
 /* visite guidée : une zone à la fois, une phrase courte */
-function qgTour(force){
+function qgTour(force, onEnd){
   if(document.getElementById('qgTour')) return;
-  if(!force && lsGet('qg.tour', false)) return;
+  if(!force && lsGet('qg.tour', false)){ onEnd && onEnd(); return; }
   lsSet('qg.tour', true);
   const vis = e => { if(!e) return false; const r = e.getBoundingClientRect(); return r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < innerHeight * 1.5 && getComputedStyle(e).visibility !== 'hidden'; };
   const byText = (sel, re) => [...document.querySelectorAll(sel)].find(e => re.test((e.textContent || '').trim()) && vis(e));
@@ -529,7 +572,7 @@ function qgTour(force){
   let i = -1;
   const ov = document.createElement('div'); ov.id = 'qgTour'; ov.innerHTML = '<div class="tr-hole"></div><div class="tr-tip"><p></p><div><button class="tr-skip">Passer</button><button class="tr-next">Suivant →</button></div></div>'; document.body.appendChild(ov);
   const hole = ov.querySelector('.tr-hole'), tip = ov.querySelector('.tr-tip');
-  const end = () => ov.remove();
+  const end = () => { ov.remove(); onEnd && setTimeout(onEnd, 400); };
   const next = () => {
     let el = null; do { i++; if(i >= STEPS.length) return end(); try{ el = STEPS[i][0](); }catch(e){ el = null; } } while(!vis(el));
     el.scrollIntoView({ block:'center', behavior:'auto' });
@@ -582,7 +625,8 @@ function startApp(p, session){
   if(P && !P.modules.google) gNeedAuth = false;
   lgStart(name);
   QG_EXTRA_ACTIONS.push(['Réglages','🧭','Visite guidée', () => qgTour(true)]);
-  if(P){ setTimeout(() => { if(!document.getElementById('qgInst') && !document.getElementById('qgPw')) qgTour(false); firstSteps(P); calBanner(P); }, 3000); }
+  QG_EXTRA_ACTIONS.push(['Réglages','🎓','Refaire les premiers pas guidés', () => window.QG_guide()]);
+  if(P){ setTimeout(() => { if(!document.getElementById('qgInst') && !document.getElementById('qgPw')) qgTour(false, guideFirst); firstSteps(P); calBanner(P); }, 3000); }
   if(!lsGet('qg.pwset.' + session.user.id, false)){ lsSet('qg.pwset.' + session.user.id, 'asked'); setTimeout(() => window.QG_setPassword(true), 5000); }
   const sc = document.createElement('script'); sc.src = 'app.js?v=' + (CFG.v || 1); document.body.appendChild(sc);
   if(P){
