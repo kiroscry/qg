@@ -10145,6 +10145,9 @@ function nxAskPast(A){
 
 openGradeSim=nxOpenSim;
 
+
+window.QG_weekWork=()=>{ try{ const W=v8WeekData(0); return {tot:Math.round(W.tot), mon:ymd(W.mon), running:!!(T&&T.start)}; }catch(e){ return null; } };
+window.QG_toast=(m)=>{ try{ toast(m); }catch(e){} };
 })();
 
 
