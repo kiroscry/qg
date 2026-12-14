@@ -11,6 +11,7 @@ try{ if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').
 let sessionReady, curSession = null, entered = false;
 const ready = new Promise(r => sessionReady = r);
 const lsGet = (k, d) => { try{ const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; }catch(e){ return d; } };
+try{ if(location.hash.indexOf('#moodle=') === 0){ sessionStorage.setItem('qg.mdIn', decodeURIComponent(location.hash.slice(8))); history.replaceState(null, '', location.pathname + location.search); } }catch(e){}
 const lsSet = (k, v) => { try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} };
 const escH = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const DIVS0 = [['Bronze','🥉'],['Argent','🥈'],['Or','🥇'],['Saphir','💠'],['Rubis','♦️'],['Émeraude','💚'],['Améthyste','🔮'],['Diamant','💎']];
@@ -626,10 +627,236 @@ function nTemplate(fil, subjects){
 /* note « Examen final seul » = même note que l'examen du 50/50 (règle « meilleure des deux » de la fac) */
 function nSyncLinks(n){ (n.kids || []).forEach(nSyncLinks); if(n.type === 'best' && n.kids.length === 2){ const a = n.kids[0], b = n.kids[1]; const ex = (a.kids || []).find(k => k.type === 'grade'); const lk = (b.kids || []).find(k => k.link); if(ex && lk){ lk.note = ex.note; lk.max = ex.max; } } }
 
+/* ---------- MOODLE : un favori lit tes notes sur Moodle (connecté) et les envoie au QG ---------- */
+// Le favori tourne SUR Moodle (avec ta connexion), lit le carnet de notes de chaque cours,
+// puis ouvre le QG avec les notes dans l'adresse (#moodle=…, jamais envoyée à un serveur).
+const MD_BM = "javascript:(async()=>{try{if(!window.M||!M.cfg){alert('Ouvre ton Moodle (connecté), puis touche ce favori.');return}"
+  + "const P=s=>new DOMParser().parseFromString(s,'text/html'),C=e=>{if(!e)return'';const c=e.cloneNode(true);c.querySelectorAll('.dropdown,.action-menu,.dropdown-menu,button,.sr-only,.visually-hidden,.accesshide').forEach(x=>x.remove());return c.textContent.replace(/\\s+/g,' ').trim()};"
+  + "const d=P(await(await fetch('/grade/report/overview/index.php')).text());const seen={},out=[];"
+  + "const L=[...d.querySelectorAll('table a')].map(a=>({n:a.textContent.trim(),id:((a.getAttribute('href')||'').match(/[?&]id=(\\d+)/)||[])[1]})).filter(c=>c.id);"
+  + "for(const c of L){if(seen[c.id])continue;seen[c.id]=1;const t=P(await(await fetch('/grade/report/user/index.php?id='+c.id)).text());const it=[];"
+  + "t.querySelectorAll('table.user-grade tr').forEach(r=>{const th=r.querySelector('th');const g=C(r.querySelector('td.column-grade'));if(!th||!g||g==='-')return;"
+  + "const n=C(th.querySelector('.rowtitle,.gradeitemheader'))||C(th);const tot=/courseitem|categoryitem|level1 /.test(th.className)||/^total/i.test(n);"
+  + "it.push([n.slice(0,80),g.slice(0,20),C(r.querySelector('td.column-range')).slice(0,20),tot?1:0])});if(it.length)out.push({c:c.n.slice(0,90),id:c.id,i:it})}"
+  + "location.href='https://kiroscry.github.io/qg/#moodle='+encodeURIComponent(JSON.stringify({s:location.origin,t:Date.now(),c:out}))}catch(e){alert('Souci : '+e.message)}})()";
+
+const PR_BM = "javascript:(()=>{try{const L=[...document.querySelectorAll('[role=treeitem]')].filter(i=>i.querySelector('.note-devoir'));if(!L.length){alert('Sur Pronote, ouvre Notes › Mes notes (par ordre chronologique), choisis la période, puis touche ce favori.');return}"
+  + "const T=e=>e?e.textContent.replace(/\\s+/g,' ').trim():'',by={};L.forEach(i=>{const t=i.querySelector('.titre-principal'),s=T(t&&t.querySelector('.ie_ellipsis'))||'Matière',dv=T(t).slice(s.length).trim(),d=T(i.querySelector('time')),n=T(i.querySelector('.note-devoir')),m=n.match(/\\/\\s*(\\d+(?:[.,]\\d+)?)/);"
+  + "(by[s]=by[s]||[]).push([(dv||'Note')+' ('+d+')',n.split('/')[0].trim(),'0–'+(m?m[1].replace(',','.'):'20'),0])});"
+  + "const cl=(document.body.innerText.match(/Espace [ÉE]l[èe]ves - [^\\n(]*\\(([^)]{1,20})\\)/)||[])[1]||'',per=T(document.querySelector('[role=combobox]')).slice(0,30);"
+  + "location.href='https://kiroscry.github.io/qg/#moodle='+encodeURIComponent(JSON.stringify({src:'pronote',s:location.hostname,cls:cl,per:per,t:Date.now(),c:Object.keys(by).map(k=>({c:k,id:'p-'+k.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-').slice(0,30),i:by[k]}))}))}catch(e){alert('Souci : '+e.message)}})()";
+function mdNum(s){ const m = String(s || '').replace(/\s/g, '').replace(',', '.').match(/^-?\d+(\.\d+)?/); return m ? +m[0] : null; }
+function mdMax(range){ const p = String(range || '').replace(/\s/g, '').split(/[–—-]/); const v = mdNum(p[p.length - 1]); return v && v > 0 ? v : 20; }
+const mdNorm = s => normS(s).replace(/\b(l[123]|td|cm|groupe|grp|semestre|s[12]|eg|dspeg|licence|\d{4}(\/\d{2,4})?)\b/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+function mdMatch(course, subjects){
+  const c = mdNorm(course); let best = null, bs = 0;
+  subjects.forEach(s => { const n = mdNorm(s.name); if(!n) return;
+    const words = n.split(' ').filter(w => w.length > 3), hit = words.filter(w => c.includes(w)).length;
+    const sc = c.includes(n) ? 10 + n.length : words.length ? hit / words.length : 0;
+    if(sc > bs && (sc >= 10 || sc >= 0.6)){ bs = sc; best = s; } });
+  return best;
+}
+// la case où ranger les notes d'une matière : son « Contrôle continu » s'il existe, sinon la matière
+function mdTarget(subj){
+  const find = n => { for(const k of n.kids || []){ if(k.type !== 'grade' && /contr[oô]le continu|^cc$|colles|devoirs/i.test(k.name)) return k; const r = find(k); if(r) return r; } return null; };
+  return find(subj) || (subj.type === 'avg' ? subj : (subj.kids = subj.kids || [], subj.kids.find(k => k.id === subj.id + '-md') || (subj.kids.push({ id: subj.id + '-md', name: 'Notes Moodle', type: 'avg', coef: 1, kids: [] }), subj.kids[subj.kids.length - 1])));
+}
+function moodleGuide(which){
+  const src = which || lsGet('qg.mdSrc', '');
+  if(!src) return sheet('<h3>📥 Importer mes notes</h3><p>Tes notes sont où ?</p><button class="lg-opt" data-src="moodle">🎓 Moodle<small>la fac, certaines écoles</small></button><button class="lg-opt" data-src="pronote">📗 Pronote<small>collège, lycée, BTS, prépa</small></button><button class="lg-cancel">Fermer</button>', d => {
+    d.querySelector('.lg-cancel').onclick = () => d.remove(); d.querySelectorAll('[data-src]').forEach(b => b.onclick = () => { d.remove(); lsSet('qg.mdSrc', b.dataset.src); moodleGuide(b.dataset.src); }); });
+  const PR = src === 'pronote', BM = PR ? PR_BM : MD_BM, href = BM.replace(/"/g, '&quot;'), nm = PR ? 'Pronote' : 'Moodle', where = PR ? 'Pronote dans ton navigateur, ouvre Notes › Mes notes (par ordre chronologique)' : 'ton Moodle (connecté)';
+  sheet('<h3>📥 Mes notes ' + nm + ' dans le QG</h3>'
+    + '<p>Un « favori magique » lit tes notes sur ' + nm + ' (là où tu es déjà connecté) et les envoie ici. Ton mot de passe ne passe jamais par le QG.' + (PR ? ' Marche aussi si tu passes par l\'ENT.' : '') + '</p>'
+    + '<div class="md-steps"><b>Sur ordi</b><ol><li>Glisse ce bouton dans ta barre de favoris : <a class="md-bm" href="' + href + '" onclick="event.preventDefault();return false">📥 Notes → QG</a></li><li>Ouvre ' + where + '.</li><li>Touche le favori « 📥 Notes → QG ». Le QG s\'ouvre avec tes notes.</li></ol>'
+    + '<b>Sur téléphone</b><ol><li>Copie le code avec le bouton ci-dessous.</li><li>Ajoute n\'importe quelle page en favori, puis modifie ce favori : nom « Notes QG », adresse = colle le code.</li><li>Ouvre ' + where + ', tape « Notes QG » dans la barre d\'adresse et touche le favori.</li></ol></div>'
+    + '<button class="gg-go" id="mdCp">📋 Copier le code du favori</button><button class="lg-opt" id="mdOther">' + (PR ? '🎓 Plutôt Moodle' : '📗 Plutôt Pronote') + '</button><button class="lg-cancel">Fermer</button>', d => {
+    d.querySelector('.lg-cancel').onclick = () => d.remove();
+    d.querySelector('#mdOther').onclick = () => { d.remove(); const o = PR ? 'moodle' : 'pronote'; lsSet('qg.mdSrc', o); moodleGuide(o); };
+    d.querySelector('#mdCp').onclick = async () => { try{ await navigator.clipboard.writeText(BM); lgToast('Code copié 👌'); }catch(e){ prompt('Copie ce code :', BM); } };
+  });
+}
+async function moodleImport(raw){
+  let data; try{ data = JSON.parse(raw); }catch(e){ return lgToast('Données Moodle illisibles'); }
+  const courses = (data.c || []).map(c => ({ ...c, i: (c.i || []).filter(x => !x[3] && mdNum(x[1]) !== null) })).filter(c => c.i.length);
+  if(!courses.length) return sheet('<h3>📥 Moodle</h3><p>Aucune note trouvée sur ton Moodle pour l\'instant (les cours sans note sont ignorés).</p><button class="lg-cancel">OK</button>', d => d.querySelector('.lg-cancel').onclick = () => d.remove());
+  let tree = await notesLoad();
+  if(!tree){ const P = window.QG_P; tree = nTemplate((P && P.raw.fil) || 'autre', P ? P.raw.cats.filter(c => c.work).map(c => c.name) : []); }
+  const db = await window.claude.use('db'); let mem = {}; try{ const r = await db.doc('meta/moodle').get(); mem = r.exists ? ((typeof r.data === 'function' ? r.data() : r.data).map || {}) : {}; }catch(e){}
+  const subs = tree.kids || [];
+  const opts = cur => '<option value="skip"' + (cur === 'skip' ? ' selected' : '') + '>Ignorer</option>' + subs.map(s => '<option value="' + s.id + '"' + (cur === s.id ? ' selected' : '') + '>' + escH(s.name) + '</option>').join('') + '<option value="new"' + (cur === 'new' ? ' selected' : '') + '>➕ Nouvelle matière</option>';
+  const SRC = data.src === 'pronote' ? 'Pronote' : 'Moodle', CLS = data.cls ? (data.s ? String(data.s).split('.')[0].slice(0, 12) + ' · ' : '') + data.cls : '';
+  sheet('<h3>📥 ' + courses.reduce((a, c) => a + c.i.length, 0) + ' notes trouvées sur ' + SRC + (data.per ? ' (' + escH(data.per) + ')' : '') + '</h3><p>Choisis dans quelle matière ranger chaque cours. Le QG s\'en souviendra la prochaine fois.</p>'
+    + '<div class="md-list">' + courses.map(c => { const m = mem[c.id] || ((mdMatch(c.c, subs) || {}).id) || 'skip';
+      return '<div class="md-c"><b>' + escH(c.c) + '</b><small>' + c.i.length + ' note' + (c.i.length > 1 ? 's' : '') + ' : ' + escH(c.i.slice(0, 3).map(x => x[0] + ' ' + x[1]).join(' · ')) + (c.i.length > 3 ? '…' : '') + '</small><select data-c="' + c.id + '">' + opts(m) + '</select></div>'; }).join('') + '</div>'
+    + (CLS ? '<label class="cl-sh"><input type="checkbox" id="mdCls" checked> 🎓 Me comparer à ma classe (' + escH(CLS) + ') : ma moyenne est visible par ceux de la classe qui partagent aussi la leur</label>' : '')
+    + '<button class="gg-go" id="mdGo">Importer</button><button class="lg-cancel">Annuler</button>', d => {
+    d.querySelector('.lg-cancel').onclick = () => d.remove();
+    d.querySelector('#mdGo').onclick = async () => {
+      const wantCls = CLS && d.querySelector('#mdCls') && d.querySelector('#mdCls').checked;
+      let n = 0, upd = 0; const map = {};
+      d.querySelectorAll('select[data-c]').forEach(s => map[s.dataset.c] = s.value);
+      for(const c of courses){ let to = map[c.id]; if(!to || to === 'skip') continue;
+        let S = to === 'new' ? null : subs.find(s => s.id === to);
+        if(!S){ S = nTemplate((window.QG_P && QG_P.raw.fil) || 'autre', [c.c.replace(/\s*[-–(].*$/, '').slice(0, 40) || c.c.slice(0, 40)]).kids[0]; tree.kids.push(S); map[c.id] = S.id; }
+        const T = mdTarget(S); T.kids = T.kids || []; const cnt = {};
+        c.i.forEach(([name, g, range]) => { const k = normS(name) || 'note'; cnt[k] = (cnt[k] || 0) + 1; const id = 'md' + c.id + '-' + k.replace(/[^a-z0-9]/g, '').slice(0, 24) + '-' + cnt[k];
+          const note = mdNum(g), max = mdMax(range), ex = nFind(tree, id);
+          if(ex){ if(ex.n.note !== note || ex.n.max !== max){ ex.n.note = note; ex.n.max = max; upd++; } }
+          else { T.kids.push({ id, name: name.slice(0, 60), type: 'grade', coef: 1, note, max, src: 'moodle' }); n++; } });
+      }
+      if(wantCls){ try{ const v = nVal(tree); await sb.from('qg_league').update({ classe: CLS, share_moy: true, moy: v == null ? null : Math.round(v * 100) / 100 }).eq('owner', await uid()); if(LG.me){ LG.me.classe = CLS; LG.me.share_moy = true; } }catch(e){} }
+      await notesSave(tree); try{ await db.doc('meta/moodle').set({ map: { ...mem, ...map }, site: data.s || '', at: Date.now() }); }catch(e){}
+      d.remove(); lgToast('📥 ' + n + ' note' + (n > 1 ? 's' : '') + ' ajoutée' + (n > 1 ? 's' : '') + (upd ? ', ' + upd + ' mise' + (upd > 1 ? 's' : '') + ' à jour' : ''));
+      const old = document.getElementById('qgNotes'); if(old) old.remove(); notesOpen();
+    };
+  });
+}
+window.QG_moodle = moodleGuide;
+function moodleInbox(){
+  let raw = null; try{ raw = sessionStorage.getItem('qg.mdIn'); }catch(e){}
+  if(!raw) return;
+  let n = 0; const t = setInterval(() => { if(++n > 60){ clearInterval(t); return; }
+    if(document.querySelector('#qgOnb,#qgTour,#qgLogin,#qgPw,#qgNP,.lg-sheet,#qgInst')) return;
+    clearInterval(t); try{ sessionStorage.removeItem('qg.mdIn'); }catch(e){} const h = document.getElementById('qgHub'); if(h) h.remove(); moodleImport(raw); }, 1000);
+}
+
+const gx = (owner, m, f) => { const r = owner ? LG.rows.find(x => x.owner === owner) : (LG.me || {}); const sx = (r && r.sexe) || (!owner && window.QG_P && QG_P.sexe); return sx === 'f' ? f : m; };
+/* ---------- VILLES DES AUTRES + TROC + MA CLASSE ---------- */
+const CTY = () => window.QG_city || null;
+const kOf = o => typeof o === 'string' ? o : (o && (o.k || o.t)) || '';
+function cityItem(id){ const C = CTY(); const it = C && C.V95()[id]; return it || { id, ic: '❔', n: id.split(':')[1] || id, r: 'com' }; }
+const rarC = r => { const C = CTY(); const R = C && C.RAR()[r]; return R ? R.c : '#AEB6D4'; };
+// ce que les autres voient de ta ville (publié dans la ligue)
+function citySnap(){
+  const C = CTY(); if(!C) return null; let B; try{ B = C.bld(); }catch(e){ return null; } if(!B) return null;
+  const I = B.inv || {}, L = B.lots || {};
+  const iv = {}; const addIv = id => { iv[id] = (iv[id] || 0) + 1; };
+  (I.floors || []).forEach(f => addIv('floor:' + f.t)); (I.deco || []).forEach(d => addIv('deco:' + kOf(d)));
+  ['roof', 'res', 'city'].forEach(k => (I[k] || []).forEach(x => addIv(k + ':' + kOf(x)))); (I.sp || []).forEach(x => addIv('sp:' + kOf(x)));
+  return { f: (B.floors || []).slice(0, 40).map(f => [f.t, (f.res || []).filter(Boolean).map(kOf).slice(0, 8)]), r: (B.roof || []).map(kOf).slice(0, 12), c: (B.city || []).map(kOf).slice(0, 6),
+    g: [...(B.gnd || []), ...(L.L || []), ...(L.R || []), ...(B.sp || [])].map(kOf).filter(Boolean).slice(0, 24), s: (B.sky || []).map(kOf).slice(0, 10), iv };
+}
+function cityHtml(v){
+  if(!v || !(v.f || []).length) return '<p class="lg-empty">Pas encore de ville. Il faut bosser pour construire, eh oui.</p>';
+  const ic = (k, id) => '<i title="' + escH(cityItem(k + ':' + id).n) + '">' + escH(cityItem(k + ':' + id).ic) + '</i>';
+  const sky = (v.s || []).map(x => ic('sp', x)).join(''), roof = (v.r || []).map(x => ic('roof', x)).join('');
+  const floors = (v.f || []).slice().reverse().map(([t, res]) => '<div class="cv-fl"><span>' + escH(cityItem('floor:' + t).n) + '</span><b>' + (res || []).map(x => ic('res', x)).join('') + '</b></div>').join('');
+  return '<div class="cv"><div class="cv-sky">' + sky + '</div><div class="cv-tower"><div class="cv-roof">' + (roof || '🏗️') + '</div>' + floors + '</div><div class="cv-gnd">' + (v.g || []).map(x => ic('sp', x)).join('') + '</div>'
+    + '<p class="cv-k">' + v.f.length + ' étage' + (v.f.length > 1 ? 's' : '') + ' · ' + v.f.reduce((a, f) => a + (f[1] || []).length, 0) + ' habitant' + ' · ' + Object.values(v.iv || {}).reduce((a, b) => a + b, 0) + ' objet(s) en stock</p></div>';
+}
+/* --- inventaire : retirer / donner un objet --- */
+function invTake(B, id){
+  const C = CTY(); const I = C.inv(B); const [kind, k] = id.split(':');
+  const arr = kind === 'floor' ? I.floors : kind === 'deco' ? I.deco : I[kind]; if(!arr) return false;
+  const i = arr.findIndex(x => kind === 'floor' ? x.t === k : kOf(x) === k); if(i < 0) return false; arr.splice(i, 1); return true;
+}
+function invGive(B, id){ const C = CTY(); C.inv(B); B.got = B.got || {}; const it = C.V95()[id]; if(!it) return false; try{ C.give(B, it); return true; }catch(e){ return false; } }
+function myInv(){ const s = citySnap(); return s ? s.iv : {}; }
+/* --- les trocs --- */
+let TR = [];
+async function trLoad(){ try{ const u = await uid(); const { data } = await sb.from('qg_trades').select('*').or('a.eq.' + u + ',b.eq.' + u).order('created_at', { ascending: false }).limit(40); if(data) TR = data; }catch(e){} return TR; }
+// côté proposeur : récupère ce qu'on lui doit (troc accepté) ou rend ses objets (refusé / annulé)
+async function trSettle(){
+  const C = CTY(); if(!C) return; const u = await uid(); await trLoad();
+  const todo = TR.filter(t => t.a === u && !t.a_applied && ['accepted', 'declined', 'cancelled'].includes(t.status)); if(!todo.length) return;
+  const B = JSON.parse(JSON.stringify(C.bld())); let msgs = [];
+  for(const t of todo){
+    const { data, error } = await sb.from('qg_trades').update({ a_applied: true }).eq('id', t.id).eq('a_applied', false).select(); if(error || !data || !data.length) continue;
+    const list = t.status === 'accepted' ? (t.want || []) : (t.give || []); list.forEach(id => invGive(B, id));
+    msgs.push(t.status === 'accepted' ? '🤝 Troc accepté par ' + t.b_name + ' : c\'est dans ton inventaire' : '↩️ Troc ' + (t.status === 'declined' ? 'refusé par ' + t.b_name : 'annulé') + ' : tes objets sont revenus');
+  }
+  if(msgs.length){ C.put(B); lgToast(msgs[0]); }
+}
+function itemsPick(title, inv, sel, done){
+  const ids = Object.keys(inv || {}).sort((a, b) => cityItem(a).n.localeCompare(cityItem(b).n));
+  sheet('<h3>' + title + '</h3>' + (ids.length ? '<div class="tr-grid">' + ids.map(id => { const it = cityItem(id), n = inv[id], s = sel[id] || 0;
+    return '<button class="tr-it' + (s ? ' on' : '') + '" data-id="' + id + '" style="--r:' + rarC(it.r) + '"><span>' + escH(it.ic) + '</span><small>' + escH(it.n) + '</small>' + (n > 1 || s ? '<em>' + (s ? s + '/' : '×') + n + '</em>' : '') + '</button>'; }).join('') + '</div>' : '<p class="lg-empty">Rien en stock à échanger.</p>')
+    + '<button class="gg-go" id="trOk">OK</button>', d => {
+    d.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { const id = b.dataset.id; sel[id] = ((sel[id] || 0) + 1) % ((inv[id] || 1) + 1); if(!sel[id]) delete sel[id]; const it = cityItem(id), n = inv[id], s = sel[id] || 0; b.classList.toggle('on', !!s); const e = b.querySelector('em'); if(e) e.textContent = s ? s + '/' + n : '×' + n; else if(s) b.insertAdjacentHTML('beforeend', '<em>' + s + '/' + n + '</em>'); });
+    d.querySelector('#trOk').onclick = () => { d.remove(); done(); };
+  });
+}
+const flat = sel => Object.entries(sel).flatMap(([id, n]) => Array(n).fill(id));
+const listTxt = L => { const c = {}; L.forEach(id => c[id] = (c[id] || 0) + 1); return Object.entries(c).map(([id, n]) => cityItem(id).ic + ' ' + cityItem(id).n + (n > 1 ? ' ×' + n : '')).join(', ') || 'rien'; };
+function tradeNew(row){
+  const give = {}, want = {};
+  const draw = () => sheet('<h3>🔁 Troc avec ' + escH(row.name) + '</h3><p>Tes objets partent en dépôt dès l\'envoi. ' + gx(row.owner, 'S\'il', 'Si elle') + ' refuse, ils te reviennent.</p>'
+    + '<div class="tr-side"><b>Tu donnes</b><p>' + escH(listTxt(flat(give))) + '</p><button class="lg-opt" id="trG">Choisir dans mon inventaire</button></div>'
+    + '<div class="tr-side"><b>Tu veux</b><p>' + escH(listTxt(flat(want))) + '</p><button class="lg-opt" id="trW">Choisir chez ' + escH(row.name) + '</button></div>'
+    + '<button class="gg-go" id="trSend">Envoyer la proposition</button><button class="lg-cancel">Annuler</button>', d => {
+    d.querySelector('.lg-cancel').onclick = () => d.remove();
+    d.querySelector('#trG').onclick = () => { d.remove(); itemsPick('Tu donnes…', myInv(), give, draw); };
+    d.querySelector('#trW').onclick = () => { d.remove(); itemsPick('Tu veux…', (row.ville || {}).iv || {}, want, draw); };
+    d.querySelector('#trSend').onclick = async () => {
+      const G = flat(give), W = flat(want); if(!G.length && !W.length) return lgToast('Choisis au moins un objet');
+      const C = CTY(); if(!C) return lgToast('Ouvre une fois ta ville avant');
+      const B = JSON.parse(JSON.stringify(C.bld())); for(const id of G) if(!invTake(B, id)) return lgToast('Tu n\'as plus : ' + cityItem(id).n);
+      const me = LG.me || {}; d.querySelector('#trSend').disabled = true;
+      const { data, error } = await sb.from('qg_trades').insert({ a: await uid(), b: row.owner, a_name: me.name || LG.myName || '?', b_name: row.name, give: G, want: W, status: 'pending' }).select().single();
+      if(error) { d.querySelector('#trSend').disabled = false; return lgToast('Pas envoyé : ' + error.message); }
+      C.put(B); d.remove(); lgToast('📦 Proposition envoyée à ' + row.name);
+      lgFn({ action: 'notify', kind: 'trade', id: data.id, text: gx(null, 'Il', 'Elle') + ' donne ' + listTxt(G) + ' contre ' + listTxt(W) }).catch(() => {});
+    };
+  });
+  draw();
+}
+async function tradeAnswer(t, ok){
+  const C = CTY(); if(!C) return lgToast('Ouvre une fois ta ville avant');
+  if(ok){ const B = JSON.parse(JSON.stringify(C.bld())); for(const id of t.want || []) if(!invTake(B, id)) return lgToast('Tu n\'as plus : ' + cityItem(id).n + ' (il faut l\'avoir en stock, pas posé)');
+    const { data, error } = await sb.from('qg_trades').update({ status: 'accepted', b_applied: true, done_at: new Date().toISOString() }).eq('id', t.id).eq('status', 'pending').select();
+    if(error || !data || !data.length) return lgToast('Ce troc n\'est plus disponible');
+    (t.give || []).forEach(id => invGive(B, id)); C.put(B); lgToast('🤝 Marché conclu ! Va poser tes nouveaux objets');
+  } else { const { error } = await sb.from('qg_trades').update({ status: 'declined', done_at: new Date().toISOString() }).eq('id', t.id).eq('status', 'pending'); if(error) return lgToast('Souci : ' + error.message); lgToast('🙅 Troc refusé'); }
+  lgFn({ action: 'notify', kind: 'trade_ans', id: t.id }).catch(() => {});
+}
+async function villesOpen(focus){
+  await Promise.all([lgLoad(), trLoad()]); const u = await uid();
+  const others = LG.rows.filter(r => r.owner !== u && r.ville && (r.ville.f || []).length);
+  const pin = TR.filter(t => t.b === u && t.status === 'pending'), pout = TR.filter(t => t.a === u && t.status === 'pending');
+  const d = sheet('<h3>🏙️ Les villes</h3>'
+    + (pin.length ? '<p class="qch-h">📦 Trocs reçus</p>' + pin.map(t => '<div class="tr-card"><b>' + escH(t.a_name) + ' te propose</b><p>' + gx(t.a, 'Il', 'Elle') + ' donne : ' + escH(listTxt(t.give || [])) + '<br>Contre : ' + escH(listTxt(t.want || [])) + '</p><div class="qch-btns"><button class="qch-no" data-tno="' + t.id + '">🙅 Refuser</button><button class="qch-yes" data-tok="' + t.id + '">🤝 Accepter</button></div></div>').join('') : '')
+    + (pout.length ? '<p class="qch-h">⏳ Tes propositions</p>' + pout.map(t => '<div class="tr-card"><b>À ' + escH(t.b_name) + '</b><p>' + escH(listTxt(t.give || [])) + ' contre ' + escH(listTxt(t.want || [])) + '</p><button class="lg-cancel" data-tcx="' + t.id + '">Annuler</button></div>').join('') : '')
+    + '<p class="qch-h">Les villes de tes potes</p>' + (others.length ? '<div class="cv-list">' + others.map(r => '<button class="cv-row" data-city="' + r.owner + '"><span class="lg-av">' + avOf(r) + '</span><div><b>' + escH(r.name) + '</b><small>' + r.ville.f.length + ' étage' + (r.ville.f.length > 1 ? 's' : '') + ' · ' + Object.values(r.ville.iv || {}).reduce((a, b) => a + b, 0) + ' objet(s) à échanger</small></div><em>›</em></button>').join('') + '</div>' : '<p class="lg-empty">Personne n\'a encore de ville visible. Ça arrive dès qu\'ils ouvrent le QG.</p>')
+    + '<button class="lg-cancel">Fermer</button>', dd => {
+    dd.querySelector('.lg-cancel:not([data-tcx])').onclick = () => dd.remove();
+    dd.querySelectorAll('[data-city]').forEach(b => b.onclick = () => { dd.remove(); cityView(LG.rows.find(r => r.owner === b.dataset.city)); });
+    dd.querySelectorAll('[data-tok],[data-tno]').forEach(b => b.onclick = async () => { b.disabled = true; const id = +(b.dataset.tok || b.dataset.tno); await tradeAnswer(TR.find(t => t.id === id), !!b.dataset.tok); dd.remove(); villesOpen(); });
+    dd.querySelectorAll('[data-tcx]').forEach(b => b.onclick = async () => { b.disabled = true; await sb.from('qg_trades').update({ status: 'cancelled' }).eq('id', +b.dataset.tcx).eq('status', 'pending'); await trSettle(); dd.remove(); villesOpen(); });
+  });
+  if(focus){ const r = LG.rows.find(x => x.owner === focus); if(r){ d.remove(); cityView(r); } }
+}
+function cityView(r){
+  if(!r) return;
+  sheet('<h3>' + avOf(r) + ' La ville de ' + escH(r.name) + '</h3>' + cityHtml(r.ville) + '<button class="gg-go" id="cvTr">🔁 Lui proposer un troc</button><button class="lg-cancel">Retour</button>', d => {
+    d.querySelector('.lg-cancel').onclick = () => { d.remove(); villesOpen(); };
+    d.querySelector('#cvTr').onclick = () => { d.remove(); tradeNew(r); };
+  });
+}
+window.QG_villes = villesOpen; window.QG_trSettle = () => trSettle(); window.QG_citySnap = citySnap;
+/* --- MA CLASSE : comparer sa moyenne avec ceux qui la partagent --- */
+async function classeOpen(){
+  await lgLoad(); const me = LG.me || {}, u = await uid();
+  const cl = me.classe || '', L = cl ? LG.rows.filter(r => r.classe === cl && r.share_moy && r.moy != null).sort((a, b) => b.moy - a.moy) : [];
+  sheet('<h3>🎓 Ma classe</h3>'
+    + (cl ? '<p>Classe : <b>' + escH(cl) + '</b>' + (me.share_moy ? '' : ' · ta moyenne n\'est pas partagée') + '</p>' + (L.length ? '<div class="lg-list">' + L.map((r, i) => '<div class="lg-row' + (r.owner === u ? ' me' : '') + '"><span class="lg-r">' + (i + 1) + '</span><span class="lg-av">' + avOf(r) + '</span><span class="lg-n">' + escH(r.name) + '</span><span class="lg-s">' + f2(+r.moy) + '</span></div>').join('') + '</div>' : '<p class="lg-empty">Personne n\'a encore partagé sa moyenne dans cette classe.</p>')
+      : '<p>Mets le même nom de classe que tes potes (ex. « L2 EG TD15 » ou celui de Pronote) pour comparer vos moyennes. Seuls ceux qui partagent la leur apparaissent.</p>')
+    + '<input id="clName" class="qo-search" placeholder="Nom de ta classe" value="' + escH(cl) + '"><label class="cl-sh"><input type="checkbox" id="clShare"' + (me.share_moy ? ' checked' : '') + '> Partager ma moyenne générale (de Mes notes)</label>'
+    + '<button class="gg-go" id="clOk">Enregistrer</button><button class="lg-cancel">Fermer</button>', d => {
+    d.querySelector('.lg-cancel').onclick = () => d.remove();
+    d.querySelector('#clOk').onclick = async () => { const classe = d.querySelector('#clName').value.trim().slice(0, 40) || null, share = d.querySelector('#clShare').checked;
+      const t = await notesLoad(), moy = t ? nVal(t) : null;
+      const { error } = await sb.from('qg_league').update({ classe, share_moy: share, moy: share && moy != null ? Math.round(moy * 100) / 100 : null }).eq('owner', u);
+      if(error) return lgToast('Pas enregistré : ' + error.message); d.remove(); lgToast('🎓 C\'est noté'); classeOpen(); };
+  });
+}
+window.QG_classe = classeOpen;
+async function moyPush(tree){ try{ if(!LG.me || !LG.me.share_moy) return; const v = nVal(tree); await sb.from('qg_league').update({ moy: v == null ? null : Math.round(v * 100) / 100 }).eq('owner', await uid()); }catch(e){} }
+
 /* ----- écran Notes ----- */
 let NB = null;
 async function notesLoad(){ const db = await window.claude.use('db'); const r = await db.doc('notes/main').get(); const v = r.exists ? (typeof r.data === 'function' ? r.data() : r.data) : null; return v && v.kids ? v : null; }
-async function notesSave(tree){ nSyncLinks(tree); const db = await window.claude.use('db'); await db.doc('notes/main').set(tree); }
+async function notesSave(tree){ nSyncLinks(tree); const db = await window.claude.use('db'); await db.doc('notes/main').set(tree); moyPush(tree); }
 async function notesOpen(){
   let tree = await notesLoad();
   if(!tree){ const P = window.QG_P; const subs = P ? P.raw.cats.filter(c => c.work).map(c => c.name) : ['Matière 1']; tree = nTemplate((P && P.raw.fil) || 'autre', subs); await notesSave(tree); }
@@ -687,8 +914,10 @@ async function notesOpen(){
   const menu = () => sheet('<h3>⋯ Ma maquette de notes</h3><p>La maquette = la liste des matières, coefs et façons de calculer (sans tes notes).</p>'
     + '<button class="lg-opt" id="nmShare">📤 Partager ma maquette<small>tes potes de la même formation n\'ont rien à régler</small></button>'
     + '<button class="lg-opt" id="nmImport">📥 Utiliser la maquette d\'un pote<small>avec son code</small></button>'
+    + '<button class="lg-opt" id="nmMoodle">📥 Importer mes notes Moodle<small>avec un favori, sans donner ton mot de passe</small></button>'
     + '<button class="lg-opt" id="nmReset">🔄 Repartir d\'un modèle<small>fac, prépa, BTS… (efface tout)</small></button><button class="lg-cancel">Fermer</button>', d => {
     d.querySelector('.lg-cancel').onclick = () => d.remove();
+    d.querySelector('#nmMoodle').onclick = () => { d.remove(); moodleGuide(); };
     d.querySelector('#nmShare').onclick = async () => { const code = Math.random().toString(36).slice(2, 7).toUpperCase(); const { error } = await sb.from('qg_templates').insert({ code, owner: await uid(), name: tree.name, tree: nStrip(tree) }); if(error) return lgToast('Pas partagé : ' + error.message);
       d.querySelector('.lg-sbox').innerHTML = '<h3>📤 Ton code</h3><div class="nt-code">' + code + '</div><p>Donne-le à tes potes : dans Mes notes › ⋯ › Utiliser la maquette d\'un pote. Ils auront tes matières et tes coefs, avec leurs propres notes.</p><button class="gg-go" id="nmCp">Copier le code</button><button class="lg-cancel">Fermer</button>';
       d.querySelector('#nmCp').onclick = () => navigator.clipboard && navigator.clipboard.writeText(code).then(() => lgToast('Code copié'));
@@ -1012,10 +1241,12 @@ function startApp(p, session){
   lgStart(name); setTimeout(() => { if(pushState() === "granted") lgEnablePush(true); }, 4000);
   QG_EXTRA_ACTIONS.push(['Réglages','🤖','Relier mon Claude au QG', () => claudeLink()]);
   if(P) QG_EXTRA_ACTIONS.push(['Stats','📊','Mes notes', () => notesOpen()]);
+  QG_EXTRA_ACTIONS.push(['Stats','📥','Importer mes notes (Moodle, Pronote)', () => moodleGuide()], ['Stats','🏙️','Les villes et les trocs', () => villesOpen()], ['Stats','🎓','Ma classe', () => classeOpen()]);
   QG_EXTRA_ACTIONS.push(['Réglages','🧭','Visite guidée', () => qgTour(true)]);
   QG_EXTRA_ACTIONS.push(['Réglages','📌','Remettre les boutons flottants à leur place', () => window.QG_resetPos()]);
   QG_EXTRA_ACTIONS.push(['Réglages','🎓','Refaire les premiers pas guidés', () => window.QG_guide()]);
   if(P){ setTimeout(() => { if(!document.getElementById('qgInst') && !document.getElementById('qgPw')) qgTour(false, guideFirst); firstSteps(P); calBanner(P); askSexe(); }, 3000); }
+  moodleInbox();
   if(!lsGet('qg.pwset.' + session.user.id, false)){ lsSet('qg.pwset.' + session.user.id, 'asked'); setTimeout(() => window.QG_setPassword(true), 5000); }
   const sc = document.createElement('script'); sc.src = 'app.js?v=' + (CFG.v || 1); document.body.appendChild(sc);
   if(P){
@@ -1084,8 +1315,9 @@ async function lgSync(){
   const before = myDivRows(), mineBefore = LG.last;
   const row = { owner: u, name: LG.myName, week, secs, days, live_since: liveSince, live_subj: W.running ? subj : null, avatar: (window.QG_P && QG_P.avatar) || null };
   if(window.QG_P && QG_P.sexe) row.sexe = QG_P.sexe;
+  const vsnap = citySnap(); if(vsnap) row.ville = vsnap;
   if(!W.running) row.live_with = null;
-  const sig = JSON.stringify([secs, week, LG.myName, row.avatar, liveSince, row.live_subj, days, row.sexe]);
+  const sig = JSON.stringify([secs, week, LG.myName, row.avatar, liveSince, row.live_subj, days, row.sexe, row.ville]);
   if(sig !== LG.sig || now - (LG.at || 0) > 120e3){ const { error } = await sb.from('qg_league').upsert(row); if(!error){ LG.sig = sig; LG.at = now; } else console.warn('ligue', error.message); }
   await lgLoad();
   if(LG.me && mineBefore != null && secs > mineBefore){
@@ -1208,9 +1440,9 @@ function lgDraw(){
   m.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { LG.tab = b.dataset.tab; lgDraw(); lgBtn(); });
   if($m('#lgPrevOk')) $m('#lgPrevOk').onclick = () => { lsSet('qg.lgprev.' + me.prev.week, true); lgDraw(); };
   if($m('#lgGoal')) $m('#lgGoal').onclick = goalSet;
-  m.querySelectorAll('[data-poke]').forEach(b => b.onclick = async () => { b.disabled = true; try{ const r = await lgFn({ action:'notify', kind:'nudge', to: b.dataset.poke }); lgToast(r.sent ? '👊 Secoué !' : '👊 Envoyé (pas encore de notifs chez lui/elle)'); }catch(e){ lgToast(e.code === 'too_soon' ? 'Déjà secoué il y a moins d\'une heure' : 'Pas envoyé'); } });
+  m.querySelectorAll('[data-poke]').forEach(b => b.onclick = async () => { b.disabled = true; try{ const r = await lgFn({ action:'notify', kind:'nudge', to: b.dataset.poke }); lgToast(r.sent ? '👊 Secoué !' : '👊 Envoyé (pas encore de notifs chez ' + gx(b.dataset.poke, 'lui', 'elle') + ')'); }catch(e){ lgToast(e.code === 'too_soon' ? 'Déjà secoué il y a moins d\'une heure' : 'Pas envoyé'); } });
   m.querySelectorAll('[data-duel]').forEach(b => b.onclick = () => duelSheet(b.dataset.duel));
-  m.querySelectorAll('[data-ans]').forEach(b => b.onclick = async () => { b.disabled = true; try{ await lgFn({ action:'challenge', op:'answer', id:b.dataset.ans, accept: b.dataset.acc === '1' }); lgToast(b.dataset.acc === '1' ? '⚔️ Défi accepté. Au boulot.' : '🐔 Défi refusé. Il/elle va le savoir.'); await lgLoad(); lgDraw(); lgBtn(); }catch(e){ lgToast('Pas envoyé'); b.disabled = false; } });
+  m.querySelectorAll('[data-ans]').forEach(b => b.onclick = async () => { b.disabled = true; try{ await lgFn({ action:'challenge', op:'answer', id:b.dataset.ans, accept: b.dataset.acc === '1' }); lgToast(b.dataset.acc === '1' ? '⚔️ Défi accepté. Au boulot.' : '🐔 Défi refusé. ' + gx((LG.chs.find(c => c.id == b.dataset.ans) || {}).a, 'Il', 'Elle') + ' va le savoir.'); await lgLoad(); lgDraw(); lgBtn(); }catch(e){ lgToast('Pas envoyé'); b.disabled = false; } });
   m.querySelectorAll('[data-re]').forEach(b => b.onclick = () => react(+b.dataset.re, b.dataset.emo));
   m.querySelectorAll('[data-add]').forEach(b => b.onclick = () => emojiPick(+b.dataset.add));
   if($m('#lgPush')) $m('#lgPush').onclick = lgEnablePush;
@@ -1225,7 +1457,7 @@ function duelSheet(to){
   const opts = [['Ce soir minuit', at(1, 0)], ['Demain soir', at(2, 0)], ['Dimanche soir', sun], ['Dans 3 jours', at(3, 23)], ['Dans 7 jours', at(7, 23)]].filter(x => x[1] - new Date() > 40 * 60e3);
   sheet('<h3>⚔️ Défier ' + escH(o.name) + '</h3><p>Qui bosse le plus (chrono) d\'ici…</p>' + opts.map((x, i) => '<button class="lg-opt" data-i="' + i + '">' + x[0] + '<small>' + x[1].toLocaleString('fr-FR', { weekday:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }) + '</small></button>').join('') + '<button class="lg-cancel">Annuler</button>', d => {
     d.querySelector('.lg-cancel').onclick = () => d.remove();
-    d.querySelectorAll('.lg-opt').forEach(b => b.onclick = async () => { b.disabled = true; try{ await lgFn({ action:'challenge', op:'new', to, end_at: opts[+b.dataset.i][1].toISOString() }); d.remove(); lgToast('⚔️ Défi envoyé à ' + o.name + '. On verra s\'il/elle a le cran.'); LG.tab = 'defis'; await lgLoad(); lgDraw(); }catch(e){ lgToast(e.code === 'already' ? 'Vous avez déjà un défi en cours' : 'Pas envoyé'); b.disabled = false; } });
+    d.querySelectorAll('.lg-opt').forEach(b => b.onclick = async () => { b.disabled = true; try{ await lgFn({ action:'challenge', op:'new', to, end_at: opts[+b.dataset.i][1].toISOString() }); d.remove(); lgToast('⚔️ Défi envoyé à ' + o.name + '. On verra si ' + gx(o.owner, 'il', 'elle') + ' a le cran.'); LG.tab = 'defis'; await lgLoad(); lgDraw(); }catch(e){ lgToast(e.code === 'already' ? 'Vous avez déjà un défi en cours' : 'Pas envoyé'); b.disabled = false; } });
   });
 }
 async function react(id, emo){
@@ -1314,7 +1546,8 @@ async function lgEnablePush(silent){
 function routeHash(){
   const h = location.hash || '';
   if(h === '#lg') lgOpen('div'); else if(h === '#fil') lgOpen('fil'); else if(h === '#defis' || h.startsWith('#defi=')) lgOpen('defis');
-  else if(h.startsWith('#live=')) { const to = h.slice(6); setTimeout(() => joinSheet(to), 600); } else return;
+  else if(h.startsWith('#live=')) { const to = h.slice(6); setTimeout(() => joinSheet(to), 600); }
+  else if(h === '#villes') setTimeout(() => villesOpen(), 800); else return;
   history.replaceState(null, '', location.pathname + '#jour');
 }
 /* ---------- ACCUEIL : la porte d'entrée (QG, classement, défis, fil, live, semaine, notes, trophées) ---------- */
@@ -1323,7 +1556,7 @@ function trophCount(){ const got = lsGet('qg.troph', {}), n = {}; Object.keys(go
 function trophSheet(){ const n = trophCount();
   sheet('<h3>🏅 Mes trophées</h3><p>' + TROPH.filter(t => n[t[0]]).length + ' / ' + TROPH.length + ' débloqués. Chaque trophée est annoncé à tes potes.</p><div class="hb-tro">' + TROPH.map(t => '<div class="' + (n[t[0]] ? 'on' : '') + '"><b>' + (n[t[0]] ? t[1] : '🔒') + '</b><span>' + t[2] + (n[t[0]] > 1 ? ' ×' + n[t[0]] : '') + '</span><small>' + t[3] + '</small></div>').join('') + '</div><button class="lg-cancel">Fermer</button>', d => d.querySelector('.lg-cancel').onclick = () => d.remove()); }
 function liveSheet(){ const me = LG.me, L = LG.rows.filter(r => (!me || r.owner !== me.owner) && isLive(r));
-  sheet('<h3>🔴 En live</h3>' + (L.length ? '<p>Touche quelqu\'un pour bosser avec lui/elle.</p>' + L.map(r => '<button class="lg-opt" data-o="' + r.owner + '">' + avOf(r) + ' ' + escH(r.name) + (r.live_subj ? ' · ' + escH(r.live_subj) : '') + '<small>depuis ' + fhL((Date.now() - new Date(r.live_since).getTime()) / 1000) + '</small></button>').join('') : '<p>Personne ne bosse en ce moment. Lance ton chrono : tes potes seront prévenus 😈</p>') + '<button class="lg-cancel">Fermer</button>',
+  sheet('<h3>🔴 En live</h3>' + (L.length ? '<p>Touche quelqu\'un pour bosser avec.</p>' + L.map(r => '<button class="lg-opt" data-o="' + r.owner + '">' + avOf(r) + ' ' + escH(r.name) + (r.live_subj ? ' · ' + escH(r.live_subj) : '') + '<small>depuis ' + fhL((Date.now() - new Date(r.live_since).getTime()) / 1000) + '</small></button>').join('') : '<p>Personne ne bosse en ce moment. Lance ton chrono : tes potes seront prévenus 😈</p>') + '<button class="lg-cancel">Fermer</button>',
     d => { d.querySelector('.lg-cancel').onclick = () => d.remove(); d.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { d.remove(); hubClose(); joinSheet(b.dataset.o); }); }); }
 function hubClose(){ const h = document.getElementById('qgHub'); if(h){ h.classList.add('out'); setTimeout(() => h.remove(), 220); } }
 function hubDraw(){
@@ -1343,6 +1576,8 @@ function hubDraw(){
     + '<button class="hb-t" data-go="live"><span>🔴</span><b>En live</b><small>' + (lives.length ? lives.slice(0, 2).map(r => escH(r.name)).join(', ') + (lives.length > 2 ? '…' : '') + ' bosse' + (lives.length > 1 ? 'nt' : '') : 'Personne pour l\'instant') + '</small></button>'
     + '<button class="hb-t hb-wide" data-go="week"><span>🎯</span><b>Ma semaine</b><small>' + fhL(ws) + (g ? ' / ' + g + ' h' : '') + ' · série 🔥 ' + streak + ' j</small>' + (g ? '<i class="hb-bar"><s style="width:' + pct + '%"></s></i>' : '<small class="hb-hint">Touche pour fixer ton objectif</small>') + '</button>'
     + '<button class="hb-t" data-go="notes"><span>📊</span><b>Notes</b><small>' + (notesOn ? 'Tes moyennes' : 'Bientôt : tes notes et coefs') + '</small></button>'
+    + '<button class="hb-t" data-go="villes"><span>🏙️</span><b>Les villes</b><small>' + (TR.filter(t => me && t.b === me.owner && t.status === 'pending').length ? '📦 Troc reçu !' : 'Visite et troque') + '</small>' + (TR.filter(t => me && t.b === me.owner && t.status === 'pending').length ? '<em class="hb-dot">!</em>' : '') + '</button>'
+    + '<button class="hb-t" data-go="classe"><span>🎓</span><b>Ma classe</b><small>' + (me && me.classe ? escH(me.classe) : 'Compare tes moyennes') + '</small></button>'
     + '<button class="hb-t" data-go="troph"><span>🏅</span><b>Trophées</b><small>' + tn + ' / ' + TROPH.length + ' débloqués</small></button>'
     + '<button class="hb-t hb-wide" data-go="claude"><span>🤖</span><b>Relier mon Claude</b><small>Ajoute tes tâches et pose tes questions au QG directement depuis Claude</small></button>'
     + '</div></div>';
@@ -1354,6 +1589,8 @@ function hubDraw(){
     if(k === 'week') return goalSet();
     if(k === 'troph') return trophSheet();
     if(k === 'claude') return claudeLink();
+    if(k === 'villes'){ hubClose(); return villesOpen(); }
+    if(k === 'classe') return classeOpen();
     if(k === 'notes'){ if(window.QG_P){ hubClose(); return notesOpen(); } hubClose(); const s = [...document.querySelectorAll('nav button, .tabbar button, button')].find(x => /^\s*Stats\s*$/.test(x.textContent || '')); if(s) s.click(); }
   });
 }
@@ -1392,11 +1629,11 @@ async function claudeLink(){
 }
 window.QG_claudeLink = claudeLink;
 /* ---------- donner envie d'activer les notifs ---------- */
-const FAKE = n => { const P = LG.rows.filter(r => !LG.me || r.owner !== LG.me.owner).map(r => r.name); const a = P[0] || 'Constant', b = P[1] || 'Flora', c = P[2] || 'Zoé';
-  return [['🐐', a + ' vient de finir 3 h d\'affilée de micro', 'Il/elle vous mog, bande de merdes.'], ['⚔️', b + ' te défie', 'Qui bosse le plus d\'ici dimanche ? Accepte ou assume d\'être une poule.'], ['💀', a + ' bosse à minuit', 'Couche-tard débloqué. Toi tu dors, il/elle te passe devant.'], ['⚡', c + ' vient de te dépasser', 'Tu vas laisser faire ?'], ['👑', b + ' roi de la journée : 7 h 12', 'Les autres, vous êtes des figurants.'], ['🫠', '0 min aujourd\'hui', 'Même le chat a plus bossé que toi.']].slice(0, n || 6); };
+const FAKE = n => { const PR = LG.rows.filter(r => !LG.me || r.owner !== LG.me.owner), P = PR.map(r => r.name); const a = P[0] || 'Constant', b = P[1] || 'Flora', c = P[2] || 'Zoé'; const ga = PR[0] ? gx(PR[0].owner, 'Il', 'Elle') : 'Il', gb = PR[1] ? (PR[1].sexe === 'f' ? 'reine' : 'roi') : 'reine';
+  return [['🐐', a + ' vient de finir 3 h d\'affilée de micro', ga + ' vous mog, bande de merdes.'], ['⚔️', b + ' te défie', 'Qui bosse le plus d\'ici dimanche ? Accepte ou assume d\'être une poule.'], ['💀', a + ' bosse à minuit', 'Couche-tard débloqué. Toi tu dors, ' + ga.toLowerCase() + ' te passe devant.'], ['⚡', c + ' vient de te dépasser', 'Tu vas laisser faire ?'], ['👑', b + ' ' + gb + ' de la journée : 7 h 12', 'Les autres, vous êtes des figurants.'], ['🫠', '0 min aujourd\'hui', 'Même le chat a plus bossé que toi.']].slice(0, n || 6); };
 function notifPitch(force){
   const ps = pushState(); if(ps === 'granted' || ps === 'no') return false;
-  if(document.getElementById('qgNP') || document.querySelector('#qgOnb,#qgTour,#qgInst,#qgLogin,#qgCoach,#qgPw,#qgHub,#qgGG')) return false;
+  if(document.getElementById('qgNP') || document.querySelector('#qgOnb,#qgTour,#qgInst,#qgLogin,#qgCoach,#qgPw,#qgHub,#qgGG,.lg-sheet,#qgLg,#qgNotes') || document.querySelector('#modalRoot .modal')) return false;
   const last = lsGet('qg.npAt', 0); if(!force && Date.now() - last < 20 * 3600e3) return false;
   lsSet('qg.npAt', Date.now());
   const d = document.createElement('div'); d.id = 'qgNP';
@@ -1414,6 +1651,7 @@ function notifPitch(force){
 function pitchLoop(){ let n = 0; const t = setInterval(() => { if(++n > 40 || notifPitch()) clearInterval(t); }, 6000); }
 function lgStart(name){
   if(LG.started) return; LG.started = true; LG.myName = name;
+  setTimeout(() => trSettle().catch(() => {}), 7000); setInterval(() => trSettle().catch(() => {}), 60000);
   try{ if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(() => {}); navigator.serviceWorker.addEventListener('message', e => { if(e.data && e.data.url){ location.hash = e.data.url.split('#')[1] ? '#' + e.data.url.split('#')[1] : ''; } }); } }catch(e){}
   window.QG_EXTRA_ACTIONS = window.QG_EXTRA_ACTIONS || []; QG_EXTRA_ACTIONS.push(['Stats','🏠','Accueil', () => hubOpen()], ['Stats','🏆','La ligue', () => lgOpen('div')], ['Stats','⚔️','Mes défis', () => lgOpen('defis')], ['Stats','📣','Le fil des potes', () => lgOpen('fil')], ['Stats','🎯','Objectif de la semaine', () => goalSet()]);
   lgBtn();
