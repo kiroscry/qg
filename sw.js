@@ -1,6 +1,17 @@
 /* Le QG : notifications du téléphone (aucune mise en cache) */
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+const CACHE = 'qg-v2';
+const SHELL = ['./', './index.html', './app.js', './qg-shim.js', './manifest.json', './icon.png', 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js'];
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {}))))); });
+self.addEventListener('fetch', e => {
+  const r = e.request, u = new URL(r.url);
+  if(r.method !== 'GET') return;
+  const own = u.origin === self.location.origin, cdn = u.hostname === 'cdn.jsdelivr.net';
+  if(!own && !cdn) return; // Supabase, Google : toujours en direct
+  // réseau d'abord (pour avoir la dernière version), cache si pas de réseau
+  e.respondWith(fetch(r).then(res => { if(res && res.ok){ const cp = res.clone(), cp2 = own && u.search ? res.clone() : null; caches.open(CACHE).then(c => { c.put(r, cp); if(cp2) c.put(u.origin + u.pathname, cp2); }); } return res; })
+    .catch(() => caches.match(r).then(m => m || caches.match(u.origin + u.pathname)).then(m => m || (r.mode === 'navigate' ? caches.match('./index.html') : Response.error()))));
+});
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: 'Le QG', body: e.data ? e.data.text() : '' }; }
@@ -10,8 +21,9 @@ self.addEventListener('push', e => {
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || './';
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
-    for (const c of list) { if ('focus' in c) return c.focus(); }
-    return self.clients.openWindow((e.notification.data && e.notification.data.url) || './');
+    for (const c of list) { if ('focus' in c) { c.postMessage({ url }); return c.focus(); } }
+    return self.clients.openWindow(url);
   }));
 });

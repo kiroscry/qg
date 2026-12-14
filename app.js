@@ -10149,6 +10149,11 @@ openGradeSim=nxOpenSim;
 window.QG_weekWork=()=>{ try{ const W=v8WeekData(0); return {tot:Math.round(W.tot), mon:ymd(W.mon), running:!!(T&&T.start)}; }catch(e){ return null; } };
 window.QG_toast=(m)=>{ try{ toast(m); }catch(e){} };
 window.QG_openComposer=(v,o)=>{ try{ openComposer(v,o); }catch(e){ console.warn(e); } };
+window.QG_dayWork=(n)=>{ try{ const out={}; for(let k=0;k<(n||21);k++){ const d=addDays(today,-k); let s=0; for(const t of Object.values(S.tasks||{})){ if(isStudy(t)){ const v=runSec(t,d); if(v>0) s+=v; } } if(d===today && T && S.tasks[T.id] && isStudy(S.tasks[T.id])) s+=v8Live().w; if(s>0) out[d]=Math.round(s); } return out; }catch(e){ return null; } };
+window.QG_doneToday=()=>{ try{ return Object.values(S.tasks||{}).filter(t=>t.done&&t.doneAt&&ymd(new Date(t.doneAt))===today).length; }catch(e){ return 0; } };
+window.QG_quick=(c)=>{ try{ v8Quick(c); }catch(e){ console.warn(e); } };
+window.QG_runSubj=()=>{ try{ const t=T&&T.start&&S.tasks[T.id]; return t&&isStudy(t)&&COL[t.col]?COL[t.col].name:null; }catch(e){ return null; } };
+window.QG_study=()=>{ try{ return STUDY_COLS.filter(c=>COL[c]).map(c=>({id:c,name:COL[c].name,c:COL[c].c})); }catch(e){ return []; } };
 })();
 
 
