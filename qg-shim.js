@@ -34,6 +34,15 @@ async function landing(){
     + '<div id="qglForm" hidden></div>'
     + (rank.length ? '<div class="qgl-rank"><h3>🏆 Classement de la semaine</h3>' + '<div class="qgl-podwrap">' + podium(rank.slice().sort((a, b) => b.s - a.s), me && me.id) + '</div>' + Object.keys(byDiv).sort((a, b) => b - a).map(k => '<div class="qgl-div">' + DIVS0[k][1] + ' ' + DIVS0[k][0] + '</div>' + byDiv[k].map((r, i) => '<div class="qgl-rr' + (me && r.owner === me.id ? ' me' : '') + '"><b>' + (i + 1) + '</b><span>' + escH(r.name) + '</span><em>' + fhA(r.s) + '</em></div>').join('')).join('') + '</div>' : '')
     + '</div>';
+  // sur téléphone, on installe AVANT de créer son profil : sur iPhone l'appli installée ne partage pas la connexion de Safari (sinon il faudrait se reconnecter)
+  if(/iPhone|iPad|iPod|Android/.test(navigator.userAgent) && !isStandalone() && !me && !lsGet('qg.webOk', false)){
+    d.innerHTML = '<div class="qgl-box"><div class="qgi-n">Étape 1 sur 2</div><h1>📲 Installe d\'abord le QG</h1><p>Il s\'ouvrira comme une vraie appli, en plein écran, avec les notifs. <b>Fais-le avant de créer ton profil</b> : tu n\'auras à te connecter qu\'une seule fois.</p>'
+      + '<button class="qgl-main" id="qgiGo">Voir comment (30 secondes)</button><p class="qgi-s">Ensuite, ouvre le QG depuis l\'icône sur ton écran d\'accueil : la création du profil commencera là.</p>'
+      + '<button class="qgl-link" id="qgiWeb">Continuer dans le navigateur quand même</button></div>';
+    d.querySelector('#qgiGo').onclick = () => installGuide();
+    d.querySelector('#qgiWeb').onclick = () => { lsSet('qg.webOk', true); d.remove(); landing(); };
+    return;
+  }
   if(/iPhone|iPad|iPod|Android/.test(navigator.userAgent) && !isStandalone()){ const ib = document.createElement('button'); ib.className = 'qgl-inst'; ib.innerHTML = '📲 <b>Installe le QG comme une appli</b><span>Voir comment (30 s) ›</span>'; ib.onclick = () => installGuide(); d.querySelector('.qgl-box').prepend(ib); }
   const form = d.querySelector('#qglForm');
   const showForm = (p, isNew) => {
@@ -97,7 +106,7 @@ async function landing(){
     showForm(p, false);
   });
   d.querySelector('#qglNew').onclick = () => { d.querySelectorAll('.qgl-prof').forEach(x => x.classList.remove('on')); d.querySelector('#qglNew').classList.add('on'); showForm(null, true); };
-  if(!people.length) d.querySelector('#qglNew').click();
+  if(!people.length || (!me && !local.length)) d.querySelector('#qglNew').click(); // premier lancement sur cet appareil : on ouvre direct la création de profil
 }
 const storedSession = () => { try{ const k = Object.keys(localStorage).find(k => /^sb-.*-auth-token$/.test(k)); const v = k && JSON.parse(localStorage.getItem(k)); return v && v.user ? v : null; }catch(e){ return null; } };
 sb.auth.getSession().catch(() => ({ data:{ session:null } })).then(({ data }) => {
