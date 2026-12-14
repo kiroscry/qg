@@ -10146,6 +10146,49 @@ function nxAskPast(A){
 openGradeSim=nxOpenSim;
 
 
+/* ---------- « Ça traîne » : tri en rafale (une carte par tâche, 4 gros boutons) + actions de masse ---------- */
+function openTriage(){
+  const ageOf = t => Math.floor((Date.now() - (t.touched || t.created || Date.now())) / 864e5);
+  const queue = Object.entries(S.tasks).filter(([, t]) => staleDays(t)).sort((a, b) => (a[1].touched || a[1].created || 0) - (b[1].touched || b[1].created || 0)).map(([id]) => id);
+  if(!queue.length){ toast('Rien ne traîne 👌'); return; }
+  const total = queue.length, hist = []; let i = 0, sure = false;
+  const nextMon = () => { const x = new Date(); x.setDate(x.getDate() + ((8 - x.getDay()) % 7 || 7)); x.setHours(8, 0, 0, 0); return x; };
+  const later = (id, x) => { const cur = S.tasks[id];
+    patchTask(id, { later: { ...(cur.later || {}), check: true, back: ymd(x), since: today }, day: null, planned: null, aim: null, hot: null, pin: false });
+    for(const [rid, r] of Object.entries(S.reminders || {})) if(r.wake && r.taskId === id && !r.done) putRem(rid, { ...r, done: true, doneAt: Date.now(), autoDone: true });
+    putRem('wake-' + id + '-' + ymd(x), { text: '💤 De retour : ' + cur.title, at: localISO(x), alerts: [0], done: false, fired: {}, snoozeUntil: null, calSynced: true, taskId: id, wake: true }); };
+  const act = (id, k) => { const before = JSON.parse(JSON.stringify(S.tasks[id])); hist.push({ id, before });
+    if(k === 'done'){ if(typeof PARK !== 'undefined' && PARK[id]) unpark(id); patchTask(id, { done: true, doneAt: Date.now(), forgotDone: true, pin: false, hot: null, aim: null, wait: null, later: null, planned: null, at: null }); }
+    else if(k === 'today') patchTask(id, { day: today, later: null, aim: null, planned: null });
+    else if(k === 'later') later(id, nextMon());
+    else if(k === 'trash') patchTask(id, { cancelled: true, cancelledAt: Date.now(), day: null }, { keepTouched: true }); };
+  const left = () => queue.filter(id => S.tasks[id] && staleDays(S.tasks[id]));
+  const draw = () => {
+    while(i < queue.length && !(S.tasks[queue[i]] && staleDays(S.tasks[queue[i]]))) i++;
+    const m = $('#modalRoot .modal'), box = m && m.querySelector('#trBody');
+    if(i >= queue.length){ if(box) box.innerHTML = '<div class="tz-end"><div class="tz-big">🧹</div><h3>Tout est trié</h3><p class="sub">' + total + ' tâche' + (total > 1 ? 's' : '') + ' passée' + (total > 1 ? 's' : '') + ' en revue.</p><button class="btn-accent puff" id="tzClose" style="width:100%">Fermer</button>' + (hist.length ? '<button class="link-btn" id="tzUndo" style="margin-top:8px">↶ Annuler la dernière</button>' : '') + '</div>'; wire(); return; }
+    const id = queue[i], t = S.tasks[id], a = ageOf(t), rest = left(), old30 = rest.filter(x => ageOf(S.tasks[x]) >= 30).length, col = COL[t.col] || COL.inbox;
+    const html = '<div class="tz-top"><b>Ça traîne</b><span>' + (i + 1) + ' / ' + total + '</span></div><div class="tz-bar"><s style="width:' + Math.round(i / total * 100) + '%"></s></div>'
+      + '<div class="tz-mass">' + (old30 ? '<button class="puff' + (sure ? ' tz-sure' : '') + '" id="tzOld">' + (sure ? '⚠️ Confirmer : jeter ' + old30 + ' tâche' + (old30 > 1 ? 's' : '') : '🗑 Jeter tout ce qui traîne depuis +1 mois (' + old30 + ')') + '</button>' : '') + '<button class="puff" id="tzAllLater">⏳ Tout repousser à la semaine pro (' + rest.length + ')</button></div>'
+      + '<div class="tz-card" style="--c:' + (col.c || '#8C80FF') + '"><small>' + esc(col.name) + ' · intacte depuis ' + a + ' jour' + (a > 1 ? 's' : '') + '</small><div class="tz-t">' + esc(t.title) + '</div></div>'
+      + '<div class="tz-btns"><button class="puff tz-done" data-k="done">✅<span>Fait</span></button><button class="puff tz-today" data-k="today">📅<span>Aujourd\'hui</span></button><button class="puff tz-later" data-k="later">⏳<span>Plus tard</span><small>lundi pro</small></button><button class="puff tz-trash" data-k="trash">🗑<span>Jeter</span></button></div>'
+      + '<div class="tz-foot">' + (hist.length ? '<button class="link-btn" id="tzUndo">↶ Annuler</button>' : '<span></span>') + '<button class="link-btn" id="tzSkip">Passer</button><button class="link-btn" id="tzClose">Fermer</button></div>';
+    if(!box) openModal('<div id="trBody">' + html + '</div>', () => wire()); else { box.innerHTML = html; wire(); }
+  };
+  const wire = () => { const m = $('#modalRoot .modal'); if(!m) return; const q = s => m.querySelector(s);
+    m.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { act(queue[i], b.dataset.k); sfx(b.dataset.k === 'trash' ? 'tap' : 'done'); i++; sure = false; draw(); });
+    if(q('#tzSkip')) q('#tzSkip').onclick = () => { i++; sure = false; draw(); };
+    if(q('#tzClose')) q('#tzClose').onclick = () => closeModal();
+    if(q('#tzUndo')) q('#tzUndo').onclick = () => { const h = hist.pop(); if(!h) return; rec('tasks', h.id, S.tasks[h.id]); S.tasks[h.id] = h.before; write('tasks/' + h.id, h.before); render(); const k = queue.indexOf(h.id); if(k >= 0) i = k; sure = false; toast('↶ Annulé'); draw(); };
+    if(q('#tzOld')) q('#tzOld').onclick = () => { if(!sure){ sure = true; draw(); return; }
+      const L = left().filter(x => ageOf(S.tasks[x]) >= 30); L.forEach(x => act(x, 'trash')); sure = false; toast('🗑 ' + L.length + ' tâche' + (L.length > 1 ? 's jetées' : ' jetée') + ' (récupérables dans les tâches annulées)'); draw(); };
+    if(q('#tzAllLater')) q('#tzAllLater').onclick = () => { const L = left(), x = nextMon(); L.forEach(id => { hist.push({ id, before: JSON.parse(JSON.stringify(S.tasks[id])) }); later(id, x); }); toast('⏳ ' + L.length + ' tâche' + (L.length > 1 ? 's reviendront' : ' reviendra') + ' lundi'); i = queue.length; draw(); };
+  };
+  draw();
+}
+{ const _linger = openLinger; openLinger = (ids, s) => ids ? _linger(ids, s) : openTriage(); }
+window.QG_triage = () => openLinger(); window.QG_staleN = () => Object.values(S.tasks).filter(t => staleDays(t)).length;
+
 window.QG_weekWork=()=>{ try{ const W=v8WeekData(0); return {tot:Math.round(W.tot), mon:ymd(W.mon), running:!!(T&&T.start)}; }catch(e){ return null; } };
 window.QG_toast=(m)=>{ try{ toast(m); }catch(e){} };
 window.QG_openComposer=(v,o)=>{ try{ openComposer(v,o); }catch(e){ console.warn(e); } };

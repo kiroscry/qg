@@ -51,7 +51,7 @@ html body button#netBadge[hidden]{display:none!important}
 #qgCoach{position:fixed;left:50%;transform:translateX(-50%);z-index:2147483641;width:min(380px,calc(100vw - 20px));background:#fff;color:#111;border-radius:16px;padding:12px 14px;box-shadow:0 14px 40px rgba(0,0,0,.45);font:15px/1.4 -apple-system,sans-serif;border:2px solid #3b5bdb}
 #qgCoach .co-s{font-size:11px;font-weight:800;color:#3b5bdb;text-transform:uppercase;letter-spacing:.04em} #qgCoach p{margin:4px 0 8px;font-weight:600} #qgCoach small{display:block;color:#777;margin:-4px 0 8px}
 #qgCoach.mini{padding:6px 10px;width:auto;max-width:calc(100vw - 20px);border-radius:12px} #qgCoach.mini small,#qgCoach.mini .co-s{display:none} #qgCoach.mini p{margin:0;font-size:13px;display:inline} #qgCoach.mini div{display:inline-flex;margin-left:6px;vertical-align:middle} #qgCoach.mini .co-skip{padding:2px 6px;font-size:12px}
-body:has(.cp) #qgFs,body:has(.cp) #qgLgBtn,body:has(#modalRoot:not(:empty)) #qgFs,body:has(#modalRoot:not(:empty)) #qgLgBtn{display:none!important}
+body:has(.cp) #qgFs,body:has(.cp) #qgLgBtn,body:has(#modalRoot:not(:empty)) #qgFs,body:has(#modalRoot:not(:empty)) #qgLgBtn,body:has(#modalRoot:not(:empty)) #qgGPill,body:has(.cp) #qgGPill{display:none!important}
 #qgCoach div{display:flex;justify-content:space-between;gap:8px} #qgCoach button{border:0;border-radius:10px;padding:8px 12px;font-weight:700;cursor:pointer} .co-skip{background:none;color:#888} .co-go{background:#3b5bdb;color:#fff}
 #qgDuel{display:flex;flex-direction:column;gap:8px;margin:0 0 14px;padding:12px;border-radius:20px;border:1.5px solid var(--lg,#c98a4b);background:linear-gradient(135deg,rgba(255,255,255,.08),rgba(255,255,255,.02));box-shadow:0 8px 28px rgba(0,0,0,.25);font:14px -apple-system,sans-serif;color:inherit}
 #qgDuel button{font:inherit;color:inherit;cursor:pointer} .dl-main{display:flex;align-items:center;gap:14px;width:100%;padding:4px;border:0;background:none;text-align:left}
@@ -107,6 +107,13 @@ body:has(.cp) #qgFs,body:has(.cp) #qgLgBtn,body:has(#modalRoot:not(:empty)) #qgF
 .np-go{width:100%;padding:15px;border:0;border-radius:16px;background:linear-gradient(90deg,#e0306a,#8C80FF);color:#fff;font:800 17px -apple-system,sans-serif;cursor:pointer;animation:npPulse 1.6s ease-in-out infinite 2.8s} @keyframes npPulse{50%{transform:scale(1.03)}}
 .np-s{color:#b9bdd6;font-size:13px;margin:8px 0 0} .np-later{margin-top:10px;border:0;background:none;color:#8a90a8;font-size:12.5px;text-decoration:underline;cursor:pointer}
 .dl-np{padding:10px 12px;border-radius:12px;border:1px dashed rgba(255,200,80,.6);background:rgba(255,190,60,.12);text-align:left;font-size:13.5px!important}
+.tz-top{display:flex;justify-content:space-between;align-items:center;font-size:15px} .tz-top span{opacity:.6;font-weight:700} .tz-bar{height:5px;border-radius:3px;background:rgba(127,127,127,.2);margin:8px 0 10px;overflow:hidden} .tz-bar s{display:block;height:100%;background:var(--accent,#8C80FF);text-decoration:none;transition:width .25s}
+.tz-mass{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px} .tz-mass button{flex:1 1 auto;font-size:12.5px!important;padding:8px 10px!important;border-radius:10px!important} .tz-mass .tz-sure{background:#e0306a!important;color:#fff!important}
+.tz-card{border-left:5px solid var(--c);background:rgba(127,127,127,.09);border-radius:14px;padding:16px 14px;min-height:96px;display:flex;flex-direction:column;justify-content:center;animation:tzIn .2s ease} .tz-card small{opacity:.65} .tz-t{font-size:19px;font-weight:800;line-height:1.25;margin-top:4px;word-break:break-word}
+@keyframes tzIn{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+.tz-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px} .tz-btns button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:14px 6px!important;border-radius:14px!important;font-size:24px!important} .tz-btns span{font-size:14.5px;font-weight:800} .tz-btns small{font-size:11px;opacity:.65}
+.tz-done{background:rgba(74,222,128,.18)!important} .tz-today{background:rgba(96,165,250,.18)!important} .tz-later{background:rgba(251,191,36,.18)!important} .tz-trash{background:rgba(248,113,113,.18)!important}
+.tz-foot{display:flex;justify-content:space-between;margin-top:10px} .tz-end{text-align:center} .tz-big{font-size:48px}
 #qgGPill{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:2147483645;padding:10px 16px;border:0;border-radius:999px;background:#1a73e8;color:#fff;font:600 13px -apple-system,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer}
 html body.qgp .seg button[data-pane="toeic"],html body.qgp .seg button[data-pane="avenir"],html body.qgp div.pane[data-pane="toeic"],html body.qgp div.pane[data-pane="avenir"],html body.qgp #v8Toeic{display:none!important}
 html body.qgp-nonotes .seg button[data-pane="notes"],html body.qgp-nonotes div.pane[data-pane="notes"]{display:none!important}
@@ -134,8 +141,8 @@ html body.qgp-noville #spTabs.sp-tabs button[data-sp="ville"],html body.qgp-novi
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
-<script>window.QG_CONFIG={"supabaseUrl": "https://zcijdygisimucuouphfh.supabase.co", "supabaseKey": "sb_publishable_FwcLpvQilewtD9wxncsjig_0lKZoKLG", "googleClientId": "887873741732-4fr7ia0ikr3vn5uj3n7mjet7ic08cso0.apps.googleusercontent.com", "v": 1797254985};</script>
-<script src="qg-shim.js?v=1797254985"></script>
+<script>window.QG_CONFIG={"supabaseUrl": "https://zcijdygisimucuouphfh.supabase.co", "supabaseKey": "sb_publishable_FwcLpvQilewtD9wxncsjig_0lKZoKLG", "googleClientId": "887873741732-4fr7ia0ikr3vn5uj3n7mjet7ic08cso0.apps.googleusercontent.com", "v": 1797255415};</script>
+<script src="qg-shim.js?v=1797255415"></script>
 <meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Le QG</title>
 <meta name="claude:viewport-fit-sides" content="cover">
