@@ -8412,7 +8412,7 @@ function v95Migrate(){
   B.inv={roof:[],city:[],res:[],deco:[],floors:[],sp:[]}; B.chests=[]; B.frag=0; B.got={}; B.ckDay={}; B.noFl=0; B.opened=0;
   B.ck2=Array.from({length:N},(_,i)=>({id:'m'+i, q:1, s:'m'}));
   v95Put(B,true);
-  setTimeout(v95Intro, 700);
+  if(N>0) setTimeout(function w(){ if(document.querySelector('#qgTour,#qgCoach,#qgOnb,#qgInst,#qgNP,#qgGG,#qgLogin,#qgPw') || $('#modalRoot .modal')) return setTimeout(w, 2500); v95Intro(); }, 700);
 }
 function v95Tick(){
   try{

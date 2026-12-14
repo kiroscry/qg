@@ -295,7 +295,30 @@ document.addEventListener('click', e => {
   if(Date.now() - gLastAuto < 5 * 60e3) return; gLastAuto = Date.now();
   connectGoogle(true).catch(() => {});
 }, true);
-window.QG_connectGoogle = () => connectGoogle(false).then(() => toastQ('✅ Google connecté')).catch(e => toastQ('Connexion Google : ' + (e.message || e.code)));
+const gGo = () => connectGoogle(false).then(() => { toastQ('✅ Google connecté'); try{ localStorage.setItem('qg.gguide', '1'); }catch(e){} })
+  .catch(e => { toastQ('Connexion Google pas finie'); gGuide(true); });
+window.QG_connectGoogle = () => { let seen = false; try{ seen = localStorage.getItem('qg.gguide') === '1'; }catch(e){} if(everConnected() || seen) return gGo(); gGuide(false); };
+/* Google affiche « appli non validée » et cache le bouton pour continuer : on montre exactement où toucher, avant */
+function gGuide(retry){
+  if(document.getElementById('qgGG')) return;
+  const d = document.createElement('div'); d.id = 'qgGG'; let k = 0;
+  const S = [
+    ['1', 'Google va te faire peur', 'Il affiche <b>« Google n\'a pas validé cette application »</b>. C\'est normal : le QG est fait maison. Ne touche <b>PAS</b> le gros bouton bleu : touche le <b>petit lien gris « Paramètres avancés »</b> en bas à gauche.',
+      '<div class="gg-scr"><div class="gg-g">G</div><b class="gg-h">Google n\'a pas validé cette application</b><p>L\'application demande l\'accès à des informations sensibles…</p><div class="gg-row"><span class="gg-adv gg-hot">Paramètres avancés</span><span class="gg-blue gg-no">Retour à la sécurité</span></div><i class="gg-arrow" style="left:18%">👆</i></div>'],
+    ['2', 'Puis « Accéder à… (non sécurisé) »', 'Un texte apparaît en dessous. Descends et touche le lien <b>« Accéder à kiroscry.github.io (non sécurisé) »</b>. Promis, c\'est sans risque : c\'est ton propre QG.',
+      '<div class="gg-scr"><p>Continuez uniquement si vous connaissez le développeur…</p><span class="gg-adv gg-hot">Accéder à kiroscry.github.io (non sécurisé)</span><i class="gg-arrow" style="left:30%">👆</i></div>'],
+    ['3', 'Coche tout, puis Continuer', 'Google te demande ce que le QG peut voir. Coche <b>« Tout sélectionner »</b> (sinon ton agenda et tes mails ne marcheront pas), puis <b>Continuer</b>.',
+      '<div class="gg-scr"><label class="gg-ck gg-hot">☑ Tout sélectionner</label><label class="gg-ck">☑ Agenda</label><label class="gg-ck">☑ Gmail (lecture seule)</label><div class="gg-row" style="justify-content:flex-end"><span class="gg-blue">Continuer</span></div><i class="gg-arrow" style="left:8%;top:18px">👆</i></div>']];
+  const draw = () => { const x = S[k];
+    d.innerHTML = '<div class="gg-box">' + (retry && k === 0 ? '<p class="gg-warn">Tu t\'es arrêté à l\'écran d\'alerte de Google ? Normal, le bouton est bien caché. Voilà où toucher 👇</p>' : '') + '<div class="gg-dots">' + S.map((_, i) => '<i class="' + (i === k ? 'on' : '') + '"></i>').join('') + '</div><h2><span class="gg-n">' + x[0] + '</span> ' + x[1] + '</h2>' + x[3] + '<p class="gg-p">' + x[2] + '</p>'
+      + (k < S.length - 1 ? '<button class="gg-go" id="ggNext">Suivant →</button>' : '<button class="gg-go" id="ggGo">🔌 C\'est compris, connecter Google</button>') + '<button class="gg-later" id="ggLater">' + (k ? '← Retour' : 'Plus tard') + '</button></div>';
+    const q = s => d.querySelector(s);
+    if(q('#ggNext')) q('#ggNext').onclick = () => { k++; draw(); };
+    if(q('#ggGo')) q('#ggGo').onclick = () => { d.remove(); gGo(); };
+    q('#ggLater').onclick = () => { if(k){ k--; draw(); } else d.remove(); };
+  };
+  document.body.appendChild(d); draw();
+}
 function toastQ(t){ try{ if(typeof toast === 'function') return toast(t); }catch(e){} console.log(t); }
 function showPill(){
   let p = document.getElementById('qgGPill');
