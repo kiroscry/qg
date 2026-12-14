@@ -87,7 +87,14 @@ async function landing(){
   d.querySelectorAll('.qgl-prof[data-i]').forEach(bt => bt.onclick = () => {
     const p = people[+bt.dataset.i];
     if(me && p.owner === me.id){ enter(curSession); return; }
-    d.querySelectorAll('.qgl-prof').forEach(x => x.classList.toggle('on', x === bt)); showForm(p, false);
+    d.querySelectorAll('.qgl-prof').forEach(x => x.classList.toggle('on', x === bt));
+    const sv = p.owner && savedSess()[p.owner];
+    if(sv){ bt.classList.add('busy');
+      sb.auth.setSession(sv).then(({ data, error }) => { bt.classList.remove('busy');
+        if(!error && data.session && data.session.user.id === p.owner){ curSession = data.session; saveSess(data.session); enter(data.session); }
+        else { const m = savedSess(); delete m[p.owner]; try{ localStorage.setItem('qg.saved', JSON.stringify(m)); }catch(e){} showForm(p, false); } });
+      return; }
+    showForm(p, false);
   });
   d.querySelector('#qglNew').onclick = () => { d.querySelectorAll('.qgl-prof').forEach(x => x.classList.remove('on')); d.querySelector('#qglNew').classList.add('on'); showForm(null, true); };
   if(!people.length) d.querySelector('#qglNew').click();
@@ -100,8 +107,10 @@ sb.auth.getSession().catch(() => ({ data:{ session:null } })).then(({ data }) =>
   if(curSession && again){ enter(curSession); return; }
   if(document.body) landing(); else addEventListener('DOMContentLoaded', landing);
 });
+const savedSess = () => { try{ return JSON.parse(localStorage.getItem('qg.saved') || '{}') || {}; }catch(e){ return {}; } };
+const saveSess = s => { if(!s || !s.user || !s.refresh_token) return; const m = savedSess(); m[s.user.id] = { access_token: s.access_token, refresh_token: s.refresh_token }; try{ localStorage.setItem('qg.saved', JSON.stringify(m)); }catch(e){} };
 sb.auth.onAuthStateChange((ev, s) => {
-  if(s) curSession = s;
+  if(s) { curSession = s; saveSess(s); }
   if(ev === 'SIGNED_IN' && s && /type=magiclink|access_token/.test(location.hash + location.search)) enter(s); // retour par le lien du mail
 });
 /* mot de passe : pour ceux qui se connectaient par lien */
@@ -713,7 +722,7 @@ function startApp(p, session){
   const P = p ? derive(p) : null; window.QG_P = P;
   const name = P ? P.name : 'Louis';
   if(P){ // chaque profil a ses propres réglages sur l'appareil (Louis garde les siens)
-    const pre = 'u:' + session.user.id + ':', keep = k => /^qg\.(profiles|lgwork|pwset\.|lgprev\.|mail)/.test(k) || k.startsWith('u:');
+    const pre = 'u:' + session.user.id + ':', keep = k => /^qg\.(profiles|lgwork|pwset\.|lgprev\.|mail|saved)/.test(k) || /^sb-/.test(k) || k.startsWith('u:');
     const sp = Storage.prototype, g = sp.getItem, st0 = sp.setItem, rm = sp.removeItem;
     sp.getItem = function(k){ return this === localStorage && !keep(String(k)) ? g.call(this, pre + k) : g.call(this, k); };
     sp.setItem = function(k, v){ return this === localStorage && !keep(String(k)) ? st0.call(this, pre + k, v) : st0.call(this, k, v); };
@@ -815,9 +824,13 @@ async function lgSync(){
 }
 function unseen(){ const seen = lsGet('qg.feedSeen', 0); return LG.feed.filter(f => f.owner !== (LG.me || {}).owner && new Date(f.at).getTime() > seen).length; }
 function pendingIn(){ const me = LG.me; return me ? LG.chs.filter(c => c.status === 'pending' && c.b === me.owner).length : 0; }
+/* le bouton ligue se met toujours juste au-dessus du bouton Claude, sans le chevaucher */
+function lgPlace(){ const b = document.getElementById('qgLgBtn'), f = document.getElementById('askFab'); if(!b) return;
+  if(f && f.offsetWidth){ const r = f.getBoundingClientRect(); b.style.setProperty('bottom', Math.round(innerHeight - r.top + 10) + 'px', 'important'); b.style.setProperty('right', Math.round(innerWidth - r.right) + 'px', 'important'); } }
 function lgBtn(){
   let b = document.getElementById('qgLgBtn');
-  if(!b){ b = document.createElement('button'); b.id = 'qgLgBtn'; b.onclick = () => lgOpen(); document.body.appendChild(b); }
+  if(!b){ b = document.createElement('button'); b.id = 'qgLgBtn'; b.onclick = () => lgOpen(); document.body.appendChild(b); addEventListener('resize', lgPlace); setInterval(lgPlace, 3000); }
+  lgPlace();
   const me = LG.me; if(!me){ b.textContent = '🏆 Ligue'; return; }
   const L = myDivRows(), r = L.findIndex(x => x.owner === me.owner) + 1, D = DIVS[me.division] || DIVS[0], n = unseen() + pendingIn();
   b.innerHTML = D[1] + ' <b>' + (r || '–') + '<sup>' + (r === 1 ? 'er' : 'e') + '</sup></b><small>' + D[0] + '</small>' + (n ? '<em class="lg-dot">' + n + '</em>' : '');
