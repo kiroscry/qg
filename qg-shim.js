@@ -541,6 +541,173 @@ const PAL = ['#4FB3E8','#FF8A65','#F6B44C','#7F8CFF','#B48CF2','#4FC9A8','#22B07
 const normS = x => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
 const RESERVED = ['inbox','all','vie','w'];
 function slug(name, used){ let b = normS(name).replace(/[^a-z0-9]+/g, '').slice(0, 14) || 'cat'; if(RESERVED.includes(b)) b += '1'; let id = b, n = 2; while(used.has(id)) id = b + (n++); used.add(id); return id; }
+/* ---------- ÉTUDES : filières, catalogue de matières, notes paramétrables ---------- */
+const CATALOG = {
+  'Maths & sciences': ['Maths','Analyse','Algèbre','Probabilités','Statistiques','Physique','Chimie','Physique-chimie','SVT','Biologie','Géologie','Mécanique','Électronique','Sciences de l\'ingénieur','Thermodynamique'],
+  'Éco & gestion': ['Microéconomie','Macroéconomie','Économie','Gestion','Comptabilité','Finance','Finance d\'entreprise','Finance publique','Marketing','Management','Stratégie','RH','Contrôle de gestion','Économétrie','Histoire économique','Économie internationale','Monnaie et banque','SES'],
+  'Droit & science po': ['Droit civil','Droit constitutionnel','Droit administratif','Droit pénal','Droit des affaires','Droit du travail','Droit européen','Droit international','Introduction au droit','Sciences juridiques','Science politique','Institutions','Relations internationales'],
+  'Lettres & langues': ['Français','Littérature','Philosophie','Anglais','Espagnol','Allemand','Italien','Chinois','Arabe','Latin','Grec','LLCER','Linguistique','Expression écrite','TOEIC','TOEFL / IELTS'],
+  'Sciences humaines': ['Histoire','Géographie','Histoire-géo','Sociologie','Psychologie','Anthropologie','Sciences de l\'éducation','Info-com','Culture générale','Géopolitique','HGGSP','EMC'],
+  'Informatique': ['Informatique','Algorithmique','Programmation','Python','Bases de données','Réseaux','Systèmes','Web','Data / IA','NSI','Bureautique / Excel'],
+  'Santé': ['Anatomie','Physiologie','Biochimie','Biologie cellulaire','Pharmacologie','Santé publique','Soins infirmiers','Chimie organique','Biophysique'],
+  'Arts & sport': ['Arts plastiques','Musique','Cinéma','Design','Architecture','Histoire de l\'art','STAPS','EPS','Sport'],
+  'Méthodo & projets': ['Mémoire','Stage','Projet tutoré','Oral / grand oral','Méthodologie','Projet pro (PPP)','Concours','Tage Mage','TOEIC','Révisions bac','Partiels']
+};
+const FILIERES = {
+  etudes: [
+    ['fac', '🏛️', 'Fac (licence, master)', 'Notes par UE, CC + examen', ['Éco-gestion','Droit','Lettres / langues','Sciences','Psycho / socio','Histoire / géo','Info','STAPS','Santé (PASS / LAS)','AES']],
+    ['prepa', '📐', 'Prépa (CPGE)', 'DS, colles, coefs concours', ['ECG (éco)','D1 / D2 (ENS éco)','MPSI / MP','PCSI / PC','BCPST','Hypokhâgne / khâgne']],
+    ['bts', '🧰', 'BTS', 'Épreuves avec coefficients', ['Commerce / NDRC','MCO','Gestion PME','Compta (CG)','SIO (info)','Communication','Tourisme','Autre']],
+    ['but', '🏢', 'BUT (IUT)', 'Compétences et ressources', ['GEA','TC','Info','GEII','Carrières juridiques','Autre']],
+    ['ecole', '🎯', 'École (commerce, ingé…)', 'Matières à coefficients ou ECTS', ['Commerce','Ingénieur','Sciences po','Art / design','Autre']],
+    ['autre', '✏️', 'Autre formation', 'Je règle tout moi-même', ['Autre']]],
+  lycee: [
+    ['seconde', '1️⃣', 'Seconde', 'Tronc commun', ['Générale','Pro']],
+    ['premiere', '2️⃣', 'Première', 'Tronc commun + spés', ['Générale','Techno','Pro']],
+    ['terminale', '3️⃣', 'Terminale', 'Bac en vue', ['Générale','Techno','Pro']]]
+};
+const TPL_SUBJ = {
+  'fac|Éco-gestion': ['Microéconomie','Macroéconomie','Maths','Statistiques','Gestion','Comptabilité','Droit civil','Anglais','Informatique','Projet pro (PPP)'],
+  'fac|Droit': ['Droit civil','Droit constitutionnel','Droit administratif','Droit pénal','Introduction au droit','Institutions','Histoire','Anglais'],
+  'fac|Lettres / langues': ['Littérature','Linguistique','Anglais','Espagnol','Expression écrite','Culture générale','Méthodologie'],
+  'fac|Sciences': ['Maths','Physique','Chimie','Biologie','Informatique','Anglais'],
+  'fac|Psycho / socio': ['Psychologie','Sociologie','Statistiques','Anthropologie','Méthodologie','Anglais'],
+  'fac|Histoire / géo': ['Histoire','Géographie','Géopolitique','Méthodologie','Anglais'],
+  'fac|Info': ['Programmation','Algorithmique','Bases de données','Réseaux','Systèmes','Maths','Anglais'],
+  'fac|STAPS': ['STAPS','Anatomie','Physiologie','Psychologie','Sociologie','Sport','Anglais'],
+  'fac|Santé (PASS / LAS)': ['Anatomie','Physiologie','Biochimie','Biologie cellulaire','Biophysique','Chimie organique','Santé publique'],
+  'fac|AES': ['Économie','Gestion','Droit civil','Droit administratif','Sociologie','Comptabilité','Anglais'],
+  'prepa|ECG (éco)': ['Maths','Histoire économique','Géopolitique','Culture générale','Anglais','Espagnol','Économie'],
+  'prepa|D1 / D2 (ENS éco)': ['Microéconomie','Macroéconomie','Maths','Statistiques','Droit civil','Gestion','Anglais','Culture générale'],
+  'prepa|MPSI / MP': ['Maths','Physique','Sciences de l\'ingénieur','Informatique','Français','Anglais'],
+  'prepa|PCSI / PC': ['Maths','Physique','Chimie','Sciences de l\'ingénieur','Informatique','Français','Anglais'],
+  'prepa|BCPST': ['Maths','Physique','Chimie','Biologie','Géologie','Informatique','Français','Anglais'],
+  'prepa|Hypokhâgne / khâgne': ['Français','Philosophie','Histoire','Géographie','Anglais','Latin'],
+  'bts|Compta (CG)': ['Comptabilité','Finance','Droit des affaires','Économie','Management','Bureautique / Excel','Anglais'],
+  'bts|SIO (info)': ['Programmation','Réseaux','Bases de données','Maths','Droit des affaires','Anglais'],
+  'but|GEA': ['Comptabilité','Gestion','Finance','RH','Droit des affaires','Économie','Anglais','Projet tutoré'],
+  'but|TC': ['Marketing','Gestion','Économie','Droit des affaires','Communication','Anglais','Espagnol'],
+  'lycee|Générale': ['Français','Philosophie','Maths','Histoire-géo','Anglais','Espagnol','SES','SVT','Physique-chimie','EMC'],
+  'lycee|Techno': ['Français','Philosophie','Maths','Histoire-géo','Anglais','Gestion','Management','Économie'],
+  'lycee|Pro': ['Français','Maths','Histoire-géo','Anglais','Économie','Gestion']
+};
+
+/* ----- moteur de notes : un arbre de blocs ----- */
+// bloc : {id, name, type:'avg'|'best'|'bonus'|'grade', coef, kids:[], note, max, drop}
+const nid = () => 'n' + Math.random().toString(36).slice(2, 8);
+function nVal(n){
+  if(!n) return null;
+  if(n.type === 'grade') return (n.note === null || n.note === undefined || n.note === '') ? null : +n.note / (+n.max || 20) * 20;
+  const K = (n.kids || []).filter(k => k.type !== 'bonus');
+  let vals = K.map(k => ({ v: nVal(k), c: +k.coef || 0 })).filter(x => x.v !== null && x.c > 0);
+  if(n.type === 'best'){ const v = K.map(nVal).filter(x => x !== null); return v.length ? Math.max(...v) : null; }
+  if(n.drop && vals.length > 1){ const lo = vals.reduce((a, b) => b.v < a.v ? b : a); vals = vals.filter(x => x !== lo); }
+  const c = vals.reduce((s, x) => s + x.c, 0);
+  let avg = c ? vals.reduce((s, x) => s + x.v * x.c, 0) / c : null;
+  if(n.type === 'bonus') return avg;
+  const B = (n.kids || []).filter(k => k.type === 'bonus').map(k => { const v = nVal(k); return v !== null && v > 10 ? (v - 10) * (+k.coef || 0) : 0; }).reduce((a, b) => a + b, 0);
+  if(avg !== null && B) avg = Math.min(20, avg + B);
+  return avg;
+}
+const f2 = v => v === null || v === undefined || isNaN(v) ? '–' : (Math.round(v * 100) / 100).toString().replace('.', ',');
+function nFind(root, id, parent = null){ if(root.id === id) return { n: root, p: parent }; for(const k of root.kids || []){ const r = nFind(k, id, root); if(r) return r; } return null; }
+function nStrip(n){ const c = { ...n, kids: (n.kids || []).map(nStrip) }; if(c.type === 'grade') c.note = null; return c; }
+function nTemplate(fil, subjects){
+  const subj = (name, i) => {
+    if(fil === 'fac' || fil === 'but') return { id: nid(), name, type: 'best', coef: 3, kids: [
+      { id: nid(), name: '50 % CC + 50 % examen', type: 'avg', coef: 1, kids: [ { id: nid(), name: 'Contrôle continu', type: 'avg', coef: 1, kids: [] }, { id: nid(), name: 'Examen final', type: 'grade', coef: 1, note: null, max: 20 } ] },
+      { id: nid(), name: 'Examen final seul', type: 'avg', coef: 1, kids: [ { id: nid(), name: 'Examen final (même note)', type: 'grade', coef: 1, note: null, max: 20, link: true } ] } ] };
+    if(fil === 'prepa') return { id: nid(), name, type: 'avg', coef: 1, kids: [ { id: nid(), name: 'DS', type: 'avg', coef: 3, kids: [] }, { id: nid(), name: 'Colles', type: 'avg', coef: 1, kids: [] } ] };
+    return { id: nid(), name, type: 'avg', coef: 1, kids: [] };
+  };
+  const root = { id: 'root', name: fil === 'fac' || fil === 'but' ? 'Semestre' : fil === 'prepa' ? 'Moyenne générale' : 'Moyenne générale', type: 'avg', coef: 1, kids: subjects.map(subj) };
+  return root;
+}
+/* note « Examen final seul » = même note que l'examen du 50/50 (règle « meilleure des deux » de la fac) */
+function nSyncLinks(n){ (n.kids || []).forEach(nSyncLinks); if(n.type === 'best' && n.kids.length === 2){ const a = n.kids[0], b = n.kids[1]; const ex = (a.kids || []).find(k => k.type === 'grade'); const lk = (b.kids || []).find(k => k.link); if(ex && lk){ lk.note = ex.note; lk.max = ex.max; } } }
+
+/* ----- écran Notes ----- */
+let NB = null;
+async function notesLoad(){ const db = await window.claude.use('db'); const r = await db.doc('notes/main').get(); const v = r.exists ? (typeof r.data === 'function' ? r.data() : r.data) : null; return v && v.kids ? v : null; }
+async function notesSave(tree){ nSyncLinks(tree); const db = await window.claude.use('db'); await db.doc('notes/main').set(tree); }
+async function notesOpen(){
+  let tree = await notesLoad();
+  if(!tree){ const P = window.QG_P; const subs = P ? P.raw.cats.filter(c => c.work).map(c => c.name) : ['Matière 1']; tree = nTemplate((P && P.raw.fil) || 'autre', subs); await notesSave(tree); }
+  let box = document.getElementById('qgNotes'); if(!box){ box = document.createElement('div'); box.id = 'qgNotes'; document.body.appendChild(box); }
+  const typeLab = { avg: 'moyenne', best: 'meilleure des deux', bonus: 'bonus', grade: 'note' };
+  const row = (n, depth) => { const v = nVal(n), kids = n.kids || [];
+    const head = '<div class="nt-row d' + Math.min(depth, 3) + (n.type === 'grade' ? ' g' : '') + '" data-id="' + n.id + '"><div class="nt-n"><b>' + escH(n.name) + '</b><small>' + (n.type === 'grade' ? (n.note === null || n.note === undefined ? 'pas encore de note' : f2(n.note) + ' / ' + (n.max || 20)) : typeLab[n.type] + (n.drop ? ' · sans la pire' : '')) + (depth ? ' · coef ' + f2(+n.coef || 0) : '') + '</small></div><div class="nt-v' + (v !== null && v < 10 ? ' low' : '') + '">' + f2(v) + '</div></div>';
+    return head + (n.type !== 'grade' && kids.length ? '<div class="nt-kids">' + kids.map(k => row(k, depth + 1)).join('') + '</div>' : '') + (n.type === 'avg' && depth >= 1 && !kids.some(k => k.type !== 'grade' || k.link) ? '<button class="nt-add" data-add="' + n.id + '">＋ Ajouter une note</button>' : '');
+  };
+  const draw = () => { nSyncLinks(tree); const v = nVal(tree);
+    box.innerHTML = '<div class="nt-in"><div class="nt-top"><button class="hb-x" id="ntX">✕</button><h2>📊 Mes notes</h2><button class="nt-menu" id="ntMenu">⋯</button></div>'
+      + '<div class="nt-big"><span>' + f2(v) + '</span><small>' + escH(tree.name) + (v !== null ? (v >= 16 ? ' · très bien 🔥' : v >= 14 ? ' · bien 👏' : v >= 12 ? ' · assez bien' : v >= 10 ? ' · validé ✅' : ' · pas encore validé') : ' · ajoute tes premières notes') + '</small></div>'
+      + '<p class="nt-help">Touche une ligne pour la modifier (nom, coef, façon de calculer). Les moyennes se recalculent toutes seules.</p>'
+      + (tree.kids || []).map(k => row(k, 1)).join('') + '<button class="nt-add big" data-add="root">＋ Ajouter une matière / UE</button></div>';
+    box.querySelector('#ntX').onclick = () => box.remove();
+    box.querySelector('#ntMenu').onclick = menu;
+    box.querySelectorAll('.nt-row').forEach(r => r.onclick = () => edit(r.dataset.id));
+    box.querySelectorAll('[data-add]').forEach(b => b.onclick = () => add(b.dataset.add));
+  };
+  const save = async () => { await notesSave(tree); draw(); };
+  const add = id => { const f = nFind(tree, id); if(!f) return; const par = f.n;
+    const isRoot = id === 'root';
+    sheet('<h3>' + (isRoot ? '＋ Nouvelle matière / UE' : '＋ Ajouter dans « ' + escH(par.name) + ' »') + '</h3>'
+      + (isRoot ? '<input class="nt-in1" id="naName" placeholder="Nom (ex. Macroéconomie, UE 2…)"><label class="nt-l">Coef</label><input class="nt-in1" id="naCoef" type="number" step="0.5" value="1">'
+        : '<div class="gl-q nt-kind"><button class="on" data-k="grade">📝 Une note</button><button data-k="avg">📂 Un groupe</button></div><input class="nt-in1" id="naName" placeholder="Nom (ex. DS 1, Partiel, TD…)"><div class="nt-2"><div><label class="nt-l">Note</label><input class="nt-in1" id="naNote" type="number" step="0.25" placeholder="ex. 14"></div><div><label class="nt-l">Sur</label><input class="nt-in1" id="naMax" type="number" value="20"></div><div><label class="nt-l">Coef</label><input class="nt-in1" id="naCoef" type="number" step="0.5" value="1"></div></div>')
+      + '<button class="gg-go" id="naOk">Ajouter</button><button class="lg-cancel">Annuler</button>', d => {
+      let k = isRoot ? 'avg' : 'grade';
+      d.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { k = b.dataset.k; d.querySelectorAll('[data-k]').forEach(x => x.classList.toggle('on', x === b)); d.querySelector('.nt-2').style.display = k === 'grade' ? '' : 'none'; if(k !== 'grade'){ d.querySelector('.nt-2').insertAdjacentHTML('afterend', '<input class="nt-in1" id="naCoef2" type="number" step="0.5" value="1" placeholder="Coef">'); } });
+      d.querySelector('.lg-cancel').onclick = () => d.remove();
+      d.querySelector('#naOk').onclick = async () => { const q = s => d.querySelector(s), name = q('#naName').value.trim() || (k === 'grade' ? 'Note' : 'Groupe');
+        const coef = +((q('#naCoef2') || q('#naCoef')).value) || 1;
+        const n = k === 'grade' ? { id: nid(), name, type: 'grade', coef, note: q('#naNote') && q('#naNote').value !== '' ? +q('#naNote').value : null, max: +(q('#naMax') && q('#naMax').value) || 20 } : { id: nid(), name, type: 'avg', coef, kids: [] };
+        par.kids = par.kids || []; par.kids.push(n); d.remove(); await save(); };
+    });
+  };
+  const edit = id => { const f = nFind(tree, id); if(!f) return; const n = f.n, p = f.p;
+    if(n.link) return lgToast('Cette note recopie toute seule ton examen final : modifie l\'examen juste au-dessus');
+    const isG = n.type === 'grade';
+    sheet('<h3>✏️ ' + escH(n.name) + '</h3><label class="nt-l">Nom</label><input class="nt-in1" id="neName" value="' + escH(n.name) + '">'
+      + (isG ? '<div class="nt-2"><div><label class="nt-l">Note</label><input class="nt-in1" id="neNote" type="number" step="0.25" value="' + (n.note ?? '') + '" placeholder="pas encore"></div><div><label class="nt-l">Sur</label><input class="nt-in1" id="neMax" type="number" value="' + (n.max || 20) + '"></div></div>' : '')
+      + (p ? '<label class="nt-l">Coefficient (poids dans « ' + escH(p.name) + ' »)</label><input class="nt-in1" id="neCoef" type="number" step="0.5" value="' + (n.coef ?? 1) + '">' : '')
+      + (!isG ? '<label class="nt-l">Comment on calcule ce bloc</label><div class="gl-q nt-kind">' + [['avg', '⚖️ Moyenne avec coefs'], ['best', '🏆 Meilleure des deux'], ['bonus', '➕ Bonus (points au-dessus de 10)']].map(([t, l]) => '<button class="' + (n.type === t ? 'on' : '') + '" data-t="' + t + '">' + l + '</button>').join('') + '</div><label class="nt-t"><input type="checkbox" id="neDrop"' + (n.drop ? ' checked' : '') + '> Enlever la pire note</label><p class="nt-help">« Meilleure des deux » : garde le meilleur résultat entre deux façons de calculer (ex. à la fac : 50 % CC + 50 % examen, ou l\'examen seul). « Bonus » : ex. l\'UE sport, chaque point au-dessus de 10 × le coef s\'ajoute à la moyenne.</p>' : '')
+      + '<button class="gg-go" id="neOk">Enregistrer</button>' + (p ? '<button class="lg-cancel" id="neDel">🗑 Supprimer</button>' : '') + '<button class="lg-cancel" id="neX">Annuler</button>', d => {
+      let t = n.type; d.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { t = b.dataset.t; d.querySelectorAll('[data-t]').forEach(x => x.classList.toggle('on', x === b)); });
+      d.querySelector('#neX').onclick = () => d.remove();
+      if(d.querySelector('#neDel')) d.querySelector('#neDel').onclick = async () => { if(!confirm('Supprimer « ' + n.name + ' »' + ((n.kids || []).length ? ' et tout ce qu\'il contient' : '') + ' ?')) return; p.kids = p.kids.filter(k => k !== n); d.remove(); await save(); };
+      d.querySelector('#neOk').onclick = async () => { const q = s => d.querySelector(s);
+        n.name = q('#neName').value.trim() || n.name;
+        if(q('#neCoef')) n.coef = +q('#neCoef').value || 0;
+        if(isG){ n.note = q('#neNote').value === '' ? null : +q('#neNote').value; n.max = +q('#neMax').value || 20; }
+        else { n.type = t; n.drop = q('#neDrop').checked; }
+        d.remove(); await save(); };
+    });
+  };
+  const menu = () => sheet('<h3>⋯ Ma maquette de notes</h3><p>La maquette = la liste des matières, coefs et façons de calculer (sans tes notes).</p>'
+    + '<button class="lg-opt" id="nmShare">📤 Partager ma maquette<small>tes potes de la même formation n\'ont rien à régler</small></button>'
+    + '<button class="lg-opt" id="nmImport">📥 Utiliser la maquette d\'un pote<small>avec son code</small></button>'
+    + '<button class="lg-opt" id="nmReset">🔄 Repartir d\'un modèle<small>fac, prépa, BTS… (efface tout)</small></button><button class="lg-cancel">Fermer</button>', d => {
+    d.querySelector('.lg-cancel').onclick = () => d.remove();
+    d.querySelector('#nmShare').onclick = async () => { const code = Math.random().toString(36).slice(2, 7).toUpperCase(); const { error } = await sb.from('qg_templates').insert({ code, owner: await uid(), name: tree.name, tree: nStrip(tree) }); if(error) return lgToast('Pas partagé : ' + error.message);
+      d.querySelector('.lg-sbox').innerHTML = '<h3>📤 Ton code</h3><div class="nt-code">' + code + '</div><p>Donne-le à tes potes : dans Mes notes › ⋯ › Utiliser la maquette d\'un pote. Ils auront tes matières et tes coefs, avec leurs propres notes.</p><button class="gg-go" id="nmCp">Copier le code</button><button class="lg-cancel">Fermer</button>';
+      d.querySelector('#nmCp').onclick = () => navigator.clipboard && navigator.clipboard.writeText(code).then(() => lgToast('Code copié'));
+      d.querySelector('.lg-cancel').onclick = () => d.remove(); };
+    d.querySelector('#nmImport').onclick = async () => { const code = (prompt('Code de la maquette :') || '').trim().toUpperCase(); if(!code) return;
+      const { data } = await sb.from('qg_templates').select('tree,name').eq('code', code).maybeSingle(); if(!data) return lgToast('Code inconnu');
+      if(!confirm('Remplacer ta maquette par celle-ci ? Tes notes actuelles seront effacées.')) return; tree = data.tree; d.remove(); await save(); lgToast('📥 Maquette importée : ajoute tes notes'); };
+    d.querySelector('#nmReset').onclick = () => { d.remove(); filPick(async (fil, subs) => { if(!confirm('Tout effacer et repartir de ce modèle ?')) return; tree = nTemplate(fil, subs); await save(); }); };
+  });
+  draw();
+}
+window.QG_notes = notesOpen;
+/* petit choix de modèle (réutilisé par le menu) */
+function filPick(cb){
+  const P = window.QG_P, subs = P ? P.raw.cats.filter(c => c.work).map(c => c.name) : [];
+  sheet('<h3>Quel modèle ?</h3>' + FILIERES.etudes.concat(FILIERES.lycee.slice(0, 1).map(x => ['lycee', '🏫', 'Lycée', 'Matières à coefs', []])).map(f => '<button class="lg-opt" data-f="' + f[0] + '">' + f[1] + ' ' + f[2] + '<small>' + f[3] + '</small></button>').join('') + '<button class="lg-cancel">Annuler</button>',
+    d => { d.querySelector('.lg-cancel').onclick = () => d.remove(); d.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { d.remove(); cb(b.dataset.f, subs.length ? subs : ['Matière 1']); }); });
+}
+
 const SUGG = {
   etudes: ['Maths','Économie','Droit','Gestion','Informatique','Anglais','Langues','Histoire','Sciences','Lettres','Psycho','Mémoire'],
   lycee:  ['Maths','Français','Philo','Histoire-géo','Anglais','Espagnol','SVT','Physique-chimie','SES','Spécialité','Bac'],
@@ -553,7 +720,7 @@ function derive(p){
   const cats = p.cats || [], work = cats.filter(c => c.work), life = cats.filter(c => !c.work);
   const kw = {}; cats.forEach(c => { kw[c.id] = [normS(c.name)].concat(normS(c.name).split(/[^a-z0-9]+/).filter(w => w.length > 3)); });
   const cal = p.cal || ((p.modules || {}).google ? 'google' : 'none');
-  return { name: p.name, raw: p, avatar: p.avatar || '', cal, ics: cal === 'ics' ? (p.ics || '') : '', style: p.style || null, modules: { ville: (p.modules || {}).ville !== false, google: cal === 'google', notes: false, trajets: false },
+  return { name: p.name, raw: p, avatar: p.avatar || '', cal, ics: cal === 'ics' ? (p.ics || '') : '', style: p.style || null, modules: { ville: (p.modules || {}).ville !== false, google: cal === 'google', notes: false, notes2: p.kind === 'etudes' || p.kind === 'lycee', trajets: false },
     cols: [{ id:'inbox', name:'À trier', c:'#9AA0B5' }].concat(cats.map(c => ({ id:c.id, name:c.name, c:c.c }))),
     subjects: cats.map(c => c.id), study: work.map(c => c.id), kw,
     groups: [['all','Tout'], ['w', KIND_L[p.kind] || '📚 Mes domaines', work.map(c => c.id)], ['vie','🏠 Perso & vie', ['inbox'].concat(life.map(c => c.id))]] };
@@ -567,7 +734,8 @@ function onboarding(prev, done, only){
   if(!st.cal) st.cal = prev ? (st.modules.google ? 'google' : 'none') : '';
   let sel = new Set((st.cats || []).filter(c => c.work).map(c => c.name)), life = new Set(prev ? (st.cats || []).filter(c => !c.work).map(c => c.name) : ['Perso','Admin']);
   const extra = { w: [...sel].filter(n => !Object.values(SUGG).flat().includes(n)), l: [...life].filter(n => !LIFE.includes(n)) };
-  const ORDER = only ? [only] : (prev ? ['name','kind','work','life','style','cal','extras'] : ['hello','name','kind','work','life','style','cal','extras','done']);
+  const ORDER = only ? [only] : (prev ? ['name','kind','fil','work','life','style','cal','extras'] : ['hello','name','kind','fil','work','life','style','cal','extras','done']);
+  let q = '';
   let si = 0;
   const d = document.createElement('div'); d.id = 'qgOnb'; document.body.appendChild(d);
   const chips = (list, set, key) => '<div class="qo-chips">' + list.map(n => '<button class="qo-c' + (set.has(n) ? ' on' : '') + '" data-' + key + '="' + escH(n) + '">' + (set.has(n) ? '✓ ' : '') + escH(n) + '</button>').join('') + '</div>';
@@ -578,8 +746,16 @@ function onboarding(prev, done, only){
     kind: () => '<h2>Tu fais quoi en ce moment' + (st.name ? ', ' + escH(st.name) : '') + ' ?</h2><p>Touche la case qui te correspond.</p><div class="qo-cards">'
       + card('k','etudes','🎓','Études sup','Fac, école, BTS, prépa…', st.kind === 'etudes') + card('k','lycee','🏫','Lycée','Seconde, première, terminale', st.kind === 'lycee')
       + card('k','travail','💼','Je travaille','Boulot, alternance, freelance', st.kind === 'travail') + card('k','autre','🌱','Autre','Projet perso, recherche d\'emploi…', st.kind === 'autre') + '</div>',
-    work: () => '<h2>' + ({ travail:'Sur quoi tu bosses ?', autre:'Tes projets', lycee:'Tes matières', etudes:'Tes matières' }[st.kind] || 'Tes domaines') + '</h2><p>Touche toutes celles qui te concernent. Le temps passé dessus comptera dans la ligue.</p>'
-      + chips(SUGG[st.kind || 'autre'].concat(extra.w), sel, 'w') + '<div class="qo-add"><input id="qoAddW" placeholder="Il en manque une ? Écris-la ici"><button id="qoAddWb">+ Ajouter</button></div><p class="qo-count">' + sel.size + ' choisie' + (sel.size > 1 ? 's' : '') + '</p>',
+    fil: () => { const F = FILIERES[st.kind] || [], cur = F.find(f => f[0] === st.fil);
+      return '<h2>' + (st.kind === 'lycee' ? 'Tu es en quelle classe ?' : 'Tu es dans quel type d\'études ?') + '</h2><p>Ça sert à te proposer tes matières et la bonne façon de calculer tes notes.</p><div class="qo-cards">'
+        + F.map(f => card('fil', f[0], f[1], f[2], f[3], st.fil === f[0])).join('') + '</div>'
+        + (cur && cur[4].length > 1 ? '<p class="qo-sub">' + (st.kind === 'lycee' ? 'Quelle voie ?' : 'Quelle filière ?') + '</p><div class="qo-chips">' + cur[4].map(x => '<button class="qo-c' + (st.dom === x ? ' on' : '') + '" data-dom="' + escH(x) + '">' + (st.dom === x ? '✓ ' : '') + escH(x) + '</button>').join('') + '</div>' : ''); },
+    work: () => { const isStudy = st.kind === 'etudes' || st.kind === 'lycee', key = (st.kind === 'lycee' ? 'lycee' : st.fil) + '|' + (st.dom || ''), sug = TPL_SUBJ[key] || SUGG[st.kind || 'autre'];
+      const nq = normS(q), match = n => !nq || normS(n).includes(nq);
+      const cat = isStudy ? Object.entries(CATALOG).map(([g, L]) => { const M = L.filter(n => match(n) && !sug.includes(n)); return M.length ? '<p class="qo-sub">' + escH(g) + '</p>' + chips(M, sel, 'w') : ''; }).join('') : '';
+      return '<h2>' + ({ travail:'Sur quoi tu bosses ?', autre:'Tes projets', lycee:'Tes matières', etudes:'Tes matières' }[st.kind] || 'Tes domaines') + '</h2><p>Touche toutes celles qui te concernent. Le temps passé dessus comptera dans la ligue.</p>'
+      + (isStudy ? '<input id="qoSearch" class="qo-search" placeholder="🔎 Chercher une matière (ex. compta, droit, SVT…)" value="' + escH(q) + '">' : '')
+      + (isStudy ? '<p class="qo-sub">✨ Proposées pour toi</p>' : '') + chips(sug.filter(match).concat(extra.w.filter(match)), sel, 'w') + cat + '<div class="qo-add"><input id="qoAddW" placeholder="Il en manque une ? Écris-la ici"><button id="qoAddWb">+ Ajouter</button></div><p class="qo-count">' + sel.size + ' choisie' + (sel.size > 1 ? 's' : '') + '</p>'; },
     life: () => '<h2>Et le reste de ta vie ?</h2><p>Pour ranger les tâches qui ne sont pas du travail (elles ne comptent pas dans la ligue).</p>' + chips(LIFE.concat(extra.l), life, 'l') + '<div class="qo-add"><input id="qoAddL" placeholder="Autre (ex. Musique)"><button id="qoAddLb">+ Ajouter</button></div>',
     style: () => '<h2>Ton style 🎨</h2><p>Choisis ta couleur et ton fond. L\'aperçu change en direct.</p>'
       + '<div class="qo-prev" style="background:' + (BG_OPTS.find(b => b[0] === st.style.bg) || BG_OPTS[0])[2] + ';--a:' + (ACC_OPTS.find(a => a[0] === st.style.accent) || ACC_OPTS[0])[2] + '"><div class="qo-prev-h">' + (st.avatar || '🙂') + ' Le QG de ' + escH(st.name || 'toi') + '</div><div class="qo-prev-b">▶ Lancer le chrono</div><div class="qo-prev-t"><i></i>Réviser 45 min ce soir</div></div>'
@@ -618,7 +794,10 @@ function onboarding(prev, done, only){
       + '<button class="qo-next" id="qoNext">' + (k === 'hello' ? 'C\'est parti →' : last ? (prev ? 'Enregistrer' : 'Entrer dans mon QG ✨') : 'Suivant →') + '</button></div></div>';
     const $q = x => d.querySelector(x), err = t => { $q('#qoErr').textContent = t; };
     d.querySelectorAll('[data-av]').forEach(b => b.onclick = () => { collect(); st.avatar = b.dataset.av; draw(); });
-    d.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { st.kind = b.dataset.k; si++; draw(); });
+    d.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { st.kind = b.dataset.k; si++; if(ORDER[si] === 'fil' && !FILIERES[st.kind]) si++; draw(); });
+    d.querySelectorAll('[data-fil]').forEach(b => b.onclick = () => { st.fil = b.dataset.fil; const F = (FILIERES[st.kind] || []).find(f => f[0] === st.fil); st.dom = F && F[4].length === 1 ? F[4][0] : ''; draw(); });
+    d.querySelectorAll('[data-dom]').forEach(b => b.onclick = () => { st.dom = b.dataset.dom; draw(); });
+    { const sr = $q('#qoSearch'); if(sr){ sr.oninput = () => { q = sr.value; const pos = sr.selectionStart; draw(); const n = d.querySelector('#qoSearch'); if(n){ n.focus(); try{ n.setSelectionRange(pos, pos); }catch(e){} } }; } }
     d.querySelectorAll('[data-cal]').forEach(b => b.onclick = () => { collect(); st.cal = b.dataset.cal; draw(); });
     d.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => { st.style.accent = b.dataset.acc; draw(); });
     d.querySelectorAll('[data-bg]').forEach(b => b.onclick = () => { st.style.bg = b.dataset.bg; draw(); });
@@ -626,17 +805,20 @@ function onboarding(prev, done, only){
     d.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { const n = b.dataset.l; life.has(n) ? life.delete(n) : life.add(n); draw(); });
     const addF = (inpS, btnS, set, key) => { const i = $q(inpS), bt = $q(btnS); if(!i) return; const f = () => { const v = i.value.trim().slice(0, 24); if(!v) return; set.add(v); if(!extra[key].includes(v)) extra[key].push(v); draw(); setTimeout(() => { const j = d.querySelector(inpS); if(j) j.focus(); }, 20); }; bt.onclick = f; i.onkeydown = e => { if(e.key === 'Enter') f(); }; };
     addF('#qoAddW', '#qoAddWb', sel, 'w'); addF('#qoAddL', '#qoAddLb', life, 'l');
-    if($q('#qoBack')) $q('#qoBack').onclick = () => { collect(); si--; draw(); };
+    if($q('#qoBack')) $q('#qoBack').onclick = () => { collect(); si--; if(ORDER[si] === 'fil' && !FILIERES[st.kind]) si--; draw(); };
     if($q('#qoCancel')) $q('#qoCancel').onclick = () => d.remove();
     $q('#qoNext').onclick = () => {
       collect();
       if(k === 'name' && !st.name) return err('Écris ton prénom 🙂');
       if(k === 'name' && !st.avatar) st.avatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
       if(k === 'kind' && !st.kind) return err('Touche une des 4 cases');
+      if(k === 'fil' && !st.fil) return err('Touche la case qui te correspond');
+      if(k === 'fil' && !st.dom){ const F = (FILIERES[st.kind] || []).find(f => f[0] === st.fil); if(F && F[4].length > 1) return err('Choisis aussi ta filière (ou « Autre »)'); }
+      if(k === 'fil' && !sel.size){ const sug = TPL_SUBJ[(st.kind === 'lycee' ? 'lycee' : st.fil) + '|' + (st.dom || '')]; if(sug) sug.forEach(n => sel.add(n)); } // matières pré-cochées, à ajuster
       if(k === 'work' && !sel.size) return err('Choisis au moins une case (ou écris la tienne)');
       if(k === 'cal' && !st.cal) return err('Choisis une des 3 options');
       if(last){ $q('#qoNext').disabled = true; $q('#qoNext').textContent = '…'; finish().catch(e => { $q('#qoNext').disabled = false; $q('#qoNext').textContent = 'Réessayer'; err('Pas enregistré : ' + (e.message || e)); }); return; }
-      si++; draw(); d.scrollTop = 0;
+      si++; if(ORDER[si] === 'fil' && !FILIERES[st.kind]) si++; q = ''; draw(); d.scrollTop = 0;
     };
     const f = d.querySelector('#qoName'); if(f && !f.value) setTimeout(() => f.focus(), 30);
     if(f) f.onkeydown = e => { if(e.key === 'Enter') $q('#qoNext').click(); };
@@ -825,6 +1007,7 @@ function startApp(p, session){
   if(P && !P.modules.google) gNeedAuth = false;
   lgStart(name);
   QG_EXTRA_ACTIONS.push(['Réglages','🤖','Relier mon Claude au QG', () => claudeLink()]);
+  if(P) QG_EXTRA_ACTIONS.push(['Stats','📊','Mes notes', () => notesOpen()]);
   QG_EXTRA_ACTIONS.push(['Réglages','🧭','Visite guidée', () => qgTour(true)]);
   QG_EXTRA_ACTIONS.push(['Réglages','📌','Remettre les boutons flottants à leur place', () => window.QG_resetPos()]);
   QG_EXTRA_ACTIONS.push(['Réglages','🎓','Refaire les premiers pas guidés', () => window.QG_guide()]);
@@ -1132,7 +1315,7 @@ function hubDraw(){
   const lives = LG.rows.filter(r => (!me || r.owner !== me.owner) && isLive(r)), pin = pendingIn(), act = me ? LG.chs.filter(c => c.status === 'active' && (c.a === me.owner || c.b === me.owner)).length : 0, nf = unseen();
   const W = window.QG_weekWork && QG_weekWork(), ws = me ? weekOf(me) : (W ? W.tot : 0), g = me && me.goal_h || 0, pct = g ? Math.min(100, Math.round(ws / (g * 3600) * 100)) : 0;
   const days = (window.QG_dayWork && QG_dayWork(60)) || {}; let streak = 0; for(let k = 0; k < 60; k++){ const d = new Date(); d.setDate(d.getDate() - k); const v = days[ymdL(d)] || 0; if(v >= 7200) streak++; else if(k > 0) break; }
-  const tc = trophCount(), tn = TROPH.filter(t => tc[t[0]]).length, notesOn = !window.QG_P || (QG_P.modules && QG_P.modules.notes);
+  const tc = trophCount(), tn = TROPH.filter(t => tc[t[0]]).length, notesOn = !window.QG_P || (QG_P.modules && QG_P.modules.notes2);
   const nm = (window.QG_P && QG_P.name) || LG.myName || 'toi', hr = new Date().getHours();
   h.innerHTML = '<div class="hb-in"><div class="hb-top"><div><small>' + (hr < 6 ? 'Encore debout' : hr < 12 ? 'Bonjour' : hr < 18 ? 'Salut' : 'Bonsoir') + '</small><h1>' + escH(nm) + ' ' + ((window.QG_P && QG_P.avatar) || '👋') + '</h1></div><button class="hb-x" id="hbX" aria-label="Fermer">✕</button></div>'
     + '<button class="hb-qg" data-go="qg"><span>🏠</span><div><b>Mon QG</b><small>Ta journée, tes tâches, ton chrono</small></div><em>›</em></button>'
@@ -1154,7 +1337,7 @@ function hubDraw(){
     if(k === 'week') return goalSet();
     if(k === 'troph') return trophSheet();
     if(k === 'claude') return claudeLink();
-    if(k === 'notes'){ if(!notesOn) return lgToast('📊 Les notes paramétrables arrivent bientôt'); hubClose(); const s = [...document.querySelectorAll('nav button, .tabbar button, button')].find(x => /^\s*Stats\s*$/.test(x.textContent || '')); if(s) s.click(); }
+    if(k === 'notes'){ if(window.QG_P){ hubClose(); return notesOpen(); } hubClose(); const s = [...document.querySelectorAll('nav button, .tabbar button, button')].find(x => /^\s*Stats\s*$/.test(x.textContent || '')); if(s) s.click(); }
   });
 }
 function hubOpen(){
