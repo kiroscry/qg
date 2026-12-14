@@ -720,11 +720,12 @@ function derive(p){
   const cats = p.cats || [], work = cats.filter(c => c.work), life = cats.filter(c => !c.work);
   const kw = {}; cats.forEach(c => { kw[c.id] = [normS(c.name)].concat(normS(c.name).split(/[^a-z0-9]+/).filter(w => w.length > 3)); });
   const cal = p.cal || ((p.modules || {}).google ? 'google' : 'none');
-  return { name: p.name, raw: p, avatar: p.avatar || '', cal, ics: cal === 'ics' ? (p.ics || '') : '', style: p.style || null, modules: { ville: (p.modules || {}).ville !== false, google: cal === 'google', notes: false, notes2: p.kind === 'etudes' || p.kind === 'lycee', trajets: false },
+  return { name: p.name, raw: p, sexe: p.sexe || '', avatar: p.avatar || '', cal, ics: cal === 'ics' ? (p.ics || '') : '', style: p.style || null, modules: { ville: (p.modules || {}).ville !== false, google: cal === 'google', notes: false, notes2: p.kind === 'etudes' || p.kind === 'lycee', trajets: false },
     cols: [{ id:'inbox', name:'À trier', c:'#9AA0B5' }].concat(cats.map(c => ({ id:c.id, name:c.name, c:c.c }))),
     subjects: cats.map(c => c.id), study: work.map(c => c.id), kw,
     groups: [['all','Tout'], ['w', KIND_L[p.kind] || '📚 Mes domaines', work.map(c => c.id)], ['vie','🏠 Perso & vie', ['inbox'].concat(life.map(c => c.id))]] };
 }
+const SEXES = [['h','🙋‍♂️ Un mec'],['f','🙋‍♀️ Une meuf'],['x','🙂 Je préfère pas dire']];
 const AVATARS = ['😎','🦊','🐼','🐯','🦁','🐸','🐙','🦄','🐻','🐨','🐧','🦉','🌸','⚡','🔥','🌙','🍀','🎧','🎨','⚽','🏀','🎸','🚀','👑'];
 const ACC_OPTS = [['violet','Violet','#9087FF'],['rose','Rose','#F2789F'],['ocean','Océan','#5AB1F2'],['menthe','Menthe','#45CFA2'],['sunset','Soleil','#F59768'],['mono','Sobre','#D4D1E6']];
 const BG_OPTS = [['galaxie','Galaxie','linear-gradient(135deg,#1b1640,#3a2a78 55%,#0f1030)'],['aurore','Aurore','linear-gradient(135deg,#0f2a3a,#1f6f6a 50%,#4b2a7a)'],['sunset','Coucher de soleil','linear-gradient(135deg,#3a1a40,#c2557a 55%,#f0a060)'],['ocean','Océan','linear-gradient(135deg,#0a1f3a,#145a8a 55%,#1f8fb0)'],['nuit','Nuit douce','linear-gradient(135deg,#14141f,#2a2a40)'],['foret','Forêt','linear-gradient(135deg,#0f2418,#1f5a3a 55%,#3a6a2a)']];
@@ -742,7 +743,7 @@ function onboarding(prev, done, only){
   const card = (key, val, ic, t, sub, on) => '<button class="qo-card' + (on ? ' on' : '') + '" data-' + key + '="' + val + '"><span class="qo-ic">' + ic + '</span><span><b>' + t + '</b><small>' + sub + '</small></span></button>';
   const S = {
     hello: () => '<div class="qo-big">👋</div><h2>Bienvenue sur le QG !</h2><p>Ton espace pour t\'organiser et bosser, rien qu\'à toi.</p><ul class="qo-list"><li>✅ Tes tâches et ta journée au même endroit</li><li>⏱️ Un chrono pour voir combien tu bosses vraiment</li><li>🏆 Une ligue avec tes potes pour te motiver</li></ul><p class="qo-hint">On le règle ensemble en 2 minutes. Tu pourras tout changer après.</p>',
-    name: () => '<h2>Comment tu t\'appelles ?</h2><p>C\'est ce que verront les autres dans le classement.</p><input id="qoName" placeholder="Ton prénom" value="' + escH(st.name) + '" autocomplete="given-name"><p class="qo-sub">Choisis ton avatar</p><div class="qo-av">' + AVATARS.map(a => '<button class="' + (st.avatar === a ? 'on' : '') + '" data-av="' + a + '">' + a + '</button>').join('') + '</div>',
+    name: () => '<h2>Comment tu t\'appelles ?</h2><p>C\'est ce que verront les autres dans le classement.</p><input id="qoName" placeholder="Ton prénom" value="' + escH(st.name) + '" autocomplete="given-name"><p class="qo-sub">T\'es…</p><div class="qo-chips qo-sx">' + SEXES.map(([k, t]) => '<button class="qo-c' + (st.sexe === k ? ' on' : '') + '" data-sx="' + k + '">' + t + '</button>').join('') + '</div><p class="qo-hint" style="margin-top:4px">Pour que les notifs te chambrent au bon genre.</p><p class="qo-sub">Choisis ton avatar</p><div class="qo-av">' + AVATARS.map(a => '<button class="' + (st.avatar === a ? 'on' : '') + '" data-av="' + a + '">' + a + '</button>').join('') + '</div>',
     kind: () => '<h2>Tu fais quoi en ce moment' + (st.name ? ', ' + escH(st.name) : '') + ' ?</h2><p>Touche la case qui te correspond.</p><div class="qo-cards">'
       + card('k','etudes','🎓','Études sup','Fac, école, BTS, prépa…', st.kind === 'etudes') + card('k','lycee','🏫','Lycée','Seconde, première, terminale', st.kind === 'lycee')
       + card('k','travail','💼','Je travaille','Boulot, alternance, freelance', st.kind === 'travail') + card('k','autre','🌱','Autre','Projet perso, recherche d\'emploi…', st.kind === 'autre') + '</div>',
@@ -788,11 +789,12 @@ function onboarding(prev, done, only){
   };
   const draw = () => {
     const k = ORDER[si], last = si === ORDER.length - 1;
-    d.innerHTML = '<div class="qo-box">' + (ORDER.length > 1 ? '<div class="qo-top"><span>Étape ' + (si + 1) + ' sur ' + ORDER.length + '</span><div class="qo-bar"><i style="width:' + Math.round((si + 1) / ORDER.length * 100) + '%"></i></div></div>' : '')
+    d.innerHTML = '<div class="qo-box">' + (ORDER.length > 1 ? (() => { const SO = ORDER.filter(x => x !== 'fil' || !st.kind || FILIERES[st.kind]), n = SO.indexOf(k) + 1; return '<div class="qo-top"><span>Étape ' + n + ' sur ' + SO.length + '</span><div class="qo-bar"><i style="width:' + Math.round(n / SO.length * 100) + '%"></i></div></div>'; })() : '')
       + '<div class="qo-body">' + S[k]() + '</div><p class="qo-err" id="qoErr"></p>'
       + '<div class="qo-nav">' + (si ? '<button class="qo-back" id="qoBack">← Retour</button>' : (prev ? '<button class="qo-back" id="qoCancel">Annuler</button>' : '<span></span>'))
       + '<button class="qo-next" id="qoNext">' + (k === 'hello' ? 'C\'est parti →' : last ? (prev ? 'Enregistrer' : 'Entrer dans mon QG ✨') : 'Suivant →') + '</button></div></div>';
     const $q = x => d.querySelector(x), err = t => { $q('#qoErr').textContent = t; };
+    d.querySelectorAll('[data-sx]').forEach(b => b.onclick = () => { collect(); st.sexe = b.dataset.sx; draw(); });
     d.querySelectorAll('[data-av]').forEach(b => b.onclick = () => { collect(); st.avatar = b.dataset.av; draw(); });
     d.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { st.kind = b.dataset.k; si++; if(ORDER[si] === 'fil' && !FILIERES[st.kind]) si++; draw(); });
     d.querySelectorAll('[data-fil]').forEach(b => b.onclick = () => { st.fil = b.dataset.fil; const F = (FILIERES[st.kind] || []).find(f => f[0] === st.fil); st.dom = F && F[4].length === 1 ? F[4][0] : ''; draw(); });
@@ -810,6 +812,7 @@ function onboarding(prev, done, only){
     $q('#qoNext').onclick = () => {
       collect();
       if(k === 'name' && !st.name) return err('Écris ton prénom 🙂');
+      if(k === 'name' && !st.sexe) return err('Dis-nous si t\'es un mec ou une meuf (ou passe avec « Je préfère pas dire »)');
       if(k === 'name' && !st.avatar) st.avatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
       if(k === 'kind' && !st.kind) return err('Touche une des 4 cases');
       if(k === 'fil' && !st.fil) return err('Touche la case qui te correspond');
@@ -936,6 +939,7 @@ function qgTour(force, onEnd){
   if(document.getElementById('qgTour')) return;
   if(!force && lsGet('qg.tour', false)){ onEnd && onEnd(); return; }
   lsSet('qg.tour', true);
+  { const hb = document.getElementById('qgHub'); if(hb) hb.remove(); }
   const vis = e => { if(!e) return false; const r = e.getBoundingClientRect(); return r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < innerHeight * 1.5 && getComputedStyle(e).visibility !== 'hidden'; };
   const byText = (sel, re) => [...document.querySelectorAll(sel)].find(e => re.test((e.textContent || '').trim()) && vis(e));
   const up = (e, sel) => e && (e.closest(sel) || e);
@@ -984,7 +988,7 @@ function rememberProfile(name, email, owner){
   const L = lsGet('qg.profiles', []).filter(p => p.email !== email); L.unshift({ name, email, owner }); lsSet('qg.profiles', L.slice(0, 8));
 }
 function startApp(p, session){
-  const P = p ? derive(p) : null; window.QG_P = P;
+  const P = p ? derive(p) : null; window.QG_P = P; window.QG_RAWP = p;
   const name = P ? P.name : 'Louis';
   if(P){ // chaque profil a ses propres réglages sur l'appareil (Louis garde les siens)
     const pre = 'u:' + session.user.id + ':', keep = k => /^qg\.(profiles|lgwork|pwset\.|lgprev\.|mail|saved)/.test(k) || /^sb-/.test(k) || k.startsWith('u:');
@@ -1011,7 +1015,7 @@ function startApp(p, session){
   QG_EXTRA_ACTIONS.push(['Réglages','🧭','Visite guidée', () => qgTour(true)]);
   QG_EXTRA_ACTIONS.push(['Réglages','📌','Remettre les boutons flottants à leur place', () => window.QG_resetPos()]);
   QG_EXTRA_ACTIONS.push(['Réglages','🎓','Refaire les premiers pas guidés', () => window.QG_guide()]);
-  if(P){ setTimeout(() => { if(!document.getElementById('qgInst') && !document.getElementById('qgPw')) qgTour(false, guideFirst); firstSteps(P); calBanner(P); }, 3000); }
+  if(P){ setTimeout(() => { if(!document.getElementById('qgInst') && !document.getElementById('qgPw')) qgTour(false, guideFirst); firstSteps(P); calBanner(P); askSexe(); }, 3000); }
   if(!lsGet('qg.pwset.' + session.user.id, false)){ lsSet('qg.pwset.' + session.user.id, 'asked'); setTimeout(() => window.QG_setPassword(true), 5000); }
   const sc = document.createElement('script'); sc.src = 'app.js?v=' + (CFG.v || 1); document.body.appendChild(sc);
   if(P){
@@ -1079,8 +1083,9 @@ async function lgSync(){
   const liveSince = W.running && sess ? new Date(sess.start).toISOString() : null;
   const before = myDivRows(), mineBefore = LG.last;
   const row = { owner: u, name: LG.myName, week, secs, days, live_since: liveSince, live_subj: W.running ? subj : null, avatar: (window.QG_P && QG_P.avatar) || null };
+  if(window.QG_P && QG_P.sexe) row.sexe = QG_P.sexe;
   if(!W.running) row.live_with = null;
-  const sig = JSON.stringify([secs, week, LG.myName, row.avatar, liveSince, row.live_subj, days]);
+  const sig = JSON.stringify([secs, week, LG.myName, row.avatar, liveSince, row.live_subj, days, row.sexe]);
   if(sig !== LG.sig || now - (LG.at || 0) > 120e3){ const { error } = await sb.from('qg_league').upsert(row); if(!error){ LG.sig = sig; LG.at = now; } else console.warn('ligue', error.message); }
   await lgLoad();
   if(LG.me && mineBefore != null && secs > mineBefore){
@@ -1236,6 +1241,15 @@ function emojiPick(id){
     d.querySelector('#ejGo').onclick = () => go(d.querySelector('#ejIn').value);
     d.querySelector('#ejIn').onkeydown = e => { if(e.key === 'Enter') go(e.target.value); };
   });
+}
+window.QG_askSexe = () => askSexe();
+function askSexe(){
+  const P = window.QG_P; if(!P || P.sexe || lsGet('qg.sxAsked', false)) return;
+  let n = 0; const t = setInterval(() => { if(++n > 120){ clearInterval(t); return; } if(document.querySelector('#qgOnb,#qgTour,#qgHub,#qgCoach,#qgInst,#qgLogin,#qgPw,#qgGG,#qgNP,#qgNotes,.lg-sheet,.cp') || document.querySelector('#modalRoot .modal')) return; clearInterval(t); lsSet('qg.sxAsked', true);
+    sheet('<h3>😏 Petite question</h3><p>Les notifs te chambrent. Pour qu\'elles le fassent au bon genre : t\'es…</p><div class="gl-q">' + SEXES.map(([k, t]) => '<button data-sx="' + k + '">' + t + '</button>').join('') + '</div>', d => {
+      d.querySelectorAll('[data-sx]').forEach(b => b.onclick = async () => { d.remove(); const sx = b.dataset.sx; window.QG_P.sexe = sx; const raw = window.QG_RAWP; if(raw){ raw.sexe = sx; raw.updated = Date.now(); try{ await setDoc('meta/profile', raw); }catch(e){} } LG.sig = null; lgToast('C\'est noté 👌'); try{ await lgSync(); }catch(e){} });
+    });
+  }, 5000);
 }
 function goalSet(){
   const cur = (LG.me && LG.me.goal_h) || 0;
@@ -1419,7 +1433,7 @@ function lgStart(name){
   const go = () => lgSync().catch(e => console.warn('ligue', e));
   setTimeout(() => { go(); routeHash(); }, 4000);
   const hashGo = /^#(lg|fil|defis|defi=|live=)/.test(location.hash);
-  if(!hashGo){ let n = 0; const t = setInterval(() => { if(++n > 20){ clearInterval(t); return; } if(document.querySelector('#qgOnb,#qgTour,#qgCoach,#qgInst,#qgLogin,#qgPw,#qgGG')) return; clearInterval(t); hubOpen(); }, 700); } setInterval(go, 60000); setInterval(() => { try{ lgCard(); }catch(e){} }, 30000);
+  if(!hashGo){ let n = 0; const t = setInterval(() => { if(++n > 20){ clearInterval(t); return; } if(document.querySelector('#qgOnb,#qgTour,#qgCoach,#qgInst,#qgLogin,#qgPw,#qgGG') || (window.QG_P && !lsGet('qg.tour', false))) return; clearInterval(t); hubOpen(); }, 700); } setInterval(go, 60000); setInterval(() => { try{ lgCard(); }catch(e){} }, 30000);
   addEventListener('hashchange', routeHash);
   setTimeout(pitchLoop, 9000);
 }
