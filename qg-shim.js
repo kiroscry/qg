@@ -767,6 +767,7 @@ function startApp(p, session){
   QG_EXTRA_ACTIONS.push(['Réglages','🔑','Mon mot de passe', () => window.QG_setPassword(false)]);
   if(P && !P.modules.google) gNeedAuth = false;
   lgStart(name);
+  QG_EXTRA_ACTIONS.push(['Réglages','🤖','Relier mon Claude au QG', () => claudeLink()]);
   QG_EXTRA_ACTIONS.push(['Réglages','🧭','Visite guidée', () => qgTour(true)]);
   QG_EXTRA_ACTIONS.push(['Réglages','📌','Remettre les boutons flottants à leur place', () => window.QG_resetPos()]);
   QG_EXTRA_ACTIONS.push(['Réglages','🎓','Refaire les premiers pas guidés', () => window.QG_guide()]);
@@ -1086,6 +1087,7 @@ function hubDraw(){
     + '<button class="hb-t hb-wide" data-go="week"><span>🎯</span><b>Ma semaine</b><small>' + fhL(ws) + (g ? ' / ' + g + ' h' : '') + ' · série 🔥 ' + streak + ' j</small>' + (g ? '<i class="hb-bar"><s style="width:' + pct + '%"></s></i>' : '<small class="hb-hint">Touche pour fixer ton objectif</small>') + '</button>'
     + '<button class="hb-t" data-go="notes"><span>📊</span><b>Notes</b><small>' + (notesOn ? 'Tes moyennes' : 'Bientôt : tes notes et coefs') + '</small></button>'
     + '<button class="hb-t" data-go="troph"><span>🏅</span><b>Trophées</b><small>' + tn + ' / ' + TROPH.length + ' débloqués</small></button>'
+    + '<button class="hb-t hb-wide" data-go="claude"><span>🤖</span><b>Relier mon Claude</b><small>Ajoute tes tâches et pose tes questions au QG directement depuis Claude</small></button>'
     + '</div></div>';
   h.querySelector('#hbX').onclick = hubClose;
   h.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const k = b.dataset.go;
@@ -1094,6 +1096,7 @@ function hubDraw(){
     if(k === 'live') return liveSheet();
     if(k === 'week') return goalSet();
     if(k === 'troph') return trophSheet();
+    if(k === 'claude') return claudeLink();
     if(k === 'notes'){ if(!notesOn) return lgToast('📊 Les notes paramétrables arrivent bientôt'); hubClose(); const s = [...document.querySelectorAll('nav button, .tabbar button, button')].find(x => /^\s*Stats\s*$/.test(x.textContent || '')); if(s) s.click(); }
   });
 }
@@ -1102,6 +1105,35 @@ function hubOpen(){
   const h = document.createElement('div'); h.id = 'qgHub'; document.body.appendChild(h); hubDraw();
 }
 window.QG_hub = hubOpen;
+/* ---------- RELIER MON CLAUDE : clé perso + mode d'emploi ---------- */
+const MCP_URL = CFG.supabaseUrl + '/functions/v1/qg-mcp';
+async function claudeLink(){
+  let keys = []; try{ const { data } = await sb.from('qg_keys').select('hash,label,created_at,last_used').order('created_at', { ascending:false }); keys = data || []; }catch(e){}
+  const copy = (t, b) => { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { b.textContent = '✓ Copié'; setTimeout(() => b.textContent = 'Copier', 1500); }).catch(() => prompt('Copie :', t)); };
+  sheet('<h3>🤖 Relier mon Claude au QG</h3><p>Ensuite, tu pourras dire à Claude (appli ou site) : « ajoute mes devoirs », « j\'ai bossé combien cette semaine ? », « qu\'est-ce que j\'ai demain ? »… et ça arrive direct dans ton QG.</p>'
+    + (keys.length ? '<p class="cl-ok">✅ ' + keys.length + ' clé' + (keys.length > 1 ? 's' : '') + ' active' + (keys.length > 1 ? 's' : '') + (keys[0].last_used ? ' · dernière utilisation ' + ago(keys[0].last_used) : ' · pas encore utilisée') + '</p>' : '')
+    + '<button class="gg-go" id="clGen">' + (keys.length ? '🔑 Générer une nouvelle clé' : '🔑 Générer ma clé') + '</button>'
+    + (keys.length ? '<button class="lg-cancel" id="clDel">Couper l\'accès (supprimer mes clés)</button>' : '') + '<div id="clOut"></div><button class="lg-cancel" id="clClose">Fermer</button>', d => {
+    d.querySelector('#clClose').onclick = () => d.remove();
+    if(d.querySelector('#clDel')) d.querySelector('#clDel').onclick = async () => { if(!confirm('Claude n\'aura plus accès à ton QG. Sûr ?')) return; await sb.from('qg_keys').delete().eq('owner', await uid()); d.remove(); lgToast('🔒 Accès de Claude coupé'); };
+    d.querySelector('#clGen').onclick = async () => {
+      const raw = crypto.getRandomValues(new Uint8Array(24)), key = 'qg_' + btoa(String.fromCharCode(...raw)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      const hb = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)), hash = [...new Uint8Array(hb)].map(x => x.toString(16).padStart(2, '0')).join('');
+      const { error } = await sb.from('qg_keys').insert({ hash, owner: await uid(), label: (navigator.userAgent.match(/iPhone|Android|Mac|Windows/) || ['appareil'])[0] });
+      if(error) return lgToast('Clé pas créée : ' + error.message);
+      d.querySelector('#clGen').remove();
+      d.querySelector('#clOut').innerHTML = '<div class="cl-steps">'
+        + '<p><b>1.</b> Ouvre Claude › <b>Paramètres</b> › <b>Connecteurs</b> › <b>Ajouter un connecteur personnalisé</b>.</p>'
+        + '<p><b>2.</b> Nom : <b>Le QG</b>. Adresse du serveur :</p><div class="cl-copy"><code>' + escH(MCP_URL) + '</code><button data-c="u">Copier</button></div>'
+        + '<p><b>3.</b> Connexion : choisis <b>Clé API</b> (ou en-tête <b>Authorization</b>) et colle ta clé :</p><div class="cl-copy"><code>' + escH(key) + '</code><button data-c="k">Copier</button></div>'
+        + '<p class="cl-warn">⚠️ Garde-la pour toi : elle ouvre ton QG. Elle ne s\'affichera plus après. Tu pourras toujours couper l\'accès ici.</p>'
+        + '<p><b>4.</b> Ajouter. Dans une discussion, active <b>Le QG</b> (menu ＋ › Connecteurs) et demande « Qu\'est-ce que j\'ai à faire aujourd\'hui ? ».</p>'
+        + '<p class="cl-note">Sur l\'offre gratuite de Claude, tu as droit à 1 connecteur perso : c\'est suffisant.</p></div>';
+      d.querySelectorAll('[data-c]').forEach(b => b.onclick = () => copy(b.dataset.c === 'u' ? MCP_URL : key, b));
+    };
+  });
+}
+window.QG_claudeLink = claudeLink;
 /* ---------- donner envie d'activer les notifs ---------- */
 const FAKE = n => { const P = LG.rows.filter(r => !LG.me || r.owner !== LG.me.owner).map(r => r.name); const a = P[0] || 'Constant', b = P[1] || 'Flora', c = P[2] || 'Zoé';
   return [['🐐', a + ' vient de finir 3 h d\'affilée de micro', 'Il/elle vous mog, bande de merdes.'], ['⚔️', b + ' te défie', 'Qui bosse le plus d\'ici dimanche ? Accepte ou assume d\'être une poule.'], ['💀', a + ' bosse à minuit', 'Couche-tard débloqué. Toi tu dors, il/elle te passe devant.'], ['⚡', c + ' vient de te dépasser', 'Tu vas laisser faire ?'], ['👑', b + ' roi de la journée : 7 h 12', 'Les autres, vous êtes des figurants.'], ['🫠', '0 min aujourd\'hui', 'Même le chat a plus bossé que toi.']].slice(0, n || 6); };
