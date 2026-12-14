@@ -337,6 +337,54 @@ function showPill(){
   p = document.createElement('button'); p.id = 'qgGPill'; p.textContent = everConnected() ? '🔌 Reconnecter Google (1 clic)' : '🔌 Connecter Google (Agenda, Gmail, Drive)';
   p.onclick = () => window.QG_connectGoogle(); document.body.appendChild(p);
 }
+/* ---------- Google Agenda → QG : un événement ajouté dans l'Agenda devient une échéance du QG (et disparaît si on le supprime) ---------- */
+let calImpAt = 0;
+async function calImport(force){
+  if(!force && Date.now() - calImpAt < 8 * 60e3) return; 
+  if(window.QG_P && QG_P.cal !== 'google') return;
+  if(lsGet('qg.calImp', '') === 'no') return;
+  if(!(gTok && Date.now() < gExp - 30e3)) return; // jamais de fenêtre Google ici : seulement si déjà connecté
+  calImpAt = Date.now();
+  const now = new Date(), min = new Date(now.getTime() - 864e5).toISOString(), max = new Date(now.getTime() + 60 * 864e5).toISOString();
+  let evs = [];
+  window.QG_calDbg = 'start';
+  try{ const r = await gfetch(CAL + 'primary/events?singleEvents=true&showDeleted=true&maxResults=250&orderBy=startTime&timeMin=' + encodeURIComponent(min) + '&timeMax=' + encodeURIComponent(max)); evs = (r && r.items) || []; window.QG_calDbg = 'got ' + evs.length; }catch(e){ window.QG_calDbg = 'err ' + (e.message || e.code); return; }
+  if(!Array.isArray(evs)) return;
+  const all = JSON.stringify(store), known = new Set([...all.matchAll(/"(?:calId|gid|eventId)":"([^"]+)"/g)].map(m => m[1]));
+  const dls = Object.entries(store).filter(([p]) => p.startsWith('deadlines/'));
+  const isExam = t => /exam|partiel|[ée]val|contr[ôo]le|\bcc\b|\bds\b|rendu|oral|concours|toeic|tage/i.test(t);
+  let added = 0, removed = 0; const cand = [];
+  for(const ev of evs){
+    if(!ev || !ev.id) continue;
+    if(ev.status === 'cancelled'){
+      for(const [p, d] of dls) if(d && d.calId === ev.id){ await delDoc(p); removed++; }
+      continue;
+    }
+    if(ev.recurringEventId) continue; // cours qui reviennent chaque semaine : restent dans l'emploi du temps
+    if(Date.now() - new Date(ev.created || 0).getTime() < 3 * 60e3) continue; // laisse le QG enregistrer ses propres créations
+    const allDay = !!(ev.start && ev.start.date), date = allDay ? ev.start.date : String(ev.start && ev.start.dateTime || '').slice(0, 10);
+    if(!date) continue;
+    const time = allDay ? null : new Date(ev.start.dateTime).toTimeString().slice(0, 5);
+    const dur = allDay ? null : Math.max(0, Math.round((new Date(ev.end.dateTime) - new Date(ev.start.dateTime)) / 60e3)) || null;
+    const title = String(ev.summary || '(sans titre)').slice(0, 200), path = 'deadlines/gcal-' + ev.id.replace(/[^a-zA-Z0-9_-]/g, '');
+    const cur = store[path];
+    if(cur){ if(cur.title !== title || cur.date !== date || (cur.time || null) !== time){ await setDoc(path, { ...cur, title, date, time, dur, calSynced: true }); } continue; }
+    if(known.has(ev.id)) continue; // créé par le QG lui-même
+    if(date < now.toISOString().slice(0, 10)) continue;
+    cand.push([path, { title, col: 'inbox', date, time, dur, kind: isExam(title) ? 'eval' : 'rdv', diff: 3, imp: isExam(title) ? 8 : 5, calSynced: true, calId: ev.id, fromCal: true }]);
+  }
+  const doAdd = async () => { for(const [p, d] of cand){ await setDoc(p, d); added++; } };
+  if(cand.length > 12 && lsGet('qg.calImp', '') !== 'yes'){
+    // beaucoup d'un coup (première fois) : on demande avant
+    if(!document.getElementById('qgCalAsk')) sheet('<h3 id="qgCalAsk">📅 ' + cand.length + ' événements dans ton Agenda</h3><p>Les ajouter au QG comme échéances ? (Ensuite, chaque nouvel événement de ton Agenda arrivera tout seul, et s\'il est supprimé d\'un côté, il l\'est de l\'autre.)</p><button class="gg-go" id="caYes">Oui, tout synchroniser</button><button class="lg-cancel" id="caNo">Non, ne pas importer l\'Agenda</button>', d => {
+      d.querySelector('#caYes').onclick = async () => { d.remove(); lsSet('qg.calImp', 'yes'); await doAdd(); toastQ('📅 ' + added + ' échéances ajoutées depuis ton Agenda'); };
+      d.querySelector('#caNo').onclick = () => { d.remove(); lsSet('qg.calImp', 'no'); toastQ('OK, ton Agenda reste seulement affiché dans l\'emploi du temps'); }; });
+  } else await doAdd();
+  if(added || removed) toastQ('📅 Agenda synchronisé' + (added ? ' : ' + added + ' nouvelle' + (added > 1 ? 's' : '') + ' échéance' + (added > 1 ? 's' : '') : '') + (removed ? (added ? ', ' : ' : ') + removed + ' supprimée' + (removed > 1 ? 's' : '') : ''));
+}
+window.QG_calImport = () => calImport(true);
+setInterval(() => { if(!document.hidden) calImport(false); }, 60e3);
+document.addEventListener('visibilitychange', () => { if(!document.hidden) setTimeout(() => calImport(false), 4000); });
 async function gfetch(url, opt = {}){
   let t; try{ t = await token(); }catch(e){ throw e.code ? e : err('upstream_error', e.message); }
   let r;
