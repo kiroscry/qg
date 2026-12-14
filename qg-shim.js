@@ -942,7 +942,7 @@ function qgTour(force, onEnd){
   { const hb = document.getElementById('qgHub'); if(hb) hb.remove(); }
   const vis = e => { if(!e) return false; const r = e.getBoundingClientRect(); return r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < innerHeight * 1.5 && getComputedStyle(e).visibility !== 'hidden'; };
   const byText = (sel, re) => [...document.querySelectorAll(sel)].find(e => re.test((e.textContent || '').trim()) && vis(e));
-  const up = (e, sel) => e && (e.closest(sel) || e);
+  const up = (e, sel) => { if(!e) return e; const c = e.closest(sel); if(c && c.getBoundingClientRect().height < innerHeight * 0.6) return c; let p = e; while(p.parentElement && p.parentElement !== document.body && p.parentElement.getBoundingClientRect().height < Math.min(420, innerHeight * 0.6)) p = p.parentElement; return p; };
   const STEPS = [
     [() => byText('button', /^\+?\s*Nouvelle tâche/) || document.getElementById('mAdd'), '✍️ Une chose à faire ? Ajoute-la ici.'],
     [() => up(byText('h1,h2,h3,b,strong,div', /^Lancer le chrono$/), '.clay,section,.card,[class*=card]'), '⏱️ Touche une matière : le chrono démarre. Tu bosses, il compte.'],
@@ -1009,7 +1009,7 @@ function startApp(p, session){
   QG_EXTRA_ACTIONS.push(['Réglages','🔁','Changer de profil', () => { try{ sessionStorage.removeItem('qg.entered'); }catch(e){} location.reload(); }]);
   QG_EXTRA_ACTIONS.push(['Réglages','🔑','Mon mot de passe', () => window.QG_setPassword(false)]);
   if(P && !P.modules.google) gNeedAuth = false;
-  lgStart(name);
+  lgStart(name); setTimeout(() => { if(pushState() === "granted") lgEnablePush(true); }, 4000);
   QG_EXTRA_ACTIONS.push(['Réglages','🤖','Relier mon Claude au QG', () => claudeLink()]);
   if(P) QG_EXTRA_ACTIONS.push(['Stats','📊','Mes notes', () => notesOpen()]);
   QG_EXTRA_ACTIONS.push(['Réglages','🧭','Visite guidée', () => qgTour(true)]);
@@ -1294,18 +1294,21 @@ function lgCard(){
 function lgOpen(tab){ if(tab) LG.tab = tab; let m = document.getElementById('qgLg'); if(!m){ m = document.createElement('div'); m.id = 'qgLg'; m.innerHTML = '<div class="lg-box"></div>'; m.onclick = e => { if(e.target === m) lgClose(); }; document.body.appendChild(m); } LG.open = true; lgDraw(); lgLoad().then(() => { lgBtn(); lgDraw(); }); }
 function lgClose(){ LG.open = false; const m = document.getElementById('qgLg'); if(m) m.remove(); lgBtn(); }
 const b64 = s => { const p = '='.repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); };
-async function lgEnablePush(){
+async function lgEnablePush(silent){
   let perm;
-  try{ perm = await Notification.requestPermission(); }catch(e){ perm = 'denied'; }
+  if(silent){ perm = ('Notification' in window) ? Notification.permission : 'no'; if(perm !== 'granted') return; }
+  else { try{ perm = await Notification.requestPermission(); }catch(e){ perm = 'denied'; } }
   if(perm !== 'granted'){ lgToast('Notifs refusées'); if(LG.open) lgDraw(); return; }
   try{
     const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
     const { key } = await lgFn({ action:'vapid' });
     let sub = await reg.pushManager.getSubscription();
     if(!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) });
-    const { error } = await sb.from('qg_push').upsert({ endpoint: sub.endpoint, sub: sub.toJSON() }); if(error) throw error;
+    // l'appareil envoie ses notifs au compte connecté (même si un autre compte l'avait avant)
+    const { error } = await sb.rpc('qg_push_claim', { p_endpoint: sub.endpoint, p_sub: sub.toJSON() }); if(error) throw error;
+    if(silent) return;
     lgToast('🔔 Notifs activées'); lgFn({ action:'test' }).catch(() => {});
-  }catch(e){ lgToast('Notifs : ' + (e.message || e)); }
+  }catch(e){ if(!silent) lgToast('Notifs : ' + (e.message || e)); }
   if(LG.open) lgDraw();
 }
 function routeHash(){

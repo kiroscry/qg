@@ -2251,14 +2251,14 @@ function openStats(){
     m.querySelector('#stBilan').innerHTML = (sd.done||sd.focus) ?
       label+' : <b>'+fmtMin(sd.focus)+'</b> de focus au chrono et <b>'+sd.done+' tâche'+(sd.done>1?'s':'')+'</b> finie'+(sd.done>1?'s':'')+'.'+
       (top && top[1].min ? ' Matière la plus travaillée : <b>'+esc(COL[top[0]]?.name||top[0])+'</b> ('+fmtMin(top[1].min)+').' : '')+
-      ' TOEIC + anglais : <b>'+fmtMin(toeic)+'</b>'+(sd.focus? ' ('+Math.round(toeic/sd.focus*100)+' % de ton temps).':'.')+
+      (window.QG_P?'':' TOEIC + anglais : <b>'+fmtMin(toeic)+'</b>'+(sd.focus? ' ('+Math.round(toeic/sd.focus*100)+' % de ton temps).':'.'))+
       (sd.pause>=1 ? ' Temps en pause : <b>'+fmtMin(sd.pause)+'</b> en '+sd.pauses+' pause'+(sd.pauses>1?'s':'')+', soit <b>'+sd.concentration+' %</b> de concentration.' : '')
       : label+', rien de chronométré pour l\'instant. Lance le chrono sur tes tâches du jour et tes stats se rempliront toutes seules.';
     m.querySelector('#stK').innerHTML =
       '<div class="kpi"><b>'+fmtMin(sd.focus)+'</b><span>Focus</span></div>'+
       '<div class="kpi"><b>'+sd.done+'</b><span>Tâches finies</span></div>'+
       '<div class="kpi"><b>'+(sd.avgRating? sd.avgRating.toFixed(1).replace('.',',')+'/5':'–')+'</b><span>Note du soir</span></div>'+
-      '<div class="kpi"><b>'+fmtMin(toeic)+'</b><span>TOEIC + anglais</span></div>'+
+      (window.QG_P?'':'<div class="kpi"><b>'+fmtMin(toeic)+'</b><span>TOEIC + anglais</span></div>')+
       '<div class="kpi"><b>'+fmtMin(sd.pause)+'</b><span>En pause'+(sd.pauses?' · '+sd.pauses+'×':'')+'</span></div>'+
       '<div class="kpi"><b>'+(sd.concentration!=null? sd.concentration+' %':'–')+'</b><span>Concentration</span></div>';
     m.querySelector('#stBar').innerHTML=barSVG(sd);
@@ -5639,7 +5639,7 @@ function semesterHTML(){
   return '<div class="sem-k"><div><b>'+fmtMin(past.reduce((a,w)=>a+w.tot,0))+'</b><span>depuis la rentrée</span></div><div><b>'+fmtMin(avg)+'</b><span>par semaine en moyenne</span></div><div><b>'+fmtMin(best.tot)+'</b><span>meilleure semaine</span></div><div><b>'+fmtMin(cur?cur.tot:0)+'</b><span>cette semaine</span></div></div>'+
     '<div class="sem-hm"><div class="sem-mo">'+months+'</div><div class="hm"><div class="hm-days"><span>L</span><span></span><span>M</span><span></span><span>V</span><span></span><span>D</span></div><div class="hm-grid">'+cols+'</div></div>'+
     '<div class="hm-leg"><span>0</span><i class="hm-c l1"></i><i class="hm-c l2"></i><i class="hm-c l3"></i><i class="hm-c l4"></i><span>3 h et +</span></div></div>'+
-    '<h5 class="sem-h">Heures par semaine <small><i class="sw-a"></i>total <i class="sw-b"></i>TOEIC + anglais</small></h5>'+bars+
+    '<h5 class="sem-h">Heures par semaine <small><i class="sw-a"></i>total '+(window.QG_P?'':'<i class="sw-b"></i>TOEIC + anglais')+'</small></h5>'+bars+
     '<h5 class="sem-h">Ton temps et tes notes</h5>'+tvn;
 }
 function bindSem(m){ m.querySelectorAll('[data-sd]').forEach(b=>b.onclick=()=>{ closeModal(); setTimeout(()=>openDayLog(b.dataset.sd),200); }); }
@@ -6712,7 +6712,7 @@ addEventListener('keydown',e=>{
 },true);
 
 /* couleurs : l'accent choisi dans les réglages, version douce */
-var QG_ACC={violet:'#9087FF',rose:'#F2789F',ocean:'#5AB1F2',menthe:'#45CFA2',sunset:'#F59768',mono:'#D4D1E6'};
+var QG_ACC={violet:'#9087FF',rose:'#F2789F',ocean:'#5AB1F2',menthe:'#45CFA2',sunset:'#F59768',mono:'#D4D1E6'}; setTimeout(function(){ try{ applyPrefs(); }catch(e){} }, 0);
 function applyPrefs(){
   const p=prefs(), st=document.documentElement.style, a=QG_ACC[p.accent]||QG_ACC.violet;
   st.setProperty('--accent', a);
