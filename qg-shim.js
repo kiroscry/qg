@@ -241,13 +241,13 @@ function sub(kind, key, cb, onErr){
 }
 async function setDoc(path, data){
   data = clone(data); store[path] = data; emit(path); idb.put('docs', path, data);
-  const w = { op:'set', data, at: Date.now() }; outbox[path] = w; idb.put('outbox', path, w);
-  flush(); netState();
+  const w = { op:'set', data, at: Date.now() }; outbox[path] = w; const saved = idb.put('outbox', path, w);
+  flush(); netState(); await saved; // la modif est au moins gardée dans le téléphone avant de rendre la main
 }
 async function delDoc(path){
   if(path in store){ delete store[path]; emit(path); } idb.del('docs', path);
-  const w = { op:'del', at: Date.now() }; outbox[path] = w; idb.put('outbox', path, w);
-  flush(); netState();
+  const w = { op:'del', at: Date.now() }; outbox[path] = w; const saved = idb.put('outbox', path, w);
+  flush(); netState(); await saved;
 }
 const db = {
   collection: name => ({ onSnapshot: (cb, onErr) => sub('coll', name, cb, onErr) }),
@@ -586,7 +586,10 @@ function onboarding(prev, done, only){
   };
   draw();
 }
-const saveProfile = np => setDoc('meta/profile', np).then(() => { try{ sessionStorage.setItem('qg.entered', '1'); }catch(e){} location.reload(); });
+const saveProfile = np => setDoc('meta/profile', np).then(async () => {
+  // le profil part sur le serveur AVANT de recharger la page (sinon il peut se perdre)
+  for(let t = 0; t < 4; t++){ try{ const { error } = await sb.from('qg_docs').upsert({ owner: await uid(), path: 'meta/profile', coll: 'meta', data: np }); if(!error){ delete outbox['meta/profile']; await idb.del('outbox', 'meta/profile'); break; } }catch(e){} await new Promise(r => setTimeout(r, 700)); }
+}).then(() => { try{ sessionStorage.setItem('qg.entered', '1'); }catch(e){} location.reload(); });
 window.QG_calSetup = () => { if(window.QG_P) onboarding(QG_P.raw, saveProfile, 'cal'); };
 let deferredInstall = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; });
@@ -765,6 +768,7 @@ function startApp(p, session){
   if(P && !P.modules.google) gNeedAuth = false;
   lgStart(name);
   QG_EXTRA_ACTIONS.push(['Réglages','🧭','Visite guidée', () => qgTour(true)]);
+  QG_EXTRA_ACTIONS.push(['Réglages','📌','Remettre les boutons flottants à leur place', () => window.QG_resetPos()]);
   QG_EXTRA_ACTIONS.push(['Réglages','🎓','Refaire les premiers pas guidés', () => window.QG_guide()]);
   if(P){ setTimeout(() => { if(!document.getElementById('qgInst') && !document.getElementById('qgPw')) qgTour(false, guideFirst); firstSteps(P); calBanner(P); }, 3000); }
   if(!lsGet('qg.pwset.' + session.user.id, false)){ lsSet('qg.pwset.' + session.user.id, 'asked'); setTimeout(() => window.QG_setPassword(true), 5000); }
@@ -843,13 +847,45 @@ async function lgSync(){
   }
   if(newSess){ const j = lsGet('qg.joinTo', null); if(j && now - j.at < 20 * 60e3){ lsSet('qg.joinTo', null); sb.from('qg_league').update({ live_with: j.to }).eq('owner', u).then(() => {}); lgFn({ action:'notify', kind:'join', to:j.to }).catch(() => {}); } else lgFn({ action:'notify', kind:'working' }).catch(() => {}); }
   try{ trophies(W, days, sess); }catch(e){ console.warn(e); }
-  LG.last = secs; lgBtn(); if(LG.open) lgDraw();
+  LG.last = secs; lgBtn(); if(LG.open) lgDraw(); hubDraw();
 }
 function unseen(){ const seen = lsGet('qg.feedSeen', 0); return LG.feed.filter(f => f.owner !== (LG.me || {}).owner && new Date(f.at).getTime() > seen).length; }
 function pendingIn(){ const me = LG.me; return me ? LG.chs.filter(c => c.status === 'pending' && c.b === me.owner).length : 0; }
-/* le bouton ligue se met toujours juste au-dessus du bouton Claude, sans le chevaucher */
-function lgPlace(){ const b = document.getElementById('qgLgBtn'), f = document.getElementById('askFab'); if(!b) return;
-  if(f && f.offsetWidth){ const r = f.getBoundingClientRect(); b.style.setProperty('bottom', Math.round(innerHeight - r.top + 10) + 'px', 'important'); b.style.setProperty('right', Math.round(innerWidth - r.right) + 'px', 'important'); } }
+/* boutons flottants : appui long puis glisser pour les mettre où on veut (position gardée sur l'appareil) */
+const posKey = k => 'qg.pos.' + k;
+function applyPos(el, k){ const p = lsGet(posKey(k), null); if(!p) return false;
+  const x = Math.max(4, Math.min(innerWidth - el.offsetWidth - 4, p.x * innerWidth)), y = Math.max(4, Math.min(innerHeight - el.offsetHeight - 4, p.y * innerHeight));
+  [['left', x + 'px'], ['top', y + 'px'], ['right', 'auto'], ['bottom', 'auto'], ['transform', 'none']].forEach(([a, v]) => el.style.setProperty(a, v, 'important')); return true; }
+function makeDrag(el, k){
+  if(!el || el.dataset.qgDrag) return; el.dataset.qgDrag = k; applyPos(el, k);
+  let t = null, on = false, sx = 0, sy = 0, ox = 0, oy = 0, moved = false;
+  const start = e => { if(e.button > 0) return; const P = e.touches ? e.touches[0] : e; sx = P.clientX; sy = P.clientY; moved = false;
+    t = setTimeout(() => { on = true; const r = el.getBoundingClientRect(); ox = sx - r.left; oy = sy - r.top; el.classList.add('qg-dragging'); try{ navigator.vibrate && navigator.vibrate(15); }catch(_){} }, 420); };
+  const move = e => { const P = e.touches ? e.touches[0] : e;
+    if(!on){ if(t && Math.hypot(P.clientX - sx, P.clientY - sy) > 10){ clearTimeout(t); t = null; } return; }
+    e.preventDefault(); moved = true; const x = Math.max(4, Math.min(innerWidth - el.offsetWidth - 4, P.clientX - ox)), y = Math.max(4, Math.min(innerHeight - el.offsetHeight - 4, P.clientY - oy));
+    [['left', x + 'px'], ['top', y + 'px'], ['right', 'auto'], ['bottom', 'auto'], ['transform', 'none']].forEach(([a, v]) => el.style.setProperty(a, v, 'important')); };
+  const end = () => { clearTimeout(t); t = null; if(!on) return; on = false; el.classList.remove('qg-dragging');
+    if(moved){ const r = el.getBoundingClientRect(); lsSet(posKey(k), { x: r.left / innerWidth, y: r.top / innerHeight }); el.addEventListener('click', ev => { ev.stopPropagation(); ev.preventDefault(); }, { capture: true, once: true }); lgToast('📌 Bouton déplacé (appui long pour le rebouger)'); } };
+  el.addEventListener('touchstart', start, { passive: true }); el.addEventListener('touchmove', move, { passive: false }); el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
+  el.addEventListener('mousedown', start); addEventListener('mousemove', move); addEventListener('mouseup', end);
+  el.addEventListener('contextmenu', e => e.preventDefault());
+}
+function dragScan(){ makeDrag(document.getElementById('qgLgBtn'), 'lg'); makeDrag(document.getElementById('askFab'), 'claude'); document.querySelectorAll('.wdg-add').forEach(el => makeDrag(el, 'minuteur')); }
+new MutationObserver(() => dragScan()).observe(document.documentElement, { childList: true, subtree: true });
+addEventListener('resize', () => [['qgLgBtn', 'lg'], ['askFab', 'claude']].forEach(([id, k]) => { const el = document.getElementById(id); if(el) applyPos(el, k); }));
+window.QG_resetPos = () => { ['lg', 'claude', 'minuteur'].forEach(k => localStorage.removeItem(posKey(k))); location.reload(); };
+/* sans position choisie, les boutons flottants de droite s'empilent sans se chevaucher : Claude en bas, minuteur au-dessus, ligue tout en haut */
+function lgPlace(){
+  const C = document.getElementById('askFab'), M = [...document.querySelectorAll('.wdg-add')].find(x => x.offsetWidth), L = document.getElementById('qgLgBtn');
+  const free = (el, k) => el && el.offsetWidth && !lsGet(posKey(k), null);
+  let top = null, right = 18;
+  if(C && C.offsetWidth){ const r = C.getBoundingClientRect(); top = r.top; right = innerWidth - r.right; }
+  if(free(M, 'minuteur')){ if(top != null){ M.style.setProperty('bottom', Math.round(innerHeight - top + 8) + 'px', 'important'); M.style.setProperty('right', Math.round(right) + 'px', 'important'); }
+    const r = M.getBoundingClientRect(); top = r.top; right = innerWidth - r.right; }
+  if(free(L, 'lg')){ if(top != null){ L.style.setProperty('bottom', Math.round(innerHeight - top + 8) + 'px', 'important'); L.style.setProperty('right', Math.round(right) + 'px', 'important'); } else { L.style.removeProperty('bottom'); L.style.removeProperty('right'); } }
+}
+let placeT = null; new MutationObserver(() => { clearTimeout(placeT); placeT = setTimeout(lgPlace, 60); }).observe(document.documentElement, { childList: true, subtree: true });
 function lgBtn(){
   let b = document.getElementById('qgLgBtn');
   if(!b){ b = document.createElement('button'); b.id = 'qgLgBtn'; b.onclick = () => lgOpen(); document.body.appendChild(b); addEventListener('resize', lgPlace); setInterval(lgPlace, 3000); }
@@ -1023,12 +1059,55 @@ function routeHash(){
   else if(h.startsWith('#live=')) { const to = h.slice(6); setTimeout(() => joinSheet(to), 600); } else return;
   history.replaceState(null, '', location.pathname + '#jour');
 }
+/* ---------- ACCUEIL : la porte d'entrée (QG, classement, défis, fil, live, semaine, notes, trophées) ---------- */
+const TROPH = [['night','🦉','Couche-tard','Bosser après minuit'],['early','🐓','Lève-tôt','Bosser avant 7 h'],['mar','🏃','Marathon','4 h d\'affilée'],['b6','🦍','Monstre','6 h dans la journée'],['b10','🤖','Machine','10 h dans la journée'],['w30','🚀','Semaine de fou','30 h dans la semaine'],['sun','😱','Panique du dimanche','Bosser dimanche après 21 h'],['fri','🍻','Vendredi studieux','Bosser vendredi après 20 h'],['sat','🥐','Samedi matin','Bosser samedi avant 10 h'],['cb','🧟','Revenant','Revenir après 3 jours sans rien'],['hol','🎄','Jour de fête','Bosser un jour férié de fin d\'année'],['tk10','🧹','Nettoyeur','10 tâches finies en un jour']];
+function trophCount(){ const got = lsGet('qg.troph', {}), n = {}; Object.keys(got).forEach(k => { const c = k.split(':')[0]; n[c] = (n[c] || 0) + 1; }); return n; }
+function trophSheet(){ const n = trophCount();
+  sheet('<h3>🏅 Mes trophées</h3><p>' + TROPH.filter(t => n[t[0]]).length + ' / ' + TROPH.length + ' débloqués. Chaque trophée est annoncé à tes potes.</p><div class="hb-tro">' + TROPH.map(t => '<div class="' + (n[t[0]] ? 'on' : '') + '"><b>' + (n[t[0]] ? t[1] : '🔒') + '</b><span>' + t[2] + (n[t[0]] > 1 ? ' ×' + n[t[0]] : '') + '</span><small>' + t[3] + '</small></div>').join('') + '</div><button class="lg-cancel">Fermer</button>', d => d.querySelector('.lg-cancel').onclick = () => d.remove()); }
+function liveSheet(){ const me = LG.me, L = LG.rows.filter(r => (!me || r.owner !== me.owner) && isLive(r));
+  sheet('<h3>🔴 En live</h3>' + (L.length ? '<p>Touche quelqu\'un pour bosser avec lui/elle.</p>' + L.map(r => '<button class="lg-opt" data-o="' + r.owner + '">' + avOf(r) + ' ' + escH(r.name) + (r.live_subj ? ' · ' + escH(r.live_subj) : '') + '<small>depuis ' + fhL((Date.now() - new Date(r.live_since).getTime()) / 1000) + '</small></button>').join('') : '<p>Personne ne bosse en ce moment. Lance ton chrono : tes potes seront prévenus 😈</p>') + '<button class="lg-cancel">Fermer</button>',
+    d => { d.querySelector('.lg-cancel').onclick = () => d.remove(); d.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { d.remove(); hubClose(); joinSheet(b.dataset.o); }); }); }
+function hubClose(){ const h = document.getElementById('qgHub'); if(h){ h.classList.add('out'); setTimeout(() => h.remove(), 220); } }
+function hubDraw(){
+  const h = document.getElementById('qgHub'); if(!h) return;
+  const me = LG.me, L = myDivRows(), i = me ? L.findIndex(r => r.owner === me.owner) : -1, D = me ? DIVS[me.division] || DIVS[0] : DIVS[0];
+  const lives = LG.rows.filter(r => (!me || r.owner !== me.owner) && isLive(r)), pin = pendingIn(), act = me ? LG.chs.filter(c => c.status === 'active' && (c.a === me.owner || c.b === me.owner)).length : 0, nf = unseen();
+  const W = window.QG_weekWork && QG_weekWork(), ws = me ? weekOf(me) : (W ? W.tot : 0), g = me && me.goal_h || 0, pct = g ? Math.min(100, Math.round(ws / (g * 3600) * 100)) : 0;
+  const days = (window.QG_dayWork && QG_dayWork(60)) || {}; let streak = 0; for(let k = 0; k < 60; k++){ const d = new Date(); d.setDate(d.getDate() - k); const v = days[ymdL(d)] || 0; if(v >= 7200) streak++; else if(k > 0) break; }
+  const tc = trophCount(), tn = TROPH.filter(t => tc[t[0]]).length, notesOn = !window.QG_P || (QG_P.modules && QG_P.modules.notes);
+  const nm = (window.QG_P && QG_P.name) || LG.myName || 'toi', hr = new Date().getHours();
+  h.innerHTML = '<div class="hb-in"><div class="hb-top"><div><small>' + (hr < 6 ? 'Encore debout' : hr < 12 ? 'Bonjour' : hr < 18 ? 'Salut' : 'Bonsoir') + '</small><h1>' + escH(nm) + ' ' + ((window.QG_P && QG_P.avatar) || '👋') + '</h1></div><button class="hb-x" id="hbX" aria-label="Fermer">✕</button></div>'
+    + '<button class="hb-qg" data-go="qg"><span>🏠</span><div><b>Mon QG</b><small>Ta journée, tes tâches, ton chrono</small></div><em>›</em></button>'
+    + '<div class="hb-grid">'
+    + '<button class="hb-t" data-go="lg" style="--t:' + D[2] + '"><span>' + D[1] + '</span><b>Classement</b><small>' + (i >= 0 ? (i + 1) + (i ? 'e' : 'er') + ' sur ' + L.length + ' · ' + D[0] : 'Lance un chrono pour entrer') + '</small></button>'
+    + '<button class="hb-t" data-go="defis"><span>⚔️</span><b>Défis</b><small>' + (pin ? pin + ' en attente !' : act ? act + ' en cours' : 'Défie un pote') + '</small>' + (pin ? '<em class="hb-dot">' + pin + '</em>' : '') + '</button>'
+    + '<button class="hb-t" data-go="fil"><span>📣</span><b>Fil</b><small>' + (nf ? nf + ' nouveau' + (nf > 1 ? 'x' : '') : 'Ce que font tes potes') + '</small>' + (nf ? '<em class="hb-dot">' + nf + '</em>' : '') + '</button>'
+    + '<button class="hb-t" data-go="live"><span>🔴</span><b>En live</b><small>' + (lives.length ? lives.slice(0, 2).map(r => escH(r.name)).join(', ') + (lives.length > 2 ? '…' : '') + ' bosse' + (lives.length > 1 ? 'nt' : '') : 'Personne pour l\'instant') + '</small></button>'
+    + '<button class="hb-t hb-wide" data-go="week"><span>🎯</span><b>Ma semaine</b><small>' + fhL(ws) + (g ? ' / ' + g + ' h' : '') + ' · série 🔥 ' + streak + ' j</small>' + (g ? '<i class="hb-bar"><s style="width:' + pct + '%"></s></i>' : '<small class="hb-hint">Touche pour fixer ton objectif</small>') + '</button>'
+    + '<button class="hb-t" data-go="notes"><span>📊</span><b>Notes</b><small>' + (notesOn ? 'Tes moyennes' : 'Bientôt : tes notes et coefs') + '</small></button>'
+    + '<button class="hb-t" data-go="troph"><span>🏅</span><b>Trophées</b><small>' + tn + ' / ' + TROPH.length + ' débloqués</small></button>'
+    + '</div></div>';
+  h.querySelector('#hbX').onclick = hubClose;
+  h.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const k = b.dataset.go;
+    if(k === 'qg') return hubClose();
+    if(k === 'lg' || k === 'defis' || k === 'fil'){ hubClose(); return lgOpen(k === 'lg' ? 'div' : k); }
+    if(k === 'live') return liveSheet();
+    if(k === 'week') return goalSet();
+    if(k === 'troph') return trophSheet();
+    if(k === 'notes'){ if(!notesOn) return lgToast('📊 Les notes paramétrables arrivent bientôt'); hubClose(); const s = [...document.querySelectorAll('nav button, .tabbar button, button')].find(x => /^\s*Stats\s*$/.test(x.textContent || '')); if(s) s.click(); }
+  });
+}
+function hubOpen(){
+  if(document.getElementById('qgHub')) return hubDraw();
+  const h = document.createElement('div'); h.id = 'qgHub'; document.body.appendChild(h); hubDraw();
+}
+window.QG_hub = hubOpen;
 /* ---------- donner envie d'activer les notifs ---------- */
 const FAKE = n => { const P = LG.rows.filter(r => !LG.me || r.owner !== LG.me.owner).map(r => r.name); const a = P[0] || 'Constant', b = P[1] || 'Flora', c = P[2] || 'Zoé';
   return [['🐐', a + ' vient de finir 3 h d\'affilée de micro', 'Il/elle vous mog, bande de merdes.'], ['⚔️', b + ' te défie', 'Qui bosse le plus d\'ici dimanche ? Accepte ou assume d\'être une poule.'], ['💀', a + ' bosse à minuit', 'Couche-tard débloqué. Toi tu dors, il/elle te passe devant.'], ['⚡', c + ' vient de te dépasser', 'Tu vas laisser faire ?'], ['👑', b + ' roi de la journée : 7 h 12', 'Les autres, vous êtes des figurants.'], ['🫠', '0 min aujourd\'hui', 'Même le chat a plus bossé que toi.']].slice(0, n || 6); };
 function notifPitch(force){
   const ps = pushState(); if(ps === 'granted' || ps === 'no') return false;
-  if(document.getElementById('qgNP') || document.querySelector('#qgOnb,#qgTour,#qgInst,#qgLogin,#qgCoach,#qgPw')) return false;
+  if(document.getElementById('qgNP') || document.querySelector('#qgOnb,#qgTour,#qgInst,#qgLogin,#qgCoach,#qgPw,#qgHub,#qgGG')) return false;
   const last = lsGet('qg.npAt', 0); if(!force && Date.now() - last < 20 * 3600e3) return false;
   lsSet('qg.npAt', Date.now());
   const d = document.createElement('div'); d.id = 'qgNP';
@@ -1047,7 +1126,7 @@ function pitchLoop(){ let n = 0; const t = setInterval(() => { if(++n > 40 || no
 function lgStart(name){
   if(LG.started) return; LG.started = true; LG.myName = name;
   try{ if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(() => {}); navigator.serviceWorker.addEventListener('message', e => { if(e.data && e.data.url){ location.hash = e.data.url.split('#')[1] ? '#' + e.data.url.split('#')[1] : ''; } }); } }catch(e){}
-  window.QG_EXTRA_ACTIONS = window.QG_EXTRA_ACTIONS || []; QG_EXTRA_ACTIONS.push(['Stats','🏆','La ligue', () => lgOpen('div')], ['Stats','⚔️','Mes défis', () => lgOpen('defis')], ['Stats','📣','Le fil des potes', () => lgOpen('fil')], ['Stats','🎯','Objectif de la semaine', () => goalSet()]);
+  window.QG_EXTRA_ACTIONS = window.QG_EXTRA_ACTIONS || []; QG_EXTRA_ACTIONS.push(['Stats','🏠','Accueil', () => hubOpen()], ['Stats','🏆','La ligue', () => lgOpen('div')], ['Stats','⚔️','Mes défis', () => lgOpen('defis')], ['Stats','📣','Le fil des potes', () => lgOpen('fil')], ['Stats','🎯','Objectif de la semaine', () => goalSet()]);
   lgBtn();
   lgFn({ action:'tick' }).catch(() => {});
   const upd = (key, idk) => p => { const r = p.new; if(!r) return; const L = LG[key], i = L.findIndex(x => x[idk] === r[idk]); if(i >= 0) L[i] = r; else L.unshift(r); lgBtn(); if(LG.open) lgDraw(); };
@@ -1066,7 +1145,9 @@ function lgStart(name){
     .subscribe();
   new MutationObserver(() => { if(LG.me && !document.getElementById('qgDuel')) try{ lgCard(); }catch(e){} }).observe(document.body, { childList:true, subtree:true });
   const go = () => lgSync().catch(e => console.warn('ligue', e));
-  setTimeout(() => { go(); routeHash(); }, 4000); setInterval(go, 60000); setInterval(() => { try{ lgCard(); }catch(e){} }, 30000);
+  setTimeout(() => { go(); routeHash(); }, 4000);
+  const hashGo = /^#(lg|fil|defis|defi=|live=)/.test(location.hash);
+  if(!hashGo){ let n = 0; const t = setInterval(() => { if(++n > 20){ clearInterval(t); return; } if(document.querySelector('#qgOnb,#qgTour,#qgCoach,#qgInst,#qgLogin,#qgPw,#qgGG')) return; clearInterval(t); hubOpen(); }, 700); } setInterval(go, 60000); setInterval(() => { try{ lgCard(); }catch(e){} }, 30000);
   addEventListener('hashchange', routeHash);
   setTimeout(pitchLoop, 9000);
 }
