@@ -853,6 +853,177 @@ async function classeOpen(){
 window.QG_classe = classeOpen;
 async function moyPush(tree){ try{ if(!LG.me || !LG.me.share_moy) return; const v = nVal(tree); await sb.from('qg_league').update({ moy: v == null ? null : Math.round(v * 100) / 100 }).eq('owner', await uid()); }catch(e){} }
 
+/* ---------- EXTRAS : paris, mois, pires, records, compte à rebours, widget, avatar, vocaux ---------- */
+const mondayOf = (d = new Date()) => { const x = new Date(d); x.setHours(12, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return ymdL(x); };
+const addD = (ymd, n) => { const x = new Date(ymd + 'T12:00:00'); x.setDate(x.getDate() + n); return ymdL(x); };
+const sumDays = (days, from, to) => Object.entries(days || {}).reduce((s, [d, v]) => s + (d >= from && d <= to ? +v || 0 : 0), 0);
+/* --- avatar qui évolue avec la ville --- */
+const AV_TIERS = [[36, '👑', 'Légende'], [21, '💎', 'Diamant'], [11, '🔥', 'En feu'], [6, '⭐', 'Étoile'], [3, '🌱', 'Pousse']];
+const avTier = r => { const n = r && r.ville && r.ville.f ? r.ville.f.length : 0; return AV_TIERS.find(t => n >= t[0]) || null; };
+/* --- classement du mois et des pires --- */
+function monthRows(){ const m = ymdL(new Date()).slice(0, 7); return LG.rows.map(r => ({ ...r, s: Object.entries(r.days || {}).reduce((a, [d, v]) => a + (d.startsWith(m) ? +v || 0 : 0), 0) })).sort((a, b) => b.s - a.s); }
+const WORST = ['🛋️ Fusionné avec le canapé', '🐌 Escargot officiel', '😴 Hibernation', '🪦 Porté disparu', '🤡 Touriste de la ligue', '📵 Allergique au chrono'];
+function rowsHtml(L, me, fmt){ return '<div class="lg-list">' + (L.length ? L.map((r, i) => '<div class="lg-row' + (me && r.owner === me.owner ? ' me' : '') + '"><span class="lg-r">' + (i + 1) + '</span><span class="lg-av">' + avOf(r) + '</span><span class="lg-n">' + escH(r.name) + (me && r.owner === me.owner ? ' (toi)' : '') + (fmt.sub ? ' <small>' + fmt.sub(r, i) + '</small>' : '') + '</span><span class="lg-s">' + fmt.v(r) + '</span></div>').join('') : '<p class="lg-empty">Personne pour l\'instant.</p>') + '</div>'; }
+function tabMois(me){ const L = monthRows(), mn = new Date().toLocaleDateString('fr-FR', { month: 'long' }), end = new Date(); end.setMonth(end.getMonth() + 1, 1); end.setHours(0, 0, 0, 0); const left = Math.ceil((end - new Date()) / 864e5);
+  return '<div class="lg-gap">📅 Saison de <b>' + mn + '</b> · fin dans ' + left + ' j. Le n°1 du mois gagne un coffre légendaire.</div>' + rowsHtml(L, me, { v: r => fhL(r.s), sub: (r, i) => i === 0 && r.s > 0 ? '👑' : '' }); }
+function tabPires(me){ const mon = mondayOf(), L = LG.rows.map(r => ({ ...r, s: sumDays(r.days, mon, addD(mon, 6)) })).sort((a, b) => a.s - b.s);
+  return '<div class="lg-gap">💀 Le classement de la honte : ceux qui ont le moins bossé cette semaine.</div>' + rowsHtml(L, me, { v: r => fhL(r.s), sub: (r, i) => i < WORST.length ? WORST[i] : '' }); }
+/* --- paris de début de semaine --- */
+const BET_H = [10, 15, 20, 25, 30, 40];
+const betPrize = h => h >= 30 ? 'leg' : h >= 20 ? 'epic' : 'rare';
+function tabParis(me){
+  const mon = mondayOf(), dow = (new Date().getDay() + 6) % 7, mine = me && me.bet && me.bet.w === mon ? me.bet : null;
+  const all = LG.rows.filter(r => r.bet && r.bet.w === mon);
+  const prog = b => { const t = LG.rows.find(x => x.owner === b.on); const s = t ? sumDays(t.days, mon, addD(mon, 6)) : 0; return [s, Math.min(100, Math.round(s / (b.h * 3600) * 100))]; };
+  return '<div class="lg-gap">🎲 Du lundi au mercredi, parie sur toi ou sur un pote : « il fera X h cette semaine ». Gagné = gros coffre (rare, épique dès 20 h, légendaire dès 30 h).</div>'
+    + (mine ? '' : dow <= 2 ? '<button class="gg-go" id="betNew">🎲 Faire mon pari de la semaine</button>' : '<p class="lg-empty">Les paris sont fermés (lundi → mercredi). Rendez-vous lundi.</p>')
+    + '<div class="lg-list">' + (all.length ? all.map(r => { const b = r.bet, [s, p] = prog(b); return '<div class="bet-c"><b>' + escH(r.name) + '</b> parie que <b>' + (b.on === r.owner ? (r.sexe === 'f' ? 'elle' : 'il') : escH(nameOf(b.on))) + '</b> fera <b>' + b.h + ' h</b><div class="qch-bar"><s style="width:' + p + '%"></s></div><small>' + fhL(s) + ' / ' + b.h + ' h</small></div>'; }).join('') : '<p class="lg-empty">Aucun pari cette semaine.</p>') + '</div>';
+}
+function betNew(){
+  const me = LG.me; if(!me) return; let on = me.owner;
+  const draw = () => sheet('<h3>🎲 Mon pari de la semaine</h3><p>Sur qui ?</p><div class="gl-q">' + LG.rows.map(r => '<button data-on="' + r.owner + '"' + (r.owner === on ? ' class="on"' : '') + '>' + avOf(r) + ' ' + escH(r.owner === me.owner ? 'Moi' : r.name) + '</button>').join('') + '</div><p>Combien d\'heures de chrono d\'ici dimanche ?</p><div class="gl-q">' + BET_H.map(h => '<button data-h="' + h + '">' + h + ' h</button>').join('') + '</div><button class="lg-cancel">Annuler</button>', d => {
+    d.querySelector('.lg-cancel').onclick = () => d.remove();
+    d.querySelectorAll('[data-on]').forEach(b => b.onclick = () => { on = b.dataset.on; d.remove(); draw(); });
+    d.querySelectorAll('[data-h]').forEach(b => b.onclick = async () => { const h = +b.dataset.h, bet = { w: mondayOf(), on, h, at: Date.now() };
+      const { error } = await sb.from('qg_league').update({ bet }).eq('owner', me.owner); if(error) return lgToast('Pari pas enregistré : ' + error.message);
+      me.bet = bet; d.remove(); const who = on === me.owner ? 'lui-même' : nameOf(on); lgToast('🎲 Pari posé : ' + (on === me.owner ? 'toi' : who) + ', ' + h + ' h');
+      lgFn({ action: 'feed', key: 'bet-' + bet.w, fk: 'info', text: '🎲 ' + me.name + ' parie que ' + (on === me.owner ? (gx(null, 'il', 'elle') + ' fera') : who + ' fera') + ' ' + h + ' h cette semaine' }).catch(() => {}); if(LG.open) lgDraw(); });
+  });
+  draw();
+}
+// règlement des paris des semaines passées (côté parieur)
+async function betSettle(){
+  const me = LG.me; if(!me || !me.bet || me.bet.done || me.bet.w >= mondayOf()) return;
+  const b = me.bet, t = LG.rows.find(x => x.owner === b.on), s = t ? sumDays(t.days, b.w, addD(b.w, 6)) : 0, won = s >= b.h * 3600;
+  const bet = { ...b, done: true, won, got: Math.round(s) };
+  const { error } = await sb.from('qg_league').update({ bet }).eq('owner', me.owner).eq('bet->>w', b.w); if(error) return; me.bet = bet;
+  if(won){ try{ window.QG_city.chest(betPrize(b.h), '🎲 Pari gagné : ' + b.h + ' h'); }catch(e){} lgToast('🎲 Pari gagné (' + fhL(s) + ' / ' + b.h + ' h) : coffre ' + ({ rare: 'rare', epic: 'épique', leg: 'légendaire' })[betPrize(b.h)] + ' dans ta ville !'); }
+  else lgToast('🎲 Pari perdu : ' + fhL(s) + ' sur ' + b.h + ' h. La prochaine fois, vise juste.');
+  lgFn({ action: 'feed', key: 'betres-' + b.w, fk: 'info', text: won ? '🎲 ' + me.name + ' a gagné son pari (' + b.h + ' h) 💰' : '🎲 ' + me.name + ' a perdu son pari de ' + b.h + ' h. Rincé.' }).catch(() => {});
+}
+// le n°1 du mois dernier récupère son coffre légendaire
+async function monthSettle(){
+  const me = LG.me; if(!me) return; const prev = new Date(); prev.setDate(1); prev.setMonth(prev.getMonth() - 1); const pm = ymdL(prev).slice(0, 7);
+  if(lsGet('qg.monthWin', '') >= pm || new Date().getDate() > 10) return;
+  const L = LG.rows.map(r => ({ o: r.owner, s: Object.entries(r.days || {}).reduce((a, [d, v]) => a + (d.startsWith(pm) ? +v || 0 : 0), 0) })).sort((a, b) => b.s - a.s);
+  lsSet('qg.monthWin', pm);
+  if(L[0] && L[0].o === me.owner && L[0].s > 0){ try{ window.QG_city.chest('leg', '📅 N°1 du mois'); }catch(e){} lgToast('👑 T\'as été ' + gx(null, 'le n°1', 'la n°1') + ' du mois dernier : coffre légendaire !'); lgFn({ action: 'feed', key: 'month-' + pm, fk: 'info', text: '👑 ' + me.name + ' a gagné la saison du mois (' + fhL(L[0].s) + ')' }).catch(() => {}); }
+}
+/* --- records perso --- */
+function recordsCalc(){
+  const days = (window.QG_dayWork && QG_dayWork(400)) || {}, E = Object.entries(days).filter(([, v]) => v > 0);
+  const bestDay = E.sort((a, b) => b[1] - a[1])[0] || null, W = {}, M = {};
+  Object.entries(days).forEach(([d, v]) => { const w = mondayOf(new Date(d + 'T12:00:00')); W[w] = (W[w] || 0) + v; M[d.slice(0, 7)] = (M[d.slice(0, 7)] || 0) + v; });
+  const top = o => Object.entries(o).sort((a, b) => b[1] - a[1])[0] || null;
+  let best = 0, cur = 0; for(let k = 400; k >= 0; k--){ const x = new Date(); x.setDate(x.getDate() - k); if((days[ymdL(x)] || 0) >= 7200){ cur++; best = Math.max(best, cur); } else cur = 0; }
+  return { bestDay, bestWeek: top(W), bestMonth: top(M), streak: best, total: Object.values(days).reduce((a, b) => a + b, 0), today: days[ymdL(new Date())] || 0, prevBest: Object.entries(days).filter(([d]) => d !== ymdL(new Date())).reduce((m, [, v]) => Math.max(m, v), 0) };
+}
+function recordsOpen(){
+  const R = recordsCalc(), me = LG.me, t = avTier(me), fd = d => new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  sheet('<h3>🏅 Mes records</h3><div class="rec-g">'
+    + '<div><b>' + (R.bestDay ? fhL(R.bestDay[1]) : '—') + '</b><small>Meilleure journée' + (R.bestDay ? ' · ' + fd(R.bestDay[0]) : '') + '</small></div>'
+    + '<div><b>' + (R.bestWeek ? fhL(R.bestWeek[1]) : '—') + '</b><small>Meilleure semaine' + (R.bestWeek ? ' · ' + fd(R.bestWeek[0]) : '') + '</small></div>'
+    + '<div><b>' + (R.bestMonth ? fhL(R.bestMonth[1]) : '—') + '</b><small>Meilleur mois' + (R.bestMonth ? ' · ' + new Date(R.bestMonth[0] + '-15').toLocaleDateString('fr-FR', { month: 'long' }) : '') + '</small></div>'
+    + '<div><b>' + R.streak + ' j</b><small>Plus longue série (2 h/jour)</small></div>'
+    + '<div><b>' + fhL(R.total) + '</b><small>Total sur un an</small></div>'
+    + '<div><b>' + (t ? t[1] + ' ' + t[2] : '🥚 Œuf') + '</b><small>Ton avatar · ' + (me && me.ville ? me.ville.f.length : 0) + ' étages</small></div></div>'
+    + '<p class="lg-rules">Ton avatar évolue avec ta ville : 🌱 3 étages · ⭐ 6 · 🔥 11 · 💎 21 · 👑 36.</p><button class="lg-cancel">Fermer</button>', d => d.querySelector('.lg-cancel').onclick = () => d.remove());
+}
+function recordWatch(){
+  const k = 'qg.recDay.' + ymdL(new Date()); if(lsGet(k, false)) return; const R = recordsCalc();
+  if(R.today >= 7200 && R.today > R.prevBest && R.prevBest > 0){ lsSet(k, true); const me = LG.me;
+    lgToast('🏅 Nouveau record perso : ' + fhL(R.today) + ' en une journée !');
+    if(me) lgFn({ action: 'feed', key: 'rec-' + ymdL(new Date()), fk: 'info', text: '🏅 ' + me.name + ' bat son record perso : ' + fhL(R.today) + ' en une journée' }).catch(() => {}); }
+}
+/* --- compte à rebours des exams --- */
+const isExamT = t => /exam|partiel|[ée]val|contr[ôo]le|\bcc\b|\bds\b|rendu|oral|concours|toeic|tage|bac|colle|interro/i.test(t || '');
+function examsNext(){ const t = ymdL(new Date()); return Object.entries(store).filter(([p, d]) => p.startsWith('deadlines/') && d && !d.done && d.date && d.date >= t && (d.kind === 'eval' || isExamT(d.title))).map(([, d]) => d).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))); }
+const jOf = d => Math.round((new Date(d + 'T12:00:00') - new Date(ymdL(new Date()) + 'T12:00:00')) / 864e5);
+const jTxt = n => n === 0 ? 'Aujourd\'hui' : n === 1 ? 'Demain' : 'J-' + n;
+function examsOpen(){
+  const L = examsNext().slice(0, 8);
+  sheet('<h3>⏳ Compte à rebours</h3>' + (L.length ? '<div class="ex-l">' + L.map((d, i) => { const n = jOf(d.date); return '<div class="ex-r' + (i === 0 ? ' first' : '') + (n <= 3 ? ' hot' : '') + '"><b>' + jTxt(n) + '</b><span>' + escH(d.title) + '<small>' + new Date(d.date + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) + (d.time ? ' · ' + d.time : '') + '</small></span></div>'; }).join('') + '</div>'
+    : '<p class="lg-empty">Aucun exam dans tes échéances. Ajoute-les (Nouvelle tâche › Échéance) et le compte à rebours apparaît ici.</p>') + '<button class="lg-cancel">Fermer</button>', d => d.querySelector('.lg-cancel').onclick = () => d.remove());
+}
+/* --- widget iPhone (appli gratuite Scriptable) --- */
+function widgetScript(key){
+  return '// Widget « Le QG » pour Scriptable\nconst KEY = "' + key + '";\nconst URL = "https://zcijdygisimucuouphfh.supabase.co/functions/v1/qg-mcp";\n'
+    + 'async function load(){ const r = new Request(URL); r.method = "POST"; r.headers = { "Content-Type": "application/json", "Accept": "application/json, text/event-stream", "Authorization": "Bearer " + KEY }; r.body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "qg_widget", arguments: {} } }); const j = await r.loadJSON(); return JSON.parse(j.result.content[0].text); }\n'
+    + 'const fh = s => { const m = Math.round(s / 60); return m < 60 ? m + " min" : Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0"); };\n'
+    + 'let d; try { d = await load(); } catch (e) { d = null; }\nconst w = new ListWidget(); const g = new LinearGradient(); g.colors = [new Color("#1b1f4b"), new Color("#3a2a6e")]; g.locations = [0, 1]; w.backgroundGradient = g; w.url = "https://kiroscry.github.io/qg/";\n'
+    + 'const t = (s, size, op) => { const x = w.addText(s); x.font = Font.boldSystemFont(size); x.textColor = new Color("#ffffff", op || 1); x.lineLimit = 1; x.minimumScaleFactor = 0.6; return x; };\n'
+    + 'if (!d) { t("Le QG", 16); t("Pas de réseau", 12, .7); } else {\n  t("⏱ " + fh(d.today_s), 22); t("Semaine : " + fh(d.week_s) + (d.goal_h ? " / " + d.goal_h + " h" : ""), 13, .85);\n  if (d.rank) t("🏆 " + d.rank, 12, .8);\n  w.addSpacer(6);\n  if (d.exam) t("⏳ " + (d.exam.j === 0 ? "Aujourd\'hui" : "J-" + d.exam.j) + " · " + d.exam.title, 12, .9);\n  if (d.live) t("🔴 " + d.live, 11, .75);\n}\n'
+    + 'w.refreshAfterDate = new Date(Date.now() + 15 * 60e3);\nif (config.runsInWidget) Script.setWidget(w); else await w.presentSmall();\nScript.complete();\n';
+}
+async function widgetOpen(){
+  sheet('<h3>📱 Widget sur ton écran d\'accueil</h3><p>Sur iPhone, une page web ne peut pas créer de widget toute seule. On passe par l\'appli gratuite <b>Scriptable</b> : ton chrono du jour, ta semaine, ton rang et ton prochain exam, directement sur l\'écran d\'accueil.</p>'
+    + '<div class="md-steps"><ol><li>Installe <b>Scriptable</b> (App Store, gratuit).</li><li>Touche « Générer mon widget » ici, puis « Copier ».</li><li>Dans Scriptable : <b>+</b> en haut à droite, colle, puis nomme le script « QG ».</li><li>Sur l\'écran d\'accueil : appui long › <b>+</b> › Scriptable › petit widget. Appui long sur le widget › Modifier › Script : « QG ».</li></ol></div>'
+    + '<button class="gg-go" id="wgGen">🔑 Générer mon widget</button><div id="wgOut"></div><button class="lg-cancel">Fermer</button>', d => {
+    d.querySelector('.lg-cancel').onclick = () => d.remove();
+    d.querySelector('#wgGen').onclick = async () => {
+      const raw = crypto.getRandomValues(new Uint8Array(24)), key = 'qg_' + btoa(String.fromCharCode(...raw)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      const hb = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)), hash = [...new Uint8Array(hb)].map(x => x.toString(16).padStart(2, '0')).join('');
+      const { error } = await sb.from('qg_keys').insert({ hash, owner: await uid(), label: 'widget' }); if(error) return lgToast('Pas réussi : ' + error.message);
+      const code = widgetScript(key); d.querySelector('#wgGen').remove();
+      d.querySelector('#wgOut').innerHTML = '<button class="gg-go" id="wgCp">📋 Copier le code du widget</button><p class="lg-rules">Garde ce code pour toi : il donne accès à ton QG. Pour couper l\'accès : Relier mon Claude › Couper l\'accès.</p>';
+      d.querySelector('#wgCp').onclick = async () => { try{ await navigator.clipboard.writeText(code); lgToast('Code copié 👌 Colle-le dans Scriptable'); }catch(e){ prompt('Copie ce code :', code); } };
+    };
+  });
+}
+/* --- vocaux de chambrage --- */
+let VO = [];
+async function voLoad(){ try{ const u = await uid(); const { data } = await sb.from('qg_voices').select('*').or('a.eq.' + u + ',b.eq.' + u).order('created_at', { ascending: false }).limit(30); if(data) VO = data; }catch(e){} return VO; }
+const voUnheard = () => { const me = LG.me; return me ? VO.filter(v => v.b === me.owner && !v.heard).length : 0; };
+async function voPlay(v, btn){
+  try{ const { data, error } = await sb.storage.from('voices').createSignedUrl(v.path, 600); if(error) throw error; const a = new Audio(data.signedUrl); btn.textContent = '🔊'; a.onended = () => btn.textContent = '▶️'; await a.play();
+    if(LG.me && v.b === LG.me.owner && !v.heard){ v.heard = true; await sb.from('qg_voices').update({ heard: true }).eq('id', v.id); } }catch(e){ lgToast('Lecture impossible : ' + (e.message || e)); }
+}
+async function voOpen(){
+  await Promise.all([lgLoad(), voLoad()]); const me = LG.me || {}, inb = VO.filter(v => v.b === me.owner), outb = VO.filter(v => v.a === me.owner).slice(0, 5);
+  sheet('<h3>🎙️ Vocaux</h3><button class="gg-go" id="voNew">🎙️ Envoyer un vocal à un pote</button>'
+    + '<p class="qch-h">Reçus</p>' + (inb.length ? inb.map(v => '<div class="vo-r' + (v.heard ? '' : ' new') + '"><button class="vo-p" data-vo="' + v.id + '">▶️</button><span><b>' + escH(v.a_name) + '</b><small>' + (v.secs || '?') + ' s · ' + ago(v.created_at) + '</small></span>' + (v.heard ? '' : '<em>NOUVEAU</em>') + '</div>').join('') : '<p class="lg-empty">Aucun vocal reçu.</p>')
+    + (outb.length ? '<p class="qch-h">Envoyés</p>' + outb.map(v => '<div class="vo-r"><button class="vo-p" data-vo="' + v.id + '">▶️</button><span><b>À ' + escH(v.b_name) + '</b><small>' + (v.heard ? 'écouté ✓' : 'pas encore écouté') + ' · ' + ago(v.created_at) + '</small></span></div>').join('') : '')
+    + '<button class="lg-cancel">Fermer</button>', d => {
+    d.querySelector('.lg-cancel').onclick = () => d.remove();
+    d.querySelectorAll('[data-vo]').forEach(b => b.onclick = () => voPlay(VO.find(v => v.id == b.dataset.vo), b));
+    d.querySelector('#voNew').onclick = () => { d.remove(); voPick(); };
+  });
+}
+function voPick(){
+  const me = LG.me || {}, L = LG.rows.filter(r => r.owner !== me.owner);
+  sheet('<h3>🎙️ Pour qui ?</h3>' + (L.length ? '<div class="cv-list">' + L.map(r => '<button class="cv-row" data-to="' + r.owner + '"><span class="lg-av">' + avOf(r) + '</span><div><b>' + escH(r.name) + '</b></div><em>›</em></button>').join('') + '</div>' : '<p class="lg-empty">Personne dans la ligue pour l\'instant.</p>') + '<button class="lg-cancel">Annuler</button>', d => {
+    d.querySelector('.lg-cancel').onclick = () => d.remove();
+    d.querySelectorAll('[data-to]').forEach(b => b.onclick = () => { d.remove(); voRec(LG.rows.find(r => r.owner === b.dataset.to)); });
+  });
+}
+function voRec(to){
+  if(!navigator.mediaDevices || !window.MediaRecorder) return lgToast('Ton navigateur ne sait pas enregistrer de vocal');
+  let rec = null, chunks = [], t0 = 0, tick = null, stream = null, blob = null, secs = 0;
+  const stop = () => { try{ rec && rec.state !== 'inactive' && rec.stop(); }catch(e){} clearInterval(tick); };
+  sheet('<h3>🎙️ Vocal pour ' + escH(to.name) + '</h3><p>15 secondes max. Lâche-toi.</p><div class="vo-big"><button id="voRec">⏺</button><b id="voT">0 s</b></div><div id="voAct"></div><button class="lg-cancel">Annuler</button>', d => {
+    const cancel = () => { stop(); try{ stream && stream.getTracks().forEach(t => t.stop()); }catch(e){} d.remove(); };
+    d.querySelector('.lg-cancel').onclick = cancel;
+    d.querySelector('#voRec').onclick = async () => {
+      const btn = d.querySelector('#voRec');
+      if(rec && rec.state === 'recording'){ stop(); return; }
+      try{ stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }catch(e){ return lgToast('Micro refusé : autorise-le dans les réglages'); }
+      const mt = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
+      rec = new MediaRecorder(stream, mt ? { mimeType: mt } : undefined); chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+      rec.onstop = () => { stream.getTracks().forEach(t => t.stop()); blob = new Blob(chunks, { type: rec.mimeType || mt || 'audio/webm' }); secs = Math.max(1, Math.round((Date.now() - t0) / 1000)); btn.textContent = '⏺'; btn.classList.remove('on');
+        d.querySelector('#voAct').innerHTML = '<button class="lg-opt" id="voHear">▶️ Réécouter</button><button class="gg-go" id="voSend">📨 Envoyer à ' + escH(to.name) + '</button>';
+        d.querySelector('#voHear').onclick = () => new Audio(URL.createObjectURL(blob)).play();
+        d.querySelector('#voSend').onclick = async e => { e.target.disabled = true; const u = await uid(), ext = /mp4/.test(blob.type) ? 'm4a' : 'webm', path = u + '/' + Date.now() + '.' + ext;
+          const up = await sb.storage.from('voices').upload(path, blob, { contentType: blob.type }); if(up.error){ e.target.disabled = false; return lgToast('Envoi raté : ' + up.error.message); }
+          const { data, error } = await sb.from('qg_voices').insert({ a: u, b: to.owner, a_name: (LG.me && LG.me.name) || LG.myName || '?', b_name: to.name, path, secs }).select().single(); if(error){ e.target.disabled = false; return lgToast('Envoi raté : ' + error.message); }
+          lgFn({ action: 'notify', kind: 'voice', id: data.id }).catch(() => {}); d.remove(); lgToast('🎙️ Vocal envoyé à ' + to.name); };
+      };
+      rec.start(); t0 = Date.now(); btn.textContent = '⏹'; btn.classList.add('on'); d.querySelector('#voAct').innerHTML = '';
+      tick = setInterval(() => { const s = Math.round((Date.now() - t0) / 1000); d.querySelector('#voT').textContent = s + ' s'; if(s >= 15) stop(); }, 250);
+    };
+  });
+}
+window.QG_extras = { records: recordsOpen, exams: examsOpen, widget: widgetOpen, voices: voOpen, bet: betNew };
+
 /* ----- écran Notes ----- */
 let NB = null;
 async function notesLoad(){ const db = await window.claude.use('db'); const r = await db.doc('notes/main').get(); const v = r.exists ? (typeof r.data === 'function' ? r.data() : r.data) : null; return v && v.kids ? v : null; }
@@ -1241,7 +1412,7 @@ function startApp(p, session){
   lgStart(name); setTimeout(() => { if(pushState() === "granted") lgEnablePush(true); }, 4000);
   QG_EXTRA_ACTIONS.push(['Réglages','🤖','Relier mon Claude au QG', () => claudeLink()]);
   if(P) QG_EXTRA_ACTIONS.push(['Stats','📊','Mes notes', () => notesOpen()]);
-  QG_EXTRA_ACTIONS.push(['Stats','📥','Importer mes notes (Moodle, Pronote)', () => moodleGuide()], ['Stats','🏙️','Les villes et les trocs', () => villesOpen()], ['Stats','🎓','Ma classe', () => classeOpen()]);
+  QG_EXTRA_ACTIONS.push(['Stats','🏅','Mes records', () => recordsOpen()], ['Stats','⏳','Compte à rebours des exams', () => examsOpen()], ['Stats','🎙️','Vocaux', () => voOpen()], ['Stats','📱','Widget iPhone', () => widgetOpen()], ['Stats','🎲','Pari de la semaine', () => lgOpen('paris')], ['Stats','📥','Importer mes notes (Moodle, Pronote)', () => moodleGuide()], ['Stats','🏙️','Les villes et les trocs', () => villesOpen()], ['Stats','🎓','Ma classe', () => classeOpen()]);
   QG_EXTRA_ACTIONS.push(['Réglages','🧭','Visite guidée', () => qgTour(true)]);
   QG_EXTRA_ACTIONS.push(['Réglages','📌','Remettre les boutons flottants à leur place', () => window.QG_resetPos()]);
   QG_EXTRA_ACTIONS.push(['Réglages','🎓','Refaire les premiers pas guidés', () => window.QG_guide()]);
@@ -1299,7 +1470,7 @@ function trophies(W, days, sess){
 }
 async function lgSync(){
   const W = window.QG_weekWork && QG_weekWork(); if(!W) return;
-  const u = await uid(), secs = W.tot, week = W.mon, days = (window.QG_dayWork && QG_dayWork(21)) || {};
+  const u = await uid(), secs = W.tot, week = W.mon, days = (window.QG_dayWork && QG_dayWork(40)) || {};
   // session de travail (pour le live et le marathon)
   let sess = lsGet('qg.sess', null), now = Date.now(), newSess = false;
   const todayW = days[ymdL(new Date())] || 0, subj = window.QG_runSubj ? QG_runSubj() : null;
@@ -1377,7 +1548,7 @@ function lgBtn(){
 function seasonLeft(){ const d = new Date(), end = new Date(d); end.setDate(d.getDate() + (7 - (d.getDay() + 6) % 7)); end.setHours(0, 0, 0, 0); const ms = end - d, h = Math.floor(ms / 3600e3); return h >= 24 ? Math.floor(h / 24) + ' j ' + (h % 24) + ' h' : h + ' h ' + Math.floor(ms % 3600e3 / 60e3) + ' min'; }
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 function pushState(){ if(!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) return isIOS && !standalone ? 'ios' : 'no'; return Notification.permission; }
-const avOf = r => r && r.avatar ? '<span class="lg-emo">' + escH(r.avatar) + '</span>' : escH(((r && r.name) || '?')[0].toUpperCase());
+const avOf = r => (r && r.avatar ? '<span class="lg-emo">' + escH(r.avatar) + '</span>' : escH(((r && r.name) || '?')[0].toUpperCase())) + (typeof avTier === 'function' && avTier(r) ? '<b class="av-lv" title="' + avTier(r)[2] + '">' + avTier(r)[1] + '</b>' : '');
 const nameOf = id => (LG.rows.find(r => r.owner === id) || {}).name || '?';
 const ago = t => { const m = Math.round((Date.now() - new Date(t).getTime()) / 60e3); return m < 1 ? 'à l\'instant' : m < 60 ? 'il y a ' + m + ' min' : m < 1440 ? 'il y a ' + Math.floor(m / 60) + ' h' : 'il y a ' + Math.floor(m / 1440) + ' j'; };
 function podium(L, meId){
@@ -1393,7 +1564,7 @@ function goalBar(me){
 function lgDraw(){
   const m = document.getElementById('qgLg'); if(!m) return;
   const me = LG.me, D = me ? DIVS[me.division] || DIVS[0] : DIVS[0], tab = LG.tab;
-  const tabs = [['div','🏆 Ma division'],['all','🌍 Tous'],['fil','📣 Fil' + (unseen() ? ' (' + unseen() + ')' : '')],['defis','⚔️ Défis' + (pendingIn() ? ' (' + pendingIn() + ')' : '')]];
+  const tabs = [['div','🏆 Ma division'],['all','🌍 Tous'],['mois','📅 Mois'],['pires','💀 Pires'],['paris','🎲 Paris'],['fil','📣 Fil' + (unseen() ? ' (' + unseen() + ')' : '')],['defis','⚔️ Défis' + (pendingIn() ? ' (' + pendingIn() + ')' : '')]];
   let body = '';
   if(tab === 'div' || tab === 'all'){
     const L = tab === 'all' ? LG.rows.map(r => ({ ...r, s: weekOf(r) })).sort((a, b) => b.s - a.s || b.division - a.division) : myDivRows();
@@ -1409,6 +1580,9 @@ function lgDraw(){
           + (mine ? '<span></span><span></span>' : '<button class="lg-poke" data-duel="' + r.owner + '" title="Le défier">⚔️</button><button class="lg-poke" data-poke="' + r.owner + '" title="Le secouer">👊</button>') + '</div>';
       }).join('') : '<p class="lg-empty">Lance ton chrono pour entrer dans la ligue.</p>') + '</div>'
       + '<p class="lg-rules">Seul le <b>chrono</b> sur tes matières compte (hors pauses). Lundi, les 30 % du haut montent, ceux du bas descendent. ⚔️ = défier · 👊 = secouer.</p>';
+  } else if(tab === 'mois'){ body = tabMois(me);
+  } else if(tab === 'pires'){ body = tabPires(me);
+  } else if(tab === 'paris'){ body = tabParis(me);
   } else if(tab === 'fil'){
     lsSet('qg.feedSeen', Date.now());
     body = '<div class="lg-feed">' + (LG.feed.length ? LG.feed.map(f => {
@@ -1438,6 +1612,7 @@ function lgDraw(){
   const $m = s => m.querySelector(s);
   $m('#lgX').onclick = lgClose;
   m.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { LG.tab = b.dataset.tab; lgDraw(); lgBtn(); });
+  const bn = m.querySelector('#betNew'); if(bn) bn.onclick = () => betNew();
   if($m('#lgPrevOk')) $m('#lgPrevOk').onclick = () => { lsSet('qg.lgprev.' + me.prev.week, true); lgDraw(); };
   if($m('#lgGoal')) $m('#lgGoal').onclick = goalSet;
   m.querySelectorAll('[data-poke]').forEach(b => b.onclick = async () => { b.disabled = true; try{ const r = await lgFn({ action:'notify', kind:'nudge', to: b.dataset.poke }); lgToast(r.sent ? '👊 Secoué !' : '👊 Envoyé (pas encore de notifs chez ' + gx(b.dataset.poke, 'lui', 'elle') + ')'); }catch(e){ lgToast(e.code === 'too_soon' ? 'Déjà secoué il y a moins d\'une heure' : 'Pas envoyé'); } });
@@ -1547,7 +1722,8 @@ function routeHash(){
   const h = location.hash || '';
   if(h === '#lg') lgOpen('div'); else if(h === '#fil') lgOpen('fil'); else if(h === '#defis' || h.startsWith('#defi=')) lgOpen('defis');
   else if(h.startsWith('#live=')) { const to = h.slice(6); setTimeout(() => joinSheet(to), 600); }
-  else if(h === '#villes') setTimeout(() => villesOpen(), 800); else return;
+  else if(h === '#villes') setTimeout(() => villesOpen(), 800);
+  else if(h === '#vocaux') setTimeout(() => voOpen(), 800); else return;
   history.replaceState(null, '', location.pathname + '#jour');
 }
 /* ---------- ACCUEIL : la porte d'entrée (QG, classement, défis, fil, live, semaine, notes, trophées) ---------- */
@@ -1577,6 +1753,10 @@ function hubDraw(){
     + '<button class="hb-t hb-wide" data-go="week"><span>🎯</span><b>Ma semaine</b><small>' + fhL(ws) + (g ? ' / ' + g + ' h' : '') + ' · série 🔥 ' + streak + ' j</small>' + (g ? '<i class="hb-bar"><s style="width:' + pct + '%"></s></i>' : '<small class="hb-hint">Touche pour fixer ton objectif</small>') + '</button>'
     + '<button class="hb-t" data-go="notes"><span>📊</span><b>Notes</b><small>' + (notesOn ? 'Tes moyennes' : 'Bientôt : tes notes et coefs') + '</small></button>'
     + '<button class="hb-t" data-go="villes"><span>🏙️</span><b>Les villes</b><small>' + (TR.filter(t => me && t.b === me.owner && t.status === 'pending').length ? '📦 Troc reçu !' : 'Visite et troque') + '</small>' + (TR.filter(t => me && t.b === me.owner && t.status === 'pending').length ? '<em class="hb-dot">!</em>' : '') + '</button>'
+    + (() => { const ex = examsNext()[0]; return '<button class="hb-t" data-go="exams"><span>⏳</span><b>' + (ex ? jTxt(jOf(ex.date)) : 'Compte à rebours') + '</b><small>' + (ex ? escH(ex.title) : 'Tes prochains exams') + '</small></button>'; })()
+    + '<button class="hb-t" data-go="voices"><span>🎙️</span><b>Vocaux</b><small>' + (voUnheard() ? voUnheard() + ' à écouter' : 'Chambre en audio') + '</small>' + (voUnheard() ? '<em class="hb-dot">' + voUnheard() + '</em>' : '') + '</button>'
+    + '<button class="hb-t" data-go="records"><span>🏅</span><b>Mes records</b><small>' + (avTier(me) ? avTier(me)[1] + ' ' + avTier(me)[2] : 'Journée, semaine, série') + '</small></button>'
+    + '<button class="hb-t" data-go="widget"><span>📱</span><b>Widget</b><small>Ton chrono sur l\'écran d\'accueil</small></button>'
     + '<button class="hb-t" data-go="classe"><span>🎓</span><b>Ma classe</b><small>' + (me && me.classe ? escH(me.classe) : 'Compare tes moyennes') + '</small></button>'
     + '<button class="hb-t" data-go="troph"><span>🏅</span><b>Trophées</b><small>' + tn + ' / ' + TROPH.length + ' débloqués</small></button>'
     + '<button class="hb-t hb-wide" data-go="claude"><span>🤖</span><b>Relier mon Claude</b><small>Ajoute tes tâches et pose tes questions au QG directement depuis Claude</small></button>'
@@ -1591,6 +1771,10 @@ function hubDraw(){
     if(k === 'claude') return claudeLink();
     if(k === 'villes'){ hubClose(); return villesOpen(); }
     if(k === 'classe') return classeOpen();
+    if(k === 'exams') return examsOpen();
+    if(k === 'voices') return voOpen();
+    if(k === 'records') return recordsOpen();
+    if(k === 'widget') return widgetOpen();
     if(k === 'notes'){ if(window.QG_P){ hubClose(); return notesOpen(); } hubClose(); const s = [...document.querySelectorAll('nav button, .tabbar button, button')].find(x => /^\s*Stats\s*$/.test(x.textContent || '')); if(s) s.click(); }
   });
 }
@@ -1652,6 +1836,7 @@ function pitchLoop(){ let n = 0; const t = setInterval(() => { if(++n > 40 || no
 function lgStart(name){
   if(LG.started) return; LG.started = true; LG.myName = name;
   setTimeout(() => trSettle().catch(() => {}), 7000); setInterval(() => trSettle().catch(() => {}), 60000);
+  const xtra = async () => { try{ await lgLoad(); await betSettle(); await monthSettle(); recordWatch(); await voLoad(); }catch(e){} }; setTimeout(xtra, 9000); setInterval(xtra, 10 * 60000);
   try{ if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(() => {}); navigator.serviceWorker.addEventListener('message', e => { if(e.data && e.data.url){ location.hash = e.data.url.split('#')[1] ? '#' + e.data.url.split('#')[1] : ''; } }); } }catch(e){}
   window.QG_EXTRA_ACTIONS = window.QG_EXTRA_ACTIONS || []; QG_EXTRA_ACTIONS.push(['Stats','🏠','Accueil', () => hubOpen()], ['Stats','🏆','La ligue', () => lgOpen('div')], ['Stats','⚔️','Mes défis', () => lgOpen('defis')], ['Stats','📣','Le fil des potes', () => lgOpen('fil')], ['Stats','🎯','Objectif de la semaine', () => goalSet()]);
   lgBtn();

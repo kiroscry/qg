@@ -10196,7 +10196,7 @@ window.QG_dayWork=(n)=>{ try{ const out={}; for(let k=0;k<(n||21);k++){ const d=
 window.QG_doneToday=()=>{ try{ return Object.values(S.tasks||{}).filter(t=>t.done&&t.doneAt&&ymd(new Date(t.doneAt))===today).length; }catch(e){ return 0; } };
 window.QG_quick=(c)=>{ try{ v8Quick(c); }catch(e){ console.warn(e); } };
 window.QG_runSubj=()=>{ try{ const t=T&&T.start&&S.tasks[T.id]; return t&&isStudy(t)&&COL[t.col]?COL[t.col].name:null; }catch(e){ return null; } };
-window.QG_city={V95:()=>V95, RAR:()=>V95_RAR, bld:()=>bld(), put:(b)=>putBuild(b), inv:(B)=>inv(B), give:(B,it)=>{ inv(B); if(!Array.isArray(B.inv.sp)) B.inv.sp=[]; B.got=B.got||{}; B.log=B.log||[]; return v95Give(B,it); }};
+window.QG_city={V95:()=>V95, RAR:()=>V95_RAR, bld:()=>bld(), put:(b)=>putBuild(b), inv:(B)=>inv(B), chest:(r,src)=>grantChest(r,src,null,0), give:(B,it)=>{ inv(B); if(!Array.isArray(B.inv.sp)) B.inv.sp=[]; B.got=B.got||{}; B.log=B.log||[]; return v95Give(B,it); }};
 window.QG_study=()=>{ try{ return STUDY_COLS.filter(c=>COL[c]).map(c=>({id:c,name:COL[c].name,c:COL[c].c})); }catch(e){ return []; } };
 })();
 
