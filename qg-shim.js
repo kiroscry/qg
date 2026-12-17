@@ -306,7 +306,7 @@ document.addEventListener('click', e => {
   connectGoogle(true).catch(() => {});
 }, true);
 const gGo = () => connectGoogle(false).then(() => { toastQ('✅ Google connecté'); try{ localStorage.setItem('qg.gguide', '1'); }catch(e){} })
-  .catch(e => { toastQ('Connexion Google pas finie'); gGuide(true); });
+  .catch(e => { if(everConnected()) toastQ('Google pas reconnecté : retouche « Reconnecter Google » et valide la petite fenêtre'); else { toastQ('Connexion Google pas finie'); gGuide(true); } });
 window.QG_connectGoogle = () => { let seen = false; try{ seen = localStorage.getItem('qg.gguide') === '1'; }catch(e){} if(everConnected() || seen) return gGo(); gGuide(false); };
 /* Google affiche « appli non validée » et cache le bouton pour continuer : on montre exactement où toucher, avant */
 function gGuide(retry){
