@@ -9670,10 +9670,10 @@ function remBusy(){ if($('#modalRoot').innerHTML) return true; if(T) return true
 /* --- la cloche --- */
 function remBell(){
   let b=$('#remBell'); const tools=document.querySelector('#topbar .tools');
-  if(!b && tools){ b=document.createElement('button'); b.id='remBell'; b.type='button'; b.className='icon-btn puff rem-bell'; b.title='Rappels en attente'; b.onclick=()=>remQueue(null,'bell'); tools.prepend(b); }
+  if(!b && tools){ b=document.createElement('button'); b.id='remBell'; b.type='button'; b.className='icon-btn puff rem-bell'; b.title='Rappels en attente'; b.onclick=()=>openBellSort(); tools.prepend(b); }
   if(!b) return; const n=remGroups().length; b.hidden=!n; b.innerHTML='🔔<b>'+n+'</b>'; b.classList.toggle('many', n>=5);
   const mb=$('#remBellM'); if(mb){ mb.hidden=!n; mb.querySelector('b').textContent=n; }
-  else if(n){ const x=document.createElement('button'); x.id='remBellM'; x.type='button'; x.className='rem-bell-m puff'; x.innerHTML='🔔 <b>'+n+'</b> rappel'+(n>1?'s':''); x.onclick=()=>remQueue(null,'bell'); document.body.appendChild(x); }
+  else if(n){ const x=document.createElement('button'); x.id='remBellM'; x.type='button'; x.className='rem-bell-m puff'; x.innerHTML='🔔 <b>'+n+'</b> rappel'+(n>1?'s':''); x.onclick=()=>openBellSort(); document.body.appendChild(x); }
 }
 
 /* --- la fenêtre unique --- */
@@ -9693,7 +9693,7 @@ function remQueue(onlyKeys, why){
       if(!g || !g.ids.some(id=>S.reminders[id]&&!S.reminders[id].done)){ if(g){ i++; return draw(); }
         const rest=onlyKeys?remGroups().filter(x=>!onlyKeys.includes(x.key)).length:0;
         if(rest){ box.innerHTML='<h3>✅ C\'est bon pour ceux-là</h3><p class="sub">Il en reste '+rest+' dans la 🔔. Tu les traites maintenant ou plus tard ?</p><div class="mfoot"><button class="puff" id="rqL">Plus tard</button><button class="btn-accent puff" id="rqA">Les voir maintenant</button></div>';
-          box.querySelector('#rqL').onclick=end; box.querySelector('#rqA').onclick=()=>{ queue=remGroups(); onlyKeys=null; i=0; draw(); }; return; }
+          box.querySelector('#rqL').onclick=end; box.querySelector('#rqA').onclick=()=>{ end(); openBellSort(); }; return; }
         return end(); }
       const r0=S.reminders[g.ids[0]]||{}, d=new Date(g.last), tk=g.taskId&&S.tasks[g.taskId];
       const late=Math.round((Date.now()-g.last)/60000), lateTxt=late<2?'maintenant':late<60?'il y a '+late+' min':late<1440?'il y a '+Math.round(late/60)+' h':'il y a '+Math.round(late/1440)+' j';
@@ -10146,43 +10146,99 @@ function nxAskPast(A){
 openGradeSim=nxOpenSim;
 
 
-/* ---------- « Ça traîne » : tri en rafale (une carte par tâche, 4 gros boutons) + actions de masse ---------- */
+/* ---------- Tri en rafale : boutons et outils communs à « Ça traîne » et à la cloche ---------- */
+const TZ_BTNS = '<div class="tz-btns"><button class="puff tz-done" data-k="done">✅<span>Fait</span></button><button class="puff tz-today" data-k="today">📅<span>Aujourd\'hui</span></button><button class="puff tz-later" data-k="later">⏳<span>Plus tard</span><small>lundi pro</small></button><button class="puff tz-trash" data-k="trash">🗑<span>Jeter</span></button><button class="puff tz-edit" id="tzEdit">✏️<span>Modifier</span></button></div>';
+const tzNextMon = () => { const x = new Date(); x.setDate(x.getDate() + ((8 - x.getDay()) % 7 || 7)); x.setHours(8, 0, 0, 0); return x; };
+function tzLater(id, x){ const cur = S.tasks[id];
+  patchTask(id, { later: { ...(cur.later || {}), check: true, back: ymd(x), since: today }, day: null, planned: null, aim: null, hot: null, pin: false });
+  for(const [rid, r] of Object.entries(S.reminders || {})) if(r.wake && r.taskId === id && !r.done) putRem(rid, { ...r, done: true, doneAt: Date.now(), autoDone: true });
+  putRem('wake-' + id + '-' + ymd(x), { text: '💤 De retour : ' + cur.title, at: localISO(x), alerts: [0], done: false, fired: {}, snoozeUntil: null, calSynced: true, taskId: id, wake: true }); }
+/* exécute f et renvoie de quoi l'annuler : [type, id, valeur d'avant] pour chaque tâche ou rappel touché */
+function tzTrack(f){ const b = { tasks: { ...S.tasks }, reminders: { ...S.reminders } }; f(); const L = [];
+  for(const k of ['tasks', 'reminders']) for(const id of new Set([...Object.keys(b[k]), ...Object.keys(S[k])])) if(b[k][id] !== S[k][id]) L.push([k, id, b[k][id]]);
+  return L; }
+function tzRestore(L){ L.forEach(([k, id, v]) => { rec(k, id, S[k][id]); if(v){ S[k][id] = v; write(k + '/' + id, v); } else { delete S[k][id]; del(k + '/' + id); } }); render(); }
+/* ouvre une fiche par-dessus le tri, puis revient au tri quand plus aucune fenêtre n'est ouverte */
+function tzEdit(open, back){ const run = T && T.start; open(); let empty = 0;
+  const iv = setInterval(() => { if($('#modalRoot').innerHTML){ empty = 0; return; } if(++empty < 3) return; clearInterval(iv); back(!!(T && T.start) && T.start !== run); }, 100); }
+/* après « Modifier » : la tâche a-t-elle été réglée dans sa fiche (supprimée, faite, datée) ? */
+const tzSettled = (b, t) => !t || t.done || t.cancelled || (t.day === today && b.day !== today) || (t.planned && t.planned > today && t.planned !== b.planned) || !!(t.cal && JSON.stringify(t.cal) !== JSON.stringify(b.cal));
+
+/* ---------- La cloche 🔔 : même tri en rafale, une carte par rappel en attente ---------- */
+function openBellSort(){
+  const queue = remGroups(); if(!queue.length){ remBell(); return; }
+  const total = queue.length, hist = []; let i = 0; REM_OPEN = true;
+  const liveIds = g => g.ids.filter(id => S.reminders[id] && !S.reminders[id].done && remAt(S.reminders[id]).getTime() <= Date.now());
+  const taskOf = g => { const t = g.taskId && S.tasks[g.taskId]; return t && !t.done && !t.cancelled ? t : null; };
+  const close = (g, extra) => g.ids.forEach(id => { const r = S.reminders[id]; if(r && !r.done) putRem(id, { ...r, done: true, doneAt: Date.now(), ...(extra || {}) }); });
+  const act = (g, k) => { const t = taskOf(g), id = g.taskId;
+    if(k === 'done'){ close(g); if(t){ if(PARK[id]) unpark(id); patchTask(id, { done: true, doneAt: Date.now(), pin: false, hot: null, aim: null, wait: null, later: null, planned: null, at: null }); } }
+    else if(k === 'today'){ const rid = liveIds(g)[0]; let tid = id; if(t) patchTask(id, { day: today, later: null, aim: null, planned: null }, { keepTouched: true }); else tid = remToToday(rid, S.reminders[rid]); close(g, { toTask: tid }); }
+    else if(k === 'later'){ const x = tzNextMon(); if(t) tzLater(id, x);
+      liveIds(g).forEach(rid => { const r = S.reminders[rid]; putRem(rid, { ...r, at: localISO(x), alerts: [0], fired: {}, askedAt: null, calSynced: !!r.wake }); }); }
+    else if(k === 'trash'){ close(g, { muted: true }); if(t) patchTask(id, { cancelled: true, cancelledAt: Date.now(), day: null }, { keepTouched: true }); } };
+  const onClose = () => { REM_OPEN = false; queue.slice(i).forEach(g => liveIds(g).forEach(id => silently(() => putRem(id, { ...S.reminders[id], askedAt: Date.now() })))); setTimeout(remBell, 50); };
+  const draw = () => {
+    while(i < queue.length && !liveIds(queue[i]).length) i++;
+    let html;
+    if(i >= queue.length) html = '<div class="tz-end"><div class="tz-big">🔔</div><h3>Tout est trié</h3><p class="sub">' + total + ' rappel' + (total > 1 ? 's' : '') + ' passé' + (total > 1 ? 's' : '') + ' en revue.</p><button class="btn-accent puff" id="tzClose" style="width:100%">Fermer</button>' + (hist.length ? '<button class="link-btn" id="tzUndo" style="margin-top:8px">↶ Annuler la dernière</button>' : '') + '</div>';
+    else { const g = queue[i], t = taskOf(g), r = S.reminders[liveIds(g)[0]], txt = remNorm(r.text) || r.text, title = t ? t.title : txt, col = t ? COL[t.col] || COL.inbox : null;
+      html = '<div class="tz-top"><b>🔔 Rappels</b><span>' + (i + 1) + ' / ' + total + '</span></div><div class="tz-bar"><s style="width:' + Math.round(i / total * 100) + '%"></s></div>'
+        + '<div class="tz-card" style="--c:' + (col && col.c || '#8C80FF') + '"><small>' + (col ? esc(col.name) + ' · ' : '') + 'rappel de ' + esc(whenLabel(remAt(r)).replace(/^./, c => c.toLowerCase())) + '</small><div class="tz-t">' + esc(title) + '</div>' + (t && !r.wake && v8norm(txt) !== v8norm(title) ? '<small>⏰ ' + esc(txt) + '</small>' : '') + '</div>'
+        + TZ_BTNS + '<div class="tz-foot">' + (hist.length ? '<button class="link-btn" id="tzUndo">↶ Annuler</button>' : '<span></span>') + '<button class="link-btn" id="tzSkip">Passer</button><button class="link-btn" id="tzClose">Fermer</button></div>'; }
+    const box = $('#modalRoot #tbBody'); if(box) box.innerHTML = html; else { openModal('<div id="tbBody">' + html + '</div>'); onModalClose = onClose; }
+    wire();
+  };
+  const edit = g => { const t = taskOf(g), id = g.taskId, rid = liveIds(g)[0]; onModalClose = null;
+    tzEdit(() => t ? openDetail(id) : openReminder(rid), started => {
+      if(started){ onClose(); return; }
+      const r = S.reminders[rid], settled = t ? tzSettled(t, S.tasks[id]) : !r || r.done || remAt(r).getTime() > Date.now();
+      if(settled){ const L = tzTrack(() => liveIds(g).forEach(x => putRem(x, { ...S.reminders[x], done: true, doneAt: Date.now() }))); if(t && S.tasks[id] && S.tasks[id] !== t) L.push(['tasks', id, t]); if(L.length) hist.push({ i, L }); i++; }
+      draw(); }); };
+  const wire = () => { const m = $('#modalRoot .modal'), q = s => m.querySelector(s);
+    m.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const g = queue[i], k = b.dataset.k; hist.push({ i, L: tzTrack(() => act(g, k)) }); sfx(k === 'trash' ? 'tap' : 'done'); i++; draw(); });
+    if(q('#tzEdit')) q('#tzEdit').onclick = () => edit(queue[i]);
+    if(q('#tzSkip')) q('#tzSkip').onclick = () => { liveIds(queue[i]).forEach(id => silently(() => putRem(id, { ...S.reminders[id], askedAt: Date.now() }))); i++; draw(); };
+    q('#tzClose').onclick = () => closeModal();
+    if(q('#tzUndo')) q('#tzUndo').onclick = () => { const h = hist.pop(); if(!h) return; tzRestore(h.L); i = h.i; toast('↶ Annulé'); draw(); }; };
+  draw();
+}
+
+/* ---------- « Ça traîne » : tri en rafale (une carte par tâche) + actions de masse ---------- */
 function openTriage(){
   const ageOf = t => Math.floor((Date.now() - (t.touched || t.created || Date.now())) / 864e5);
   const queue = Object.entries(S.tasks).filter(([, t]) => staleDays(t)).sort((a, b) => (a[1].touched || a[1].created || 0) - (b[1].touched || b[1].created || 0)).map(([id]) => id);
   if(!queue.length){ toast('Rien ne traîne 👌'); return; }
-  const total = queue.length, hist = []; let i = 0, sure = false;
-  const nextMon = () => { const x = new Date(); x.setDate(x.getDate() + ((8 - x.getDay()) % 7 || 7)); x.setHours(8, 0, 0, 0); return x; };
-  const later = (id, x) => { const cur = S.tasks[id];
-    patchTask(id, { later: { ...(cur.later || {}), check: true, back: ymd(x), since: today }, day: null, planned: null, aim: null, hot: null, pin: false });
-    for(const [rid, r] of Object.entries(S.reminders || {})) if(r.wake && r.taskId === id && !r.done) putRem(rid, { ...r, done: true, doneAt: Date.now(), autoDone: true });
-    putRem('wake-' + id + '-' + ymd(x), { text: '💤 De retour : ' + cur.title, at: localISO(x), alerts: [0], done: false, fired: {}, snoozeUntil: null, calSynced: true, taskId: id, wake: true }); };
-  const act = (id, k) => { const before = JSON.parse(JSON.stringify(S.tasks[id])); hist.push({ id, before });
+  const total = queue.length, hist = [], edited = new Set(); let i = 0, sure = false; /* edited : une tâche modifiée ne « traîne » plus, mais sa carte reste à trier */
+  const act = (id, k) => { edited.delete(id); hist.push({ id, L: tzTrack(() => apply(id, k)) }); };
+  const apply = (id, k) => {
     if(k === 'done'){ if(typeof PARK !== 'undefined' && PARK[id]) unpark(id); patchTask(id, { done: true, doneAt: Date.now(), forgotDone: true, pin: false, hot: null, aim: null, wait: null, later: null, planned: null, at: null }); }
     else if(k === 'today') patchTask(id, { day: today, later: null, aim: null, planned: null });
-    else if(k === 'later') later(id, nextMon());
+    else if(k === 'later') tzLater(id, tzNextMon());
     else if(k === 'trash') patchTask(id, { cancelled: true, cancelledAt: Date.now(), day: null }, { keepTouched: true }); };
-  const left = () => queue.filter(id => S.tasks[id] && staleDays(S.tasks[id]));
+  const alive = id => S.tasks[id] && (staleDays(S.tasks[id]) || edited.has(id));
+  const left = () => queue.filter(alive);
   const draw = () => {
-    while(i < queue.length && !(S.tasks[queue[i]] && staleDays(S.tasks[queue[i]]))) i++;
+    while(i < queue.length && !alive(queue[i])) i++;
     const m = $('#modalRoot .modal'), box = m && m.querySelector('#trBody');
     if(i >= queue.length){ if(box) box.innerHTML = '<div class="tz-end"><div class="tz-big">🧹</div><h3>Tout est trié</h3><p class="sub">' + total + ' tâche' + (total > 1 ? 's' : '') + ' passée' + (total > 1 ? 's' : '') + ' en revue.</p><button class="btn-accent puff" id="tzClose" style="width:100%">Fermer</button>' + (hist.length ? '<button class="link-btn" id="tzUndo" style="margin-top:8px">↶ Annuler la dernière</button>' : '') + '</div>'; wire(); return; }
     const id = queue[i], t = S.tasks[id], a = ageOf(t), rest = left(), old30 = rest.filter(x => ageOf(S.tasks[x]) >= 30).length, col = COL[t.col] || COL.inbox;
     const html = '<div class="tz-top"><b>Ça traîne</b><span>' + (i + 1) + ' / ' + total + '</span></div><div class="tz-bar"><s style="width:' + Math.round(i / total * 100) + '%"></s></div>'
       + '<div class="tz-mass">' + (old30 ? '<button class="puff' + (sure ? ' tz-sure' : '') + '" id="tzOld">' + (sure ? '⚠️ Confirmer : jeter ' + old30 + ' tâche' + (old30 > 1 ? 's' : '') : '🗑 Jeter tout ce qui traîne depuis +1 mois (' + old30 + ')') + '</button>' : '') + '<button class="puff" id="tzAllLater">⏳ Tout repousser à la semaine pro (' + rest.length + ')</button></div>'
       + '<div class="tz-card" style="--c:' + (col.c || '#8C80FF') + '"><small>' + esc(col.name) + ' · intacte depuis ' + a + ' jour' + (a > 1 ? 's' : '') + '</small><div class="tz-t">' + esc(t.title) + '</div></div>'
-      + '<div class="tz-btns"><button class="puff tz-done" data-k="done">✅<span>Fait</span></button><button class="puff tz-today" data-k="today">📅<span>Aujourd\'hui</span></button><button class="puff tz-later" data-k="later">⏳<span>Plus tard</span><small>lundi pro</small></button><button class="puff tz-trash" data-k="trash">🗑<span>Jeter</span></button></div>'
+      + TZ_BTNS
       + '<div class="tz-foot">' + (hist.length ? '<button class="link-btn" id="tzUndo">↶ Annuler</button>' : '<span></span>') + '<button class="link-btn" id="tzSkip">Passer</button><button class="link-btn" id="tzClose">Fermer</button></div>';
     if(!box) openModal('<div id="trBody">' + html + '</div>', () => wire()); else { box.innerHTML = html; wire(); }
   };
   const wire = () => { const m = $('#modalRoot .modal'); if(!m) return; const q = s => m.querySelector(s);
     m.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { act(queue[i], b.dataset.k); sfx(b.dataset.k === 'trash' ? 'tap' : 'done'); i++; sure = false; draw(); });
+    if(q('#tzEdit')) q('#tzEdit').onclick = () => { const id = queue[i], before = S.tasks[id]; tzEdit(() => openDetail(id), started => { if(started) return; if(tzSettled(before, S.tasks[id])) i++; else edited.add(id); sure = false; draw(); }); };
     if(q('#tzSkip')) q('#tzSkip').onclick = () => { i++; sure = false; draw(); };
     if(q('#tzClose')) q('#tzClose').onclick = () => closeModal();
-    if(q('#tzUndo')) q('#tzUndo').onclick = () => { const h = hist.pop(); if(!h) return; rec('tasks', h.id, S.tasks[h.id]); S.tasks[h.id] = h.before; write('tasks/' + h.id, h.before); render(); const k = queue.indexOf(h.id); if(k >= 0) i = k; sure = false; toast('↶ Annulé'); draw(); };
+    if(q('#tzUndo')) q('#tzUndo').onclick = () => { const h = hist.pop(); if(!h) return; tzRestore(h.L); if(!staleDays(S.tasks[h.id])) edited.add(h.id); const k = queue.indexOf(h.id); if(k >= 0) i = k; sure = false; toast('↶ Annulé'); draw(); };
     if(q('#tzOld')) q('#tzOld').onclick = () => { if(!sure){ sure = true; draw(); return; }
       const L = left().filter(x => ageOf(S.tasks[x]) >= 30); L.forEach(x => act(x, 'trash')); sure = false; toast('🗑 ' + L.length + ' tâche' + (L.length > 1 ? 's jetées' : ' jetée') + ' (récupérables dans les tâches annulées)'); draw(); };
-    if(q('#tzAllLater')) q('#tzAllLater').onclick = () => { const L = left(), x = nextMon(); L.forEach(id => { hist.push({ id, before: JSON.parse(JSON.stringify(S.tasks[id])) }); later(id, x); }); toast('⏳ ' + L.length + ' tâche' + (L.length > 1 ? 's reviendront' : ' reviendra') + ' lundi'); i = queue.length; draw(); };
+    if(q('#tzAllLater')) q('#tzAllLater').onclick = () => { const L = left(); L.forEach(id => act(id, 'later')); toast('⏳ ' + L.length + ' tâche' + (L.length > 1 ? 's reviendront' : ' reviendra') + ' lundi'); i = queue.length; draw(); };
   };
   draw();
 }
