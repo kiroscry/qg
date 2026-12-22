@@ -5500,14 +5500,14 @@ var WPEND, WSOON; const W_HOLD=20e3; // var : utilisables même si une écriture
 function WP(){ return WPEND||(WPEND={}); } function WS(){ return WSOON||(WSOON={}); }
 const wStab=v=>JSON.stringify(v===undefined?null:v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,kk)=>(o[kk]=x[kk],o),{}):x);
 function wSend(path, data){
-  if(!db || netOff){ qPut(path,data); return Promise.resolve(); }
+  if(!db || (netOff && !window.QG_SB)){ qPut(path,data); return Promise.resolve(); } // sur le site, qg-shim garde et synchronise lui-même
   const run=()=>(data===null?db.doc(path).delete():db.doc(path).set(data)).then(()=>{ netFails=0; qDone(path,data); }).catch(e=>{
     if(transient(e)){ qPut(path,data); netFails++; if(netFails>=2 && !netOff){ netOff=true; renderNet(); } return; }
     toast('Pas enregistré : '+(e && e.message || 'erreur')); });
   chains[path]=(chains[path]||Promise.resolve()).then(run,run); return chains[path];
 }
 function wQueue(path, data){
-  if(!db || netOff){ qPut(path,data); return Promise.resolve(); }
+  if(!db || (netOff && !window.QG_SB)){ qPut(path,data); return Promise.resolve(); } // sur le site, qg-shim garde et synchronise lui-même
   WP()[path]={d:data, at:Date.now()};
   const sl=WS()[path]; if(sl){ sl.d=data; return sl.p; }
   const slot={d:data}; WS()[path]=slot;

@@ -3,7 +3,9 @@
    Google Agenda / Gmail / Drive : API Google, jeton via la fonction Supabase « google » */
 (function(){
 const CFG = window.QG_CONFIG;
-const sb = supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth:{ persistSession:true, autoRefreshToken:true } });
+// réseau qui ne répond plus (tunnel, wifi de train) : on abandonne au bout de 15 s au lieu d'attendre des minutes, puis on réessaie
+const netFetch = (u, o) => { if(!/\/(rest|auth)\/v1\//.test(String((u && u.url) || u)) || (o && o.signal)) return fetch(u, o); const c = new AbortController(), t = setTimeout(() => c.abort(), 15000); return fetch(u, { ...o, signal: c.signal }).finally(() => clearTimeout(t)); };
+const sb = supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth:{ persistSession:true, autoRefreshToken:true }, global:{ fetch: netFetch } });
 window.QG_SB = sb;
 try{ if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); }catch(e){}
 
@@ -27,13 +29,12 @@ async function landing(){
   const people = rows.map(r => ({ owner: r.owner, name: r.name, email: (local.find(p => p.owner === r.owner || p.name === r.name) || {}).email || '' }));
   local.forEach(p => { if(!people.some(x => x.owner && x.owner === p.owner) && !people.some(x => !x.owner && x.email === p.email)) people.push({ owner: p.owner || '', name: p.name, email: p.email }); });
   if(me) people.sort((a, b) => (b.owner === me.id) - (a.owner === me.id));
-  const rank = rows.map(r => ({ ...r, s: r.week === w ? r.secs : 0 })).sort((a, b) => b.division - a.division || b.s - a.s);
-  const byDiv = {}; rank.forEach(r => (byDiv[r.division] = byDiv[r.division] || []).push(r));
+  const rank = rows.map(r => ({ ...r, s: r.week === w ? r.secs : 0 })).sort((a, b) => b.s - a.s || a.name.localeCompare(b.name));
   d.innerHTML = '<div class="qgl-box qgl-wide"><h1>Le QG</h1><p>Qui es-tu ?</p><div class="qgl-profs">'
     + people.map((p, i) => '<button class="qgl-prof' + (me && p.owner === me.id ? ' qgl-me' : '') + '" data-i="' + i + '"><span>' + (((rows.find(r => r.owner === p.owner) || {}).avatar) ? escH(rows.find(r => r.owner === p.owner).avatar) : escH((p.name || '?')[0].toUpperCase())) + '</span>' + escH(p.name || p.email) + (me && p.owner === me.id ? '<em>▶ Entrer</em>' : '') + '</button>').join('')
     + '<button class="qgl-prof qgl-new" id="qglNew"><span>+</span>Nouveau profil</button></div>'
     + '<div id="qglForm" hidden></div>'
-    + (rank.length ? '<div class="qgl-rank"><h3>🏆 Classement de la semaine</h3>' + '<div class="qgl-podwrap">' + podium(rank.slice().sort((a, b) => b.s - a.s), me && me.id) + '</div>' + Object.keys(byDiv).sort((a, b) => b - a).map(k => '<div class="qgl-div">' + DIVS0[k][1] + ' ' + DIVS0[k][0] + '</div>' + byDiv[k].map((r, i) => '<div class="qgl-rr' + (me && r.owner === me.id ? ' me' : '') + '"><b>' + (i + 1) + '</b><span>' + escH(r.name) + '</span><em>' + fhA(r.s) + '</em></div>').join('')).join('') + '</div>' : '')
+    + (rank.length ? '<div class="qgl-rank"><h3>🏆 Classement de la semaine</h3>' + '<div class="qgl-podwrap">' + podium(rank, me && me.id) + '</div>' + rank.map((r, i) => '<div class="qgl-rr' + (me && r.owner === me.id ? ' me' : '') + '"><b>' + (i + 1) + '</b><span>' + escH(r.name) + ' <small>' + (DIVS0[r.division] || DIVS0[0])[1] + '</small></span><em>' + fhA(r.s) + '</em></div>').join('') + '</div>' : '')
     + '</div>';
   // sur téléphone, on installe AVANT de créer son profil : sur iPhone l'appli installée ne partage pas la connexion de Safari (sinon il faudrait se reconnecter)
   if(/iPhone|iPad|iPod|Android/.test(navigator.userAgent) && !isStandalone() && !me && !lsGet('qg.webOk', false)){
@@ -110,9 +111,12 @@ async function landing(){
   if(!people.length || (!me && !local.length)) d.querySelector('#qglNew').click(); // premier lancement sur cet appareil : on ouvre direct la création de profil
 }
 const storedSession = () => { try{ const k = Object.keys(localStorage).find(k => /^sb-.*-auth-token$/.test(k)); const v = k && JSON.parse(localStorage.getItem(k)); return v && v.user ? v : null; }catch(e){ return null; } };
-sb.auth.getSession().catch(() => ({ data:{ session:null } })).then(({ data }) => {
-  curSession = data.session || (!navigator.onLine ? storedSession() : null);
-  if(curSession && !navigator.onLine){ window.QG_OFFLINE_START = true; enter(curSession); return; }
+const sessWait = sb.auth.getSession().catch(() => ({ data:{ session:null } }));
+// réseau mort mais « connecté » (wifi de train) : on n'attend pas plus de 5 s, on ouvre avec la session gardée sur l'appareil
+Promise.race([sessWait, new Promise(r => setTimeout(() => r({ data:{ session:null }, slow:true }), storedSession() ? 5000 : 60000))]).then(({ data }) => {
+  const kept = data.session ? null : storedSession(); // si le compte est vraiment déconnecté, la session gardée n'existe plus
+  curSession = data.session || kept;
+  if(curSession && (kept || !navigator.onLine)){ window.QG_OFFLINE_START = true; enter(curSession); return; }
   let again = false; try{ again = sessionStorage.getItem('qg.entered') === '1'; }catch(e){}
   if(curSession && again){ enter(curSession); return; }
   if(document.body) landing(); else addEventListener('DOMContentLoaded', landing);
@@ -145,30 +149,93 @@ const err = (code, message) => Object.assign(new Error(message || code), { code 
 const idb = (() => { let dbp = null; const open = async () => { const u = await uid(); return new Promise((res, rej) => { const r = indexedDB.open('qg-' + u, 1); r.onupgradeneeded = () => { r.result.createObjectStore('docs'); r.result.createObjectStore('outbox'); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); };
   const tx = async (st, mode, fn) => { try{ const d = await (dbp = dbp || open()); return await new Promise((res, rej) => { const t = d.transaction(st, mode), o = t.objectStore(st), out = fn(o); t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); }); }catch(e){ console.warn('cache local', e); return null; } };
   const all = async st => { const out = {}; try{ const d = await (dbp = dbp || open()); await new Promise((res, rej) => { const t = d.transaction(st, 'readonly'), r = t.objectStore(st).openCursor(); r.onsuccess = () => { const c = r.result; if(c){ out[c.key] = c.value; c.continue(); } else res(); }; r.onerror = () => rej(r.error); }); }catch(e){} return out; };
-  return { put: (st, k, v) => tx(st, 'readwrite', o => o.put(v, k)), del: (st, k) => tx(st, 'readwrite', o => o.delete(k)), all, putMany: (st, obj) => tx(st, 'readwrite', o => { Object.entries(obj).forEach(([k, v]) => o.put(v, k)); }), clear: st => tx(st, 'readwrite', o => o.clear()) };
+  return { put: (st, k, v) => tx(st, 'readwrite', o => o.put(v, k)), del: (st, k) => tx(st, 'readwrite', o => o.delete(k)), all, putMany: (st, obj) => tx(st, 'readwrite', o => { Object.entries(obj).forEach(([k, v]) => o.put(v, k)); }), replaceAll: (st, obj) => tx(st, 'readwrite', o => { o.clear(); Object.entries(obj).forEach(([k, v]) => o.put(v, k)); }) };
 })();
-const outbox = {};           // path -> {op:'set'|'del', data, at}
-let flushing = false, flushT = null;
+const outbox = {}; // path -> {op:'set'|'del', data, at, base, chk}
+const srv = {};     // path -> dernière version connue du serveur
+const touched = {}; // path -> heure de la dernière modif (une lecture commencée avant ne l'écrase pas)
+let flushing = false, flushT = null, serverOk = false, cacheOk = false, needLogin = false;
 function netState(){ const n = Object.keys(outbox).length; window.QG_pending = n; document.documentElement.classList.toggle('qg-offline', !navigator.onLine || n > 0 && !flushing && window.QG_netFail === true);
-  let b = document.getElementById('qgOff'); const show = !navigator.onLine || (n > 0 && window.QG_netFail);
+  let b = document.getElementById('qgOff'); const show = !navigator.onLine || needLogin || (n > 0 && window.QG_netFail);
   if(!show){ if(b) b.remove(); return; }
   if(!b){ b = document.createElement('div'); b.id = 'qgOff'; document.body && document.body.appendChild(b); }
-  b.textContent = '📴 Hors ligne' + (n ? ' · ' + n + ' modif' + (n > 1 ? 's' : '') + ' en attente' : '') + ' — le chrono continue, tout se synchronise au retour du réseau';
+  const m = n ? n + ' modif' + (n > 1 ? 's' : '') + ' en attente' : '';
+  if(needLogin && navigator.onLine){ b.textContent = '🔑 Reconnecte-toi pour envoyer tes modifs' + (m ? ' · ' + m : '') + ' (touche ici, rien n\'est perdu)'; b.style.pointerEvents = 'auto'; b.style.cursor = 'pointer'; b.onclick = () => { try{ sessionStorage.removeItem('qg.entered'); }catch(e){} location.reload(); }; return; }
+  b.style.pointerEvents = ''; b.style.cursor = ''; b.onclick = null;
+  b.textContent = '📴 Hors ligne' + (m ? ' · ' + m : '') + ' — le chrono continue, tout se synchronise au retour du réseau';
+}
+/* connexion valide obligatoire : sans elle le serveur refuse les écritures et répond « aucune donnée » aux lectures */
+async function authed(){
+  let session = null, error = null;
+  try{ ({ data:{ session }, error } = await sb.auth.getSession()); }catch(e){ error = e; }
+  needLogin = !session && !storedSession();
+  if(!session) throw err('unavailable', (error && error.message) || 'connexion pas encore rétablie');
+  return session;
+}
+const same = (a, b) => stab(a) === stab(b);
+const stab = v => JSON.stringify(v === undefined ? null : v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, kk) => (o[kk] = x[kk], o), {}) : x);
+/* deux appareils ont modifié la même chose : on garde les deux modifs, et jamais moins de temps de travail */
+function mergeDoc(path, base, loc, cur){
+  if(cur == null || same(cur, loc) || same(cur, base)) return loc;
+  if(!base && /^tasks\/(rec|perma)-/.test(path) && !loc.spent && !loc.done) return cur; // tâche du jour recréée à vide : celle du serveur gagne
+  const B = base || {}, out = { ...cur }, segs = a => (a || []).reduce((n, x) => n + (x.b - x.a), 0);
+  new Set([...Object.keys(B), ...Object.keys(loc)]).forEach(k => {
+    if(same(loc[k], B[k])) return;                 // pas touché ici
+    if(!(k in loc)){ if(same(cur[k], B[k])) delete out[k]; return; }
+    if(same(cur[k], B[k])){ out[k] = loc[k]; return; } // pas touché ailleurs
+    const l = loc[k], c = cur[k];
+    if(path.startsWith('tasks/')){
+      if(k === 'spent' || k === 'paused'){ out[k] = Math.max(+l || 0, +c || 0); return; }
+      if(k === 'runLog' || k === 'spentLog'){ const o = { ...(c || {}) }; Object.entries(l || {}).forEach(([d, v]) => o[d] = Math.max(+v || 0, +o[d] || 0)); out[k] = o; return; }
+      if(k === 'cred'){ const o = { ...(c || {}) }; Object.entries(l || {}).forEach(([d, v]) => { if(!o[d] || (v.s || 0) >= (o[d].s || 0)) o[d] = v; }); out[k] = o; return; }
+      if(k === 'slog'){ const o = { ...(c || {}) }; Object.entries(l || {}).forEach(([d, v]) => { if(segs(v) >= segs(o[d])) o[d] = v; }); out[k] = o; return; }
+    }
+    out[k] = l;
+  });
+  return out;
 }
 async function flush(){
   if(flushing || !Object.keys(outbox).length) return; flushing = true;
+  let stop = false, bad = 0;
   try{
+    await authed();
     const owner = await uid();
     for(const [path, w] of Object.entries(outbox)){
-      let error;
-      try{ ({ error } = w.op === 'del' ? await sb.from('qg_docs').delete().eq('path', path) : await sb.from('qg_docs').upsert({ owner, path, coll: collOf(path), data: w.data, updated_at: new Date(w.at).toISOString() })); }catch(e){ error = e; }
-      if(error){ const net = /fetch|network|load failed|timeout|offline/i.test(error.message || '') || !error.code;
-        if(net){ window.QG_netFail = true; break; }
-        console.warn('QG écriture refusée', path, error); window.QG_lastErr = error.message; }
-      if(outbox[path] === w){ delete outbox[path]; idb.del('outbox', path); }
-      window.QG_netFail = false;
+      let error = null, data = w.data;
+      try{
+        if(w.op === 'set' && (w.chk || Date.now() - w.at > 10000)){ // écrit hors ligne : on regarde d'abord ce que le serveur a
+          const r = await sb.from('qg_docs').select('data').eq('path', path).maybeSingle();
+          if(r.error) throw r.error;
+          data = mergeDoc(path, w.base, w.data, r.data && r.data.data);
+        }
+        ({ error } = w.op === 'del' ? await sb.from('qg_docs').delete().eq('path', path) : await sb.from('qg_docs').upsert({ owner, path, coll: collOf(path), data, updated_at: new Date().toISOString() }));
+      }catch(e){ error = e; }
+      if(error){
+        window.QG_lastErr = error.message;
+        const refused = /^(22|23)/.test(error.code || ''); // donnée refusée : on garde quand même et on passe à la suivante
+        if(refused){ bad++; console.warn('QG écriture refusée', path, error); continue; }
+        stop = true; break; // réseau ou connexion : on garde tout et on réessaie
+      }
+      touched[path] = Date.now();
+      if(w.op === 'del') delete srv[path]; else srv[path] = data;
+      if(outbox[path] === w){ delete outbox[path]; await idb.del('outbox', path); keepLs();
+        if(w.op === 'set' && !same(data, store[path])){ store[path] = data; idb.put('docs', path, data); emit(path); } }
+      else if(outbox[path]) outbox[path].base = clone(data);
     }
-  } finally { flushing = false; netState(); if(Object.keys(outbox).length){ clearTimeout(flushT); flushT = setTimeout(flush, navigator.onLine ? 15000 : 60000); } }
+  }catch(e){ stop = true; window.QG_lastErr = e.message; }
+  finally { flushing = false; window.QG_netFail = stop; netState(); const left = Object.keys(outbox).length; if(left){ clearTimeout(flushT); flushT = setTimeout(flush, stop ? (navigator.onLine ? 15000 : 60000) : left > bad ? 50 : 300000); } }
+}
+/* secours si la base locale du navigateur refuse d'écrire */
+let lsBox = false;
+const boxKey = async () => 'qg.obx.' + (await uid());
+async function keepLs(){ if(lsBox) lsSet(await boxKey(), outbox); }
+async function queueWrite(path, w){
+  const prev = outbox[path]; w.at = Date.now(); w.chk = !navigator.onLine || !serverOk || !!window.QG_netFail || !!(prev && prev.chk);
+  w.base = prev ? prev.base : (path in srv ? clone(srv[path]) : null);
+  outbox[path] = w; touched[path] = w.at;
+  const saved = idb.put('outbox', path, w);
+  flush(); netState();
+  if(await saved == null){ lsBox = true; } await keepLs(); // gardée sur l'appareil avant de rendre la main
 }
 addEventListener('online', () => { netState(); flush().then(() => resync()); });
 addEventListener('offline', netState);
@@ -176,6 +243,7 @@ document.addEventListener('visibilitychange', () => { if(!document.hidden && nav
 
 let chanOn = false;
 async function fetchAll(){
+  await authed();
   const rows = []; let from = 0;
   for(;;){
     const { data, error } = await sb.from('qg_docs').select('path,data').range(from, from + 999);
@@ -184,29 +252,34 @@ async function fetchAll(){
   }
   return rows;
 }
-function applyServer(rows, full){
-  const seen = new Set();
-  rows.forEach(r => { seen.add(r.path); if(r.path in outbox) return; if(JSON.stringify(store[r.path]) !== JSON.stringify(r.data)){ store[r.path] = r.data; emit(r.path); } });
-  if(full) Object.keys(store).forEach(p => { if(!seen.has(p) && !(p in outbox)){ delete store[p]; emit(p); } });
-  const snap = {}; Object.keys(store).forEach(p => snap[p] = store[p]);
-  idb.clear('docs').then(() => idb.putMany('docs', snap));
+function applyServer(rows, full, t0){
+  if(!rows.length && Object.keys(srv).length > 5) throw err('unavailable', 'réponse vide du serveur'); // jamais tout effacer sur une réponse vide
+  const seen = new Set(), late = p => (touched[p] || 0) >= t0;
+  rows.forEach(r => { seen.add(r.path); if(late(r.path)) return; srv[r.path] = r.data; if(r.path in outbox) return; if(!same(store[r.path], r.data)){ store[r.path] = r.data; emit(r.path); } });
+  if(full) Object.keys(store).forEach(p => { if(!seen.has(p) && !late(p)){ delete srv[p]; if(!(p in outbox)){ delete store[p]; emit(p); } } });
+  idb.replaceAll('docs', { ...store });
+  if(!serverOk){ serverOk = true; emitAll(); }
 }
+async function pull(){ const t0 = Date.now(), rows = await fetchAll(); applyServer(rows, true, t0); window.QG_netFail = false; netState(); }
 async function loadAll(){
   await ready;
-  const [cached, pend] = await Promise.all([idb.all('docs'), idb.all('outbox')]);
-  Object.assign(outbox, pend);
-  Object.entries(cached).forEach(([p, v]) => store[p] = v);
-  Object.entries(pend).forEach(([p, w]) => { if(w.op === 'del') delete store[p]; else store[p] = w.data; });
+  const [cached, pend, box] = await Promise.all([idb.all('docs'), idb.all('outbox'), boxKey().then(k => lsGet(k, {}))]);
+  Object.entries(box).forEach(([p, w]) => { if(!pend[p] || pend[p].at < w.at) pend[p] = w; });
+  if(Object.keys(box).length) lsBox = true;
+  Object.entries(cached).forEach(([p, v]) => { store[p] = v; if(!(p in pend)) srv[p] = v; });
+  Object.entries(pend).forEach(([p, w]) => { w.chk = true; outbox[p] = w; if(w.base != null) srv[p] = w.base; if(w.op === 'del') delete store[p]; else store[p] = w.data; });
   const haveCache = Object.keys(cached).length > 0;
+  const local = () => { if(!cacheOk && !serverOk){ cacheOk = true; emitAll(); } }; // pas de réseau : on travaille sur la copie locale
+  if(haveCache && (!navigator.onLine || window.QG_OFFLINE_START)) cacheOk = true;
   const server = (async () => {
     for(let t = 0; ; t++){
-      try{ const rows = await fetchAll(); applyServer(rows, true); window.QG_netFail = false; netState(); flush(); return; }
-      catch(e){ if(haveCache){ window.QG_netFail = true; netState(); if(t >= 2) { setTimeout(() => { if(navigator.onLine) resync(); }, 30000); return; } }
+      try{ await pull(); flush(); return; }
+      catch(e){ if(haveCache){ window.QG_netFail = true; netState(); if(t >= 2) { local(); setTimeout(() => { if(navigator.onLine) resync(); }, 30000); return; } }
         else if(t >= 6) throw err('unavailable', e.message);
         await new Promise(r => setTimeout(r, 800 * (t + 1))); }
     }
   })();
-  if(!haveCache) await server; else server.catch(() => {});
+  if(!haveCache) await server; else { server.catch(() => {}); setTimeout(local, 8000); }
   if(!chanOn){ chanOn = true; openChan(); }
 }
 /* temps réel + filet de sécurité : si le direct décroche (téléphone en veille, réseau qui saute), on relit tout */
@@ -215,8 +288,8 @@ function openChan(){
   if(chan) try{ sb.removeChannel(chan); }catch(e){}
   chanOk = false;
   const ch = chan = sb.channel('qg_docs_' + Math.random().toString(36).slice(2)).on('postgres_changes', { event:'*', schema:'public', table:'qg_docs' }, p => {
-      if(p.eventType === 'DELETE'){ const path = p.old && p.old.path; if(path && path in store && !(path in outbox)){ delete store[path]; idb.del('docs', path); emit(path); } }
-      else { const r = p.new; if(!r || r.path in outbox) return; if(JSON.stringify(store[r.path]) === JSON.stringify(r.data)) return; store[r.path] = r.data; idb.put('docs', r.path, r.data); emit(r.path); }
+      if(p.eventType === 'DELETE'){ const path = p.old && p.old.path; if(path){ touched[path] = Date.now(); delete srv[path]; } if(path && path in store && !(path in outbox)){ delete store[path]; idb.del('docs', path); emit(path); } }
+      else { const r = p.new; if(!r) return; if(r.path in outbox){ if(!flushing) srv[r.path] = r.data; return; } touched[r.path] = Date.now(); srv[r.path] = r.data; if(JSON.stringify(store[r.path]) === JSON.stringify(r.data)) return; store[r.path] = r.data; idb.put('docs', r.path, r.data); emit(r.path); }
     }).subscribe(st => {
       if(ch !== chan) return;
       if(st === 'SUBSCRIBED'){ chanOk = true; if(subOnce) resync(); subOnce = true; }
@@ -231,15 +304,16 @@ setInterval(() => { if(!document.hidden && (Date.now() - lastSync > 60000)) sync
 async function resync(){
   lastSync = Date.now();
   await flush();
-  try{ const rows = await fetchAll(); applyServer(rows, true); window.QG_netFail = false; netState(); }catch(e){}
+  try{ await pull(); }catch(e){ if(Object.keys(outbox).length) window.QG_netFail = true; netState(); }
 }
 const collOf = p => p.slice(0, p.lastIndexOf('/'));
 const clone = v => v == null ? v : JSON.parse(JSON.stringify(v));
 function collSnap(name){
   const docs = Object.keys(store).filter(p => collOf(p) === name).map(p => ({ id: p.slice(name.length + 1), data: () => clone(store[p]) }));
-  return { docs, size: docs.length, empty: !docs.length, metadata:{ fromCache:false } };
+  return { docs, size: docs.length, empty: !docs.length, metadata:{ fromCache: !serverOk && !cacheOk } };
 }
-function docSnap(path){ const ex = path in store; return { id: path.split('/').pop(), exists: ex, data: () => ex ? clone(store[path]) : undefined, metadata:{ fromCache:false } }; }
+function docSnap(path){ const ex = path in store; return { id: path.split('/').pop(), exists: ex, data: () => ex ? clone(store[path]) : undefined, metadata:{ fromCache: !serverOk && !cacheOk } }; }
+function emitAll(){ listeners.forEach(l => { try{ l.cb(l.kind === 'doc' ? docSnap(l.key) : collSnap(l.key)); }catch(e){ console.error(e); } }); }
 let emitT = null; const pend = new Set();
 function emit(path){ pend.add(path); if(emitT) return; emitT = setTimeout(() => { emitT = null; const ps = [...pend]; pend.clear();
   listeners.forEach(l => { const hit = l.kind === 'doc' ? ps.includes(l.key) : ps.some(p => collOf(p) === l.key); if(hit){ try{ l.cb(l.kind === 'doc' ? docSnap(l.key) : collSnap(l.key)); }catch(e){ console.error(e); } } }); }, 0); }
@@ -251,13 +325,11 @@ function sub(kind, key, cb, onErr){
 }
 async function setDoc(path, data){
   data = clone(data); store[path] = data; emit(path); idb.put('docs', path, data);
-  const w = { op:'set', data, at: Date.now() }; outbox[path] = w; const saved = idb.put('outbox', path, w);
-  flush(); netState(); await saved; // la modif est au moins gardée dans le téléphone avant de rendre la main
+  await queueWrite(path, { op:'set', data });
 }
 async function delDoc(path){
   if(path in store){ delete store[path]; emit(path); } idb.del('docs', path);
-  const w = { op:'del', at: Date.now() }; outbox[path] = w; const saved = idb.put('outbox', path, w);
-  flush(); netState(); await saved;
+  await queueWrite(path, { op:'del' });
 }
 const db = {
   collection: name => ({ onSnapshot: (cb, onErr) => sub('coll', name, cb, onErr) }),
@@ -1431,7 +1503,7 @@ function startApp(p, session){
 }
 /* ---------- LA LIGUE : classement, défis, trophées, sessions live, fil, objectif hebdo ---------- */
 const DIVS = [['Bronze','🥉','#c98a4b'],['Argent','🥈','#a9b4c2'],['Or','🥇','#f2b632'],['Saphir','💠','#3d7bfd'],['Rubis','♦️','#e0306a'],['Émeraude','💚','#25b86a'],['Améthyste','🔮','#9b59d0'],['Diamant','💎','#45c8f0']];
-const LG = { rows: [], me: null, last: null, open: false, myName: 'Louis', started: false, feed: [], chs: [], tab: 'div' };
+const LG = { rows: [], me: null, last: null, open: false, myName: 'Louis', started: false, feed: [], chs: [], tab: 'all' };
 const fhL = s => { const m = Math.round((s || 0) / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); };
 const ymdL = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 function curMon(){ const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return ymdL(d); }
@@ -1440,6 +1512,7 @@ const lgToast = m => { if(window.QG_toast) QG_toast(m); else console.log(m); };
 const weekOf = r => { const mon = curMon(); let s = 0; Object.entries(r.days || {}).forEach(([d, v]) => { if(d >= mon) s += +v || 0; }); return Math.max(s, r.week === mon ? r.secs || 0 : 0); };
 const isLive = r => r && r.live_since && (Date.now() - new Date(r.updated_at || 0).getTime() < 5 * 60e3);
 function myDivRows(){ const me = LG.me; if(!me) return []; return LG.rows.filter(r => r.division === me.division).map(r => ({ ...r, s: weekOf(r) })).sort((a, b) => b.s - a.s || a.name.localeCompare(b.name)); }
+function allRows(){ return LG.rows.map(r => ({ ...r, s: weekOf(r) })).sort((a, b) => b.s - a.s || a.name.localeCompare(b.name)); }
 async function lgLoad(){
   const u = await uid();
   const [r1, r2, r3] = await Promise.all([ sb.from('qg_league').select('*'), sb.from('qg_feed').select('*').order('at', { ascending:false }).limit(60), sb.from('qg_challenges').select('*').order('created_at', { ascending:false }).limit(40) ]);
@@ -1483,7 +1556,7 @@ async function lgSync(){
     else { sess.last = now; if(sess.day && sess.day !== ymdL(new Date())) sess.w0 -= (sess.dayW || 0); sess.w = Math.max(sess.w || 0, todayW); if(subj) sess.subj = subj; }
     sess.day = ymdL(new Date()); sess.dayW = todayW; lsSet('qg.sess', sess); }
   const liveSince = W.running && sess ? new Date(sess.start).toISOString() : null;
-  const before = myDivRows(), mineBefore = LG.last;
+  const before = allRows(), mineBefore = LG.last;
   const row = { owner: u, name: LG.myName, week, secs, days, live_since: liveSince, live_subj: W.running ? subj : null, avatar: (window.QG_P && QG_P.avatar) || null };
   if(window.QG_P && QG_P.sexe) row.sexe = QG_P.sexe;
   const vsnap = citySnap(); if(vsnap) row.ville = vsnap;
@@ -1540,8 +1613,8 @@ function lgBtn(){
   if(!b){ b = document.createElement('button'); b.id = 'qgLgBtn'; b.onclick = () => lgOpen(); document.body.appendChild(b); addEventListener('resize', lgPlace); setInterval(lgPlace, 3000); }
   lgPlace();
   const me = LG.me; if(!me){ b.textContent = '🏆 Ligue'; return; }
-  const L = myDivRows(), r = L.findIndex(x => x.owner === me.owner) + 1, D = DIVS[me.division] || DIVS[0], n = unseen() + pendingIn();
-  b.innerHTML = D[1] + ' <b>' + (r || '–') + '<sup>' + (r === 1 ? 'er' : 'e') + '</sup></b><small>' + D[0] + '</small>' + (n ? '<em class="lg-dot">' + n + '</em>' : '');
+  const L = allRows(), r = L.findIndex(x => x.owner === me.owner) + 1, D = DIVS[me.division] || DIVS[0], n = unseen() + pendingIn();
+  b.innerHTML = '🏆 <b>' + (r || '–') + '<sup>' + (r === 1 ? 'er' : 'e') + '</sup></b><small>sur ' + L.length + '</small>' + (n ? '<em class="lg-dot">' + n + '</em>' : '');
   b.style.setProperty('--lg', D[2]);
   try{ lgCard(); }catch(e){}
 }
@@ -1564,10 +1637,10 @@ function goalBar(me){
 function lgDraw(){
   const m = document.getElementById('qgLg'); if(!m) return;
   const me = LG.me, D = me ? DIVS[me.division] || DIVS[0] : DIVS[0], tab = LG.tab;
-  const tabs = [['div','🏆 Ma division'],['all','🌍 Tous'],['mois','📅 Mois'],['pires','💀 Pires'],['paris','🎲 Paris'],['fil','📣 Fil' + (unseen() ? ' (' + unseen() + ')' : '')],['defis','⚔️ Défis' + (pendingIn() ? ' (' + pendingIn() + ')' : '')]];
+  const tabs = [['all','🏆 Tous'],['div',D[1] + ' Ma division'],['mois','📅 Mois'],['pires','💀 Pires'],['paris','🎲 Paris'],['fil','📣 Fil' + (unseen() ? ' (' + unseen() + ')' : '')],['defis','⚔️ Défis' + (pendingIn() ? ' (' + pendingIn() + ')' : '')]];
   let body = '';
   if(tab === 'div' || tab === 'all'){
-    const L = tab === 'all' ? LG.rows.map(r => ({ ...r, s: weekOf(r) })).sort((a, b) => b.s - a.s || b.division - a.division) : myDivRows();
+    const L = tab === 'all' ? allRows() : myDivRows();
     const n = L.length, inDiv = tab === 'div';
     const up = inDiv && me && me.division < DIVS.length - 1 && n >= 2 ? Math.max(1, Math.floor(n * 0.3)) : 0, down = inDiv && me && me.division > 0 && n >= 3 ? Math.max(1, Math.floor(n * 0.3)) : 0;
     const myI = me ? L.findIndex(r => r.owner === me.owner) : -1;
@@ -1579,7 +1652,7 @@ function lgDraw(){
           + '<div class="lg-row ' + zone + (mine ? ' me' : '') + '"><span class="lg-r">' + (i + 1) + '</span><span class="lg-av">' + avOf(r) + '</span><span class="lg-n">' + escH(r.name) + (mine ? ' (toi)' : '') + (isLive(r) ? ' <u class="lg-live">LIVE</u>' : '') + (inDiv ? '' : ' <small>' + (DIVS[r.division] || DIVS[0])[1] + '</small>') + '</span><span class="lg-h">' + fhL(r.s) + '</span>'
           + (mine ? '<span></span><span></span>' : '<button class="lg-poke" data-duel="' + r.owner + '" title="Le défier">⚔️</button><button class="lg-poke" data-poke="' + r.owner + '" title="Le secouer">👊</button>') + '</div>';
       }).join('') : '<p class="lg-empty">Lance ton chrono pour entrer dans la ligue.</p>') + '</div>'
-      + '<p class="lg-rules">Seul le <b>chrono</b> sur tes matières compte (hors pauses). Lundi, les 30 % du haut montent, ceux du bas descendent. ⚔️ = défier · 👊 = secouer.</p>';
+      + '<p class="lg-rules">Seul le <b>chrono</b> sur tes matières compte (hors pauses).' + (inDiv ? ' Lundi, les 30 % du haut montent, ceux du bas descendent.' : '') + ' ⚔️ = défier · 👊 = secouer.</p>';
   } else if(tab === 'mois'){ body = tabMois(me);
   } else if(tab === 'pires'){ body = tabPires(me);
   } else if(tab === 'paris'){ body = tabParis(me);
@@ -1605,7 +1678,7 @@ function lgDraw(){
   }
   const ps = pushState();
   m.querySelector('.lg-box').innerHTML = '<button class="lg-x" id="lgX">✕</button>'
-    + '<div class="lg-head" style="--lg:' + D[2] + '"><div class="lg-badge">' + D[1] + '</div><h2>Ligue ' + D[0] + '</h2><p>⏳ Fin de la saison dans <b>' + seasonLeft() + '</b></p></div>'
+    + '<div class="lg-head" style="--lg:' + D[2] + '"><div class="lg-badge">' + (tab === 'div' ? D[1] : '🏆') + '</div><h2>' + (tab === 'div' ? 'Division ' + D[0] : 'Classement') + '</h2><p>⏳ Fin de la saison dans <b>' + seasonLeft() + '</b></p></div>'
     + (me && me.prev && me.prev.week && !lsGet('qg.lgprev.' + me.prev.week, false) ? '<div class="lg-prev">' + (me.prev.to > me.prev.from ? '🎉 Tu es monté' : me.prev.to < me.prev.from ? '📉 Tu es descendu' : '🏁 Tu es resté') + ' en <b>' + DIVS[me.prev.to][0] + '</b> la semaine dernière. <button id="lgPrevOk">OK</button></div>' : '')
     + '<div class="lg-tabs">' + tabs.map(([k, l]) => '<button class="' + (k === tab ? 'on' : '') + '" data-tab="' + k + '">' + l + '</button>').join('') + '</div>' + body
     + '<div class="lg-notif">' + (ps === 'granted' ? '🔔 Notifs activées. <button id="lgTest">Tester</button>' : ps === 'ios' ? '🔔 Pour les notifs : installe le QG sur l\'écran d\'accueil. <button id="lgInst">Voir comment</button>' : ps === 'no' ? 'Ce navigateur ne gère pas les notifs.' : ps === 'denied' ? '🔕 Notifs bloquées : autorise-les dans les réglages pour ce site.' : '<button id="lgPush" class="lg-main">🔔 Activer les notifs</button><small>Sans ça, tu rates les défis, les dépassements et le chambrage.</small>') + '</div>';
@@ -1679,14 +1752,14 @@ function lgCard(){
     const h = [...pane.querySelectorAll('h1,h2,h3,b,strong,div')].find(e => /^Lancer le chrono$/.test((e.textContent || '').trim()));
     let card = h; while(card && card.parentElement && card.parentElement !== pane) card = card.parentElement;
     if(card && card.parentElement === pane) pane.insertBefore(c, card); else pane.insertBefore(c, pane.firstElementChild ? pane.firstElementChild.nextSibling : null); }
-  const me = LG.me, D = DIVS[me.division] || DIVS[0], L = myDivRows(), i = L.findIndex(r => r.owner === me.owner), top = L.slice(0, 3);
+  const me = LG.me, D = DIVS[me.division] || DIVS[0], L = allRows(), i = L.findIndex(r => r.owner === me.owner), top = L.slice(0, 3);
   const lives = LG.rows.filter(r => r.owner !== me.owner && isLive(r)), pin = pendingIn(), act = LG.chs.filter(x => x.status === 'active' && (x.a === me.owner || x.b === me.owner)).length;
   const line = L.length < 2 ? 'Invite tes potes : plus on est, plus c\'est drôle 😈' : i > 0 ? '⚔️ <b>' + fhL(L[i - 1].s - L[i].s + 60) + '</b> pour passer devant <b>' + escH(L[i - 1].name) + '</b>' : '👑 Tu mènes ! <b>' + escH(L[1].name) + '</b> à ' + fhL(L[0].s - L[1].s);
   const g = me.goal_h || 0, ws = weekOf(me), pct = g ? Math.min(100, Math.round(ws / (g * 3600) * 100)) : 0;
   const sig = JSON.stringify([pushState(), me.division, L.map(r => [r.owner, Math.round(r.s / 60), r.avatar]), lives.map(r => r.owner), pin, act, g, Math.round(ws / 60)]);
   if(c.dataset.sig === sig) return; c.dataset.sig = sig;
   c.style.setProperty('--lg', D[2]);
-  c.innerHTML = '<button class="dl-main" id="dlMain"><div class="dl-l"><span class="dl-div">' + D[1] + ' Ligue ' + D[0] + '</span><span class="dl-rank">' + (i + 1) + '<sup>' + (i === 0 ? 'er' : 'e') + '</sup><small>/' + L.length + '</small></span></div>'
+  c.innerHTML = '<button class="dl-main" id="dlMain"><div class="dl-l"><span class="dl-div">🏆 Classement</span><span class="dl-rank">' + (i + 1) + '<sup>' + (i === 0 ? 'er' : 'e') + '</sup><small>/' + L.length + '</small></span></div>'
     + '<div class="dl-m"><div class="dl-pod">' + top.map((r, k) => '<span class="dl-a' + (r.owner === me.owner ? ' me' : '') + '" title="' + escH(r.name) + '">' + avOf(r) + '<i>' + ['🥇','🥈','🥉'][k] + '</i></span>').join('') + '</div><div class="dl-t">' + line + '</div></div><span class="dl-go">›</span></button>'
     + '<button class="dl-goal" id="dlGoal">' + (g ? '🎯 <b>' + fhL(ws) + '</b> / ' + g + ' h cette semaine<i><s style="width:' + pct + '%"></s></i>' : '🎯 Fixe ton objectif de la semaine →') + '</button>'
     + (lives.length ? '<div class="dl-live">' + lives.slice(0, 3).map(r => '<button data-join="' + r.owner + '">🔴 ' + escH(r.name) + ' bosse depuis ' + fhL((Date.now() - new Date(r.live_since).getTime()) / 1000) + ' · <b>Rejoindre</b></button>').join('') + '</div>' : '')
@@ -1720,7 +1793,7 @@ async function lgEnablePush(silent){
 }
 function routeHash(){
   const h = location.hash || '';
-  if(h === '#lg') lgOpen('div'); else if(h === '#fil') lgOpen('fil'); else if(h === '#defis' || h.startsWith('#defi=')) lgOpen('defis');
+  if(h === '#lg') lgOpen('all'); else if(h === '#fil') lgOpen('fil'); else if(h === '#defis' || h.startsWith('#defi=')) lgOpen('defis');
   else if(h.startsWith('#live=')) { const to = h.slice(6); setTimeout(() => joinSheet(to), 600); }
   else if(h === '#villes') setTimeout(() => villesOpen(), 800);
   else if(h === '#vocaux') setTimeout(() => voOpen(), 800); else return;
@@ -1737,7 +1810,7 @@ function liveSheet(){ const me = LG.me, L = LG.rows.filter(r => (!me || r.owner 
 function hubClose(){ const h = document.getElementById('qgHub'); if(h){ h.classList.add('out'); setTimeout(() => h.remove(), 220); } }
 function hubDraw(){
   const h = document.getElementById('qgHub'); if(!h) return;
-  const me = LG.me, L = myDivRows(), i = me ? L.findIndex(r => r.owner === me.owner) : -1, D = me ? DIVS[me.division] || DIVS[0] : DIVS[0];
+  const me = LG.me, L = allRows(), i = me ? L.findIndex(r => r.owner === me.owner) : -1, D = me ? DIVS[me.division] || DIVS[0] : DIVS[0];
   const lives = LG.rows.filter(r => (!me || r.owner !== me.owner) && isLive(r)), pin = pendingIn(), act = me ? LG.chs.filter(c => c.status === 'active' && (c.a === me.owner || c.b === me.owner)).length : 0, nf = unseen();
   const W = window.QG_weekWork && QG_weekWork(), ws = me ? weekOf(me) : (W ? W.tot : 0), g = me && me.goal_h || 0, pct = g ? Math.min(100, Math.round(ws / (g * 3600) * 100)) : 0;
   const days = (window.QG_dayWork && QG_dayWork(60)) || {}; let streak = 0; for(let k = 0; k < 60; k++){ const d = new Date(); d.setDate(d.getDate() - k); const v = days[ymdL(d)] || 0; if(v >= 7200) streak++; else if(k > 0) break; }
@@ -1746,7 +1819,7 @@ function hubDraw(){
   h.innerHTML = '<div class="hb-in"><div class="hb-top"><div><small>' + (hr < 6 ? 'Encore debout' : hr < 12 ? 'Bonjour' : hr < 18 ? 'Salut' : 'Bonsoir') + '</small><h1>' + escH(nm) + ' ' + ((window.QG_P && QG_P.avatar) || '👋') + '</h1></div><button class="hb-x" id="hbX" aria-label="Fermer">✕</button></div>'
     + '<button class="hb-qg" data-go="qg"><span>🏠</span><div><b>Mon QG</b><small>Ta journée, tes tâches, ton chrono</small></div><em>›</em></button>'
     + '<div class="hb-grid">'
-    + '<button class="hb-t" data-go="lg" style="--t:' + D[2] + '"><span>' + D[1] + '</span><b>Classement</b><small>' + (i >= 0 ? (i + 1) + (i ? 'e' : 'er') + ' sur ' + L.length + ' · ' + D[0] : 'Lance un chrono pour entrer') + '</small></button>'
+    + '<button class="hb-t" data-go="lg" style="--t:' + D[2] + '"><span>🏆</span><b>Classement</b><small>' + (i >= 0 ? (i + 1) + (i ? 'e' : 'er') + ' sur ' + L.length : 'Lance un chrono pour entrer') + '</small></button>'
     + '<button class="hb-t" data-go="defis"><span>⚔️</span><b>Défis</b><small>' + (pin ? pin + ' en attente !' : act ? act + ' en cours' : 'Défie un pote') + '</small>' + (pin ? '<em class="hb-dot">' + pin + '</em>' : '') + '</button>'
     + '<button class="hb-t" data-go="fil"><span>📣</span><b>Fil</b><small>' + (nf ? nf + ' nouveau' + (nf > 1 ? 'x' : '') : 'Ce que font tes potes') + '</small>' + (nf ? '<em class="hb-dot">' + nf + '</em>' : '') + '</button>'
     + '<button class="hb-t" data-go="live"><span>🔴</span><b>En live</b><small>' + (lives.length ? lives.slice(0, 2).map(r => escH(r.name)).join(', ') + (lives.length > 2 ? '…' : '') + ' bosse' + (lives.length > 1 ? 'nt' : '') : 'Personne pour l\'instant') + '</small></button>'
@@ -1764,7 +1837,7 @@ function hubDraw(){
   h.querySelector('#hbX').onclick = hubClose;
   h.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const k = b.dataset.go;
     if(k === 'qg') return hubClose();
-    if(k === 'lg' || k === 'defis' || k === 'fil'){ hubClose(); return lgOpen(k === 'lg' ? 'div' : k); }
+    if(k === 'lg' || k === 'defis' || k === 'fil'){ hubClose(); return lgOpen(k === 'lg' ? 'all' : k); }
     if(k === 'live') return liveSheet();
     if(k === 'week') return goalSet();
     if(k === 'troph') return trophSheet();
@@ -1838,17 +1911,17 @@ function lgStart(name){
   setTimeout(() => trSettle().catch(() => {}), 7000); setInterval(() => trSettle().catch(() => {}), 60000);
   const xtra = async () => { try{ await lgLoad(); await betSettle(); await monthSettle(); recordWatch(); await voLoad(); }catch(e){} }; setTimeout(xtra, 9000); setInterval(xtra, 10 * 60000);
   try{ if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(() => {}); navigator.serviceWorker.addEventListener('message', e => { if(e.data && e.data.url){ location.hash = e.data.url.split('#')[1] ? '#' + e.data.url.split('#')[1] : ''; } }); } }catch(e){}
-  window.QG_EXTRA_ACTIONS = window.QG_EXTRA_ACTIONS || []; QG_EXTRA_ACTIONS.push(['Stats','🏠','Accueil', () => hubOpen()], ['Stats','🏆','La ligue', () => lgOpen('div')], ['Stats','⚔️','Mes défis', () => lgOpen('defis')], ['Stats','📣','Le fil des potes', () => lgOpen('fil')], ['Stats','🎯','Objectif de la semaine', () => goalSet()]);
+  window.QG_EXTRA_ACTIONS = window.QG_EXTRA_ACTIONS || []; QG_EXTRA_ACTIONS.push(['Stats','🏠','Accueil', () => hubOpen()], ['Stats','🏆','La ligue', () => lgOpen('all')], ['Stats','⚔️','Mes défis', () => lgOpen('defis')], ['Stats','📣','Le fil des potes', () => lgOpen('fil')], ['Stats','🎯','Objectif de la semaine', () => goalSet()]);
   lgBtn();
   lgFn({ action:'tick' }).catch(() => {});
   const upd = (key, idk) => p => { const r = p.new; if(!r) return; const L = LG[key], i = L.findIndex(x => x[idk] === r[idk]); if(i >= 0) L[i] = r; else L.unshift(r); lgBtn(); if(LG.open) lgDraw(); };
   sb.channel('qg_social_' + Math.random().toString(36).slice(2))
     .on('postgres_changes', { event:'*', schema:'public', table:'qg_league' }, p => {
       const r = p.new; if(!r || !r.owner) return;
-      const before = myDivRows(), meI = LG.me ? before.findIndex(x => x.owner === LG.me.owner) : -1;
+      const before = allRows(), meI = LG.me ? before.findIndex(x => x.owner === LG.me.owner) : -1;
       const i = LG.rows.findIndex(x => x.owner === r.owner); if(i >= 0) LG.rows[i] = r; else LG.rows.push(r);
       if(LG.me && r.owner === LG.me.owner) LG.me = r;
-      if(LG.me && r.owner !== LG.me.owner){ const after = myDivRows(), meJ = after.findIndex(x => x.owner === LG.me.owner), oI = before.findIndex(x => x.owner === r.owner), oJ = after.findIndex(x => x.owner === r.owner);
+      if(LG.me && r.owner !== LG.me.owner){ const after = allRows(), meJ = after.findIndex(x => x.owner === LG.me.owner), oI = before.findIndex(x => x.owner === r.owner), oJ = after.findIndex(x => x.owner === r.owner);
         if(meI >= 0 && meJ > meI && oI > meI && oJ < meJ) lgToast('⚡ ' + r.name + ' vient de te dépasser. Tu vas laisser faire ?'); }
       lgBtn(); if(LG.open) lgDraw();
     })
@@ -1872,11 +1945,11 @@ function lgStart(name){
   if(cached && (!navigator.onLine || window.QG_OFFLINE_START)){ prof = cached.prof; count = cached.count; tries = -1; }
   for(;tries >= 0;){
     try{
-      const r1 = await sb.from('qg_docs').select('data').eq('path', 'meta/profile').maybeSingle(); if(r1.error) throw r1.error; prof = r1.data && r1.data.data;
+      const r1 = await Promise.race([sb.from('qg_docs').select('data').eq('path', 'meta/profile').maybeSingle(), new Promise(r => setTimeout(() => r({ error: new Error('timeout') }), cached ? 4000 : 20000))]); if(r1.error) throw r1.error; prof = r1.data && r1.data.data;
       if(!prof){ const r2 = await sb.from('qg_docs').select('path', { count:'exact', head:true }); if(r2.error) throw r2.error; count = r2.count || 0; }
       lsSet(PK, { prof, count });
       break;
-    }catch(e){ if(cached && tries >= 1){ prof = cached.prof; count = cached.count; break; } if(++tries > 4){ await domReady; document.body.insertAdjacentHTML('beforeend', '<div id="qgLogin"><div class="qgl-box"><h1>Le QG</h1><p>Pas de connexion au serveur. Recharge la page.</p></div></div>'); return; } await new Promise(r => setTimeout(r, 1500 * tries)); }
+    }catch(e){ if(cached){ prof = cached.prof; count = cached.count; break; } if(++tries > 4){ await domReady; document.body.insertAdjacentHTML('beforeend', '<div id="qgLogin"><div class="qgl-box"><h1>Le QG</h1><p>Pas de connexion au serveur. Recharge la page.</p></div></div>'); return; } await new Promise(r => setTimeout(r, 1500 * tries)); }
   }
   await domReady;
   if(prof){ startApp(prof, session); return; }
