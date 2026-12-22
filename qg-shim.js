@@ -807,15 +807,9 @@ function citySnap(){
   (I.floors || []).forEach(f => addIv('floor:' + f.t)); (I.deco || []).forEach(d => addIv('deco:' + kOf(d)));
   ['roof', 'res', 'city'].forEach(k => (I[k] || []).forEach(x => addIv(k + ':' + kOf(x)))); (I.sp || []).forEach(x => addIv('sp:' + kOf(x)));
   return { f: (B.floors || []).slice(0, 40).map(f => [f.t, (f.res || []).filter(Boolean).map(kOf).slice(0, 8)]), r: (B.roof || []).map(kOf).slice(0, 12), c: (B.city || []).map(kOf).slice(0, 6),
-    g: [...(B.gnd || []), ...(L.L || []), ...(L.R || []), ...(B.sp || [])].map(kOf).filter(Boolean).slice(0, 24), s: (B.sky || []).map(kOf).slice(0, 10), iv };
-}
-function cityHtml(v){
-  if(!v || !(v.f || []).length) return '<p class="lg-empty">Pas encore de ville. Il faut bosser pour construire, eh oui.</p>';
-  const ic = (k, id) => '<i title="' + escH(cityItem(k + ':' + id).n) + '">' + escH(cityItem(k + ':' + id).ic) + '</i>';
-  const sky = (v.s || []).map(x => ic('sp', x)).join(''), roof = (v.r || []).map(x => ic('roof', x)).join('');
-  const floors = (v.f || []).slice().reverse().map(([t, res]) => '<div class="cv-fl"><span>' + escH(cityItem('floor:' + t).n) + '</span><b>' + (res || []).map(x => ic('res', x)).join('') + '</b></div>').join('');
-  return '<div class="cv"><div class="cv-sky">' + sky + '</div><div class="cv-tower"><div class="cv-roof">' + (roof || '🏗️') + '</div>' + floors + '</div><div class="cv-gnd">' + (v.g || []).map(x => ic('sp', x)).join('') + '</div>'
-    + '<p class="cv-k">' + v.f.length + ' étage' + (v.f.length > 1 ? 's' : '') + ' · ' + v.f.reduce((a, f) => a + (f[1] || []).length, 0) + ' habitant' + ' · ' + Object.values(v.iv || {}).reduce((a, b) => a + b, 0) + ' objet(s) en stock</p></div>';
+    g: [...(B.gnd || []), ...(L.L || []), ...(L.R || []), ...(B.sp || [])].map(kOf).filter(Boolean).slice(0, 24), s: (B.sky || []).map(kOf).slice(0, 10), iv,
+    // le plan exact, pour que les autres voient la même chose que toi
+    b: { floors: (B.floors || []).slice(0, 80).map(f => ({ t: f.t, c: f.c, d: f.d || {}, res: f.res || [] })), roof: B.roof || [], city: B.city || [], lots: { L: L.L || [], R: L.R || [] }, gnd: (B.gnd || []).map(o => ({ k: o.k, x: o.x })), sky: (B.sky || []).map(o => ({ k: o.k, x: o.x, y: o.y })) } };
 }
 /* --- inventaire : retirer / donner un objet --- */
 function invTake(B, id){
@@ -899,11 +893,19 @@ async function villesOpen(focus){
   if(focus){ const r = LG.rows.find(x => x.owner === focus); if(r){ d.remove(); cityView(r); } }
 }
 function cityView(r){
-  if(!r) return;
-  sheet('<h3>' + avOf(r) + ' La ville de ' + escH(r.name) + '</h3>' + cityHtml(r.ville) + '<button class="gg-go" id="cvTr">🔁 Lui proposer un troc</button><button class="lg-cancel">Retour</button>', d => {
-    d.querySelector('.lg-cancel').onclick = () => { d.remove(); villesOpen(); };
-    d.querySelector('#cvTr').onclick = () => { d.remove(); tradeNew(r); };
-  });
+  if(!r) return; const v = r.ville || {}, F = v.f || [], hab = F.reduce((a, f) => a + (f[1] || []).length, 0);
+  let svg = ''; if(F.length && window.QG_cityDraw) try{ svg = QG_cityDraw(v, r.name); }catch(e){ console.warn('ville', e); }
+  const old = document.getElementById('qgCity'); if(old) old.remove();
+  const d = document.createElement('div'); d.id = 'qgCity';
+  d.innerHTML = '<div class="ct-h"><button class="ct-b" id="ctBack">‹ Retour</button><div><b>' + avOf(r) + ' La ville de ' + escH(r.name) + '</b><small>' + F.length + ' étage' + (F.length > 1 ? 's' : '') + ' · ' + hab + ' habitant' + (hab > 1 ? 's' : '') + '</small></div>'
+    + (svg ? '<button class="ct-b" id="ctZ">🔍 Zoomer</button>' : '') + '<button class="ct-b ct-tr" id="cvTr">🔁 Troc</button></div>'
+    + '<div class="ct-s">' + (svg || '<p class="lg-empty">Pas encore de ville. Il faut bosser pour construire, eh oui.</p>') + '</div>';
+  document.body.appendChild(d);
+  const st = d.querySelector('.ct-s'), z = d.querySelector('#ctZ');
+  const mid = () => { st.scrollLeft = (st.scrollWidth - st.clientWidth) / 2; st.scrollTop = st.scrollHeight; }; mid();
+  if(z) z.onclick = () => { const on = st.classList.toggle('zoom'); z.textContent = on ? '🏙️ Tout voir' : '🔍 Zoomer'; mid(); };
+  d.querySelector('#ctBack').onclick = () => { d.remove(); villesOpen(); };
+  d.querySelector('#cvTr').onclick = () => { d.remove(); tradeNew(r); };
 }
 window.QG_villes = villesOpen; window.QG_trSettle = () => trSettle(); window.QG_citySnap = citySnap;
 /* --- MA CLASSE : comparer sa moyenne avec ceux qui la partagent --- */
@@ -1559,9 +1561,11 @@ async function lgSync(){
   const before = allRows(), mineBefore = LG.last;
   const row = { owner: u, name: LG.myName, week, secs, days, live_since: liveSince, live_subj: W.running ? subj : null, avatar: (window.QG_P && QG_P.avatar) || null };
   if(window.QG_P && QG_P.sexe) row.sexe = QG_P.sexe;
-  const vsnap = citySnap(); if(vsnap) row.ville = vsnap;
+  const vsnap = villeRow(); if(vsnap) row.ville = vsnap;
   if(!W.running) row.live_with = null;
-  const sig = JSON.stringify([secs, week, LG.myName, row.avatar, liveSince, row.live_subj, days, row.sexe, row.ville]);
+  // le chrono tourne sur un autre de mes appareils : celui-ci ne touche pas à mon direct
+  if(otherDev()) ['live_since', 'live_subj', 'live_with'].forEach(k => delete row[k]);
+  const sig = JSON.stringify([secs, week, LG.myName, row.avatar, liveSince, row.live_subj, days, row.sexe, vsnap && { ...vsnap, run: runSig(vsnap.run) }]);
   if(sig !== LG.sig || now - (LG.at || 0) > 120e3){ const { error } = await sb.from('qg_league').upsert(row); if(!error){ LG.sig = sig; LG.at = now; } else console.warn('ligue', error.message); }
   await lgLoad();
   if(LG.me && mineBefore != null && secs > mineBefore){
@@ -1649,7 +1653,7 @@ function lgDraw(){
       + '<div class="lg-list">' + (n ? L.map((r, i) => {
         const zone = i < up ? 'up' : (i >= n - down ? 'down' : ''), mine = me && r.owner === me.owner;
         return (i === 0 && up ? '<div class="lg-line up">▲ Montent en ' + (DIVS[me.division + 1] || D)[0] + ' lundi</div>' : '') + (i === up && up ? '<div class="lg-line"></div>' : '') + (i === n - down && down ? '<div class="lg-line down">▼ Redescendent en ' + (DIVS[me.division - 1] || D)[0] + '</div>' : '')
-          + '<div class="lg-row ' + zone + (mine ? ' me' : '') + '"><span class="lg-r">' + (i + 1) + '</span><span class="lg-av">' + avOf(r) + '</span><span class="lg-n">' + escH(r.name) + (mine ? ' (toi)' : '') + (isLive(r) ? ' <u class="lg-live">LIVE</u>' : '') + (inDiv ? '' : ' <small>' + (DIVS[r.division] || DIVS[0])[1] + '</small>') + '</span><span class="lg-h">' + fhL(r.s) + '</span>'
+          + '<div class="lg-row ' + zone + (mine ? ' me' : '') + '"><span class="lg-r">' + (i + 1) + '</span><span class="lg-av">' + avOf(r) + '</span><span class="lg-n">' + escH(r.name) + (mine ? ' (toi)' : '') + (isOn(r) ? ' <u class="lg-live' + (isLive(r) ? '">LIVE' : ' pz">PAUSE') + '</u>' : '') + (inDiv ? '' : ' <small>' + (DIVS[r.division] || DIVS[0])[1] + '</small>') + '</span><span class="lg-h">' + fhL(r.s) + '</span>'
           + (mine ? '<span></span><span></span>' : '<button class="lg-poke" data-duel="' + r.owner + '" title="Le défier">⚔️</button><button class="lg-poke" data-poke="' + r.owner + '" title="Le secouer">👊</button>') + '</div>';
       }).join('') : '<p class="lg-empty">Lance ton chrono pour entrer dans la ligue.</p>') + '</div>'
       + '<p class="lg-rules">Seul le <b>chrono</b> sur tes matières compte (hors pauses).' + (inDiv ? ' Lundi, les 30 % du haut montent, ceux du bas descendent.' : '') + ' ⚔️ = défier · 👊 = secouer.</p>';
@@ -1725,7 +1729,7 @@ function emojiPick(id){
 window.QG_askSexe = () => askSexe();
 function askSexe(){
   const P = window.QG_P; if(!P || P.sexe || lsGet('qg.sxAsked', false)) return;
-  let n = 0; const t = setInterval(() => { if(++n > 120){ clearInterval(t); return; } if(document.querySelector('#qgOnb,#qgTour,#qgHub,#qgCoach,#qgInst,#qgLogin,#qgPw,#qgGG,#qgNP,#qgNotes,.lg-sheet,.cp') || document.querySelector('#modalRoot .modal')) return; clearInterval(t); lsSet('qg.sxAsked', true);
+  let n = 0; const t = setInterval(() => { if(++n > 120){ clearInterval(t); return; } if(document.querySelector('#qgOnb,#qgTour,#qgHub,#qgCoach,#qgInst,#qgLogin,#qgPw,#qgGG,#qgNP,#qgNotes,.lg-sheet,#qgRace,#qgCity,.cp') || document.querySelector('#modalRoot .modal')) return; clearInterval(t); lsSet('qg.sxAsked', true);
     sheet('<h3>😏 Petite question</h3><p>Les notifs te chambrent. Pour qu\'elles le fassent au bon genre : t\'es…</p><div class="gl-q">' + SEXES.map(([k, t]) => '<button data-sx="' + k + '">' + t + '</button>').join('') + '</div>', d => {
       d.querySelectorAll('[data-sx]').forEach(b => b.onclick = async () => { d.remove(); const sx = b.dataset.sx; window.QG_P.sexe = sx; const raw = window.QG_RAWP; if(raw){ raw.sexe = sx; raw.updated = Date.now(); try{ await setDoc('meta/profile', raw); }catch(e){} } LG.sig = null; lgToast('C\'est noté 👌'); try{ await lgSync(); }catch(e){} });
     });
@@ -1737,12 +1741,155 @@ function goalSet(){
     d.querySelectorAll('[data-h]').forEach(b => b.onclick = async () => { const h = +b.dataset.h; d.remove(); if(!h && !cur) return; const { error } = await sb.from('qg_league').update({ goal_h: h || null }).eq('owner', await uid()); if(error) return lgToast('Pas enregistré'); lgToast(h ? '🎯 Objectif : ' + h + ' h cette semaine. On va voir.' : 'Objectif retiré'); await lgLoad(); lgBtn(); if(LG.open) lgDraw(); });
   });
 }
+/* ---------- LA COURSE : chacun avance tant que son chrono tourne ----------
+   L'état de chacun voyage dans sa ligne de la ligue (ville.run et ville.msg).
+   Distance = temps de chrono depuis le départ de la course (le moment où quelqu'un a rejoint). */
+const RACE_MSG_GAP = 30 * 60e3, FRESH = 5 * 60e3;
+const devId = () => { let d = lsGet('qg.dev', null); if(!d){ d = Math.random().toString(36).slice(2, 10); lsSet('qg.dev', d); } return d; };
+const rowAge = r => Date.now() - new Date(r.updated_at || 0).getTime();
+const otherDev = () => { const v = LG.me && LG.me.ville && LG.me.ville.run; return !!(v && v.dev !== devId() && v.st !== 'stop' && Date.now() - v.at < FRESH && !(window.QG_run && QG_run())); };
+const getRace = () => lsGet('qg.race', null);
+const runSig = v => v && [v.st, v.t, v.c, v.since, v.race && v.race.h, v.race && v.race.t0];
+const dayWork0 = t0 => (window.QG_workSince && QG_workSince(ymdL(new Date(t0)))) || 0;
+const myDist = R => { const w = dayWork0(R.t0) - R.base; return Math.max(0, Math.min(w, (Date.now() - R.t0) / 1000)); };
+function myRun(){
+  const R = window.QG_run && QG_run(), race = getRace(); if(!R && !race) return null;
+  const s = lsGet('qg.sess', null), show = lsGet('qg.showTask', true), title = R && show && R.t && R.t !== R.c ? R.t.slice(0, 80) : '';
+  return { dev: devId(), st: R ? R.st : 'stop', t: title, c: R ? R.c : '', col: R ? R.col : '', since: R ? R.since : (race.gone || Date.now()), s0: s && !s.ended ? s.start : null, at: Date.now(), race: race ? { h: race.h, t0: race.t0, d: Math.round(myDist(race)) } : null };
+}
+const myMsg = () => { const a = lsGet('qg.raceMsg', null), b = LG.me && LG.me.ville && LG.me.ville.msg; return !a ? b || null : !b || a.at >= b.at ? a : b; };
+function villeRow(){
+  const v = citySnap(); if(!v) return null;
+  v.run = otherDev() ? LG.me.ville.run : myRun(); const m = myMsg(); if(m) v.msg = m; return v;
+}
+async function runPush(){
+  const v = villeRow(); if(!v || !LG.me) return false;
+  try{ const { error } = await sb.from('qg_league').update({ ville: v }).eq('owner', LG.me.owner); if(error) throw error; LG.me.ville = v; return true; }catch(e){ console.warn('course', e.message || e); return false; }
+}
+/* ce que fait quelqu'un, d'après sa ligne */
+function runOf(r){
+  const v = r && r.ville && r.ville.run;
+  if(v && ['run', 'pause', 'stop'].includes(v.st)){
+    const age = Math.max(rowAge(r), Date.now() - (+v.at || 0)), off = age > FRESH && !(LG.me && r.owner === LG.me.owner);
+    if(age > 3 * 3600e3) return null;
+    return { st: off && v.st !== 'stop' ? 'off' : v.st, was: v.st, t: String(v.t || '').slice(0, 80), c: String(v.c || '').slice(0, 40), col: /^#[0-9a-f]{3,8}$/i.test(v.col || '') ? v.col : '#8C80FF', since: +v.since || 0, s0: +v.s0 || 0, at: +v.at || 0, race: v.race && typeof v.race.h === 'string' ? { h: v.race.h, t0: +v.race.t0 || 0, d: +v.race.d || 0 } : null };
+  }
+  return isLive(r) ? { st: 'run', was: 'run', t: '', c: r.live_subj || '', col: '#8C80FF', since: new Date(r.live_since).getTime(), s0: new Date(r.live_since).getTime(), at: 0, race: null } : null;
+}
+const isOn = r => { const v = runOf(r); return !!v && (v.st === 'run' || v.st === 'pause'); };
+const sinceTxt = t => { const s = Math.max(0, Date.now() - t) / 1000; return s < 60 ? 'moins d\'1 min' : fhL(s); };
+const what = v => v.c || v.t ? escH(v.c || 'Une tâche') + (v.t ? ' : ' + escH(v.t) : '') : 'une tâche hors cours';
+const doingIc = r => (runOf(r) || {}).st === 'pause' ? '⏸️' : '🔴';
+const doing = r => { const v = runOf(r); return !v ? '' : what(v) + (v.st === 'pause' ? ', en pause depuis ' + sinceTxt(v.since) : ', depuis ' + sinceTxt(v.s0 || v.since)); };
+
+function raceSet(R){ if(R) lsSet('qg.race', R); else try{ localStorage.removeItem('qg.race'); }catch(e){} RC.sig = null; }
+const RC = { sig: null, samples: [], rank: null, seen: null, pushing: false, next: 0 };
+/* mon temps de travail au moment t0 (celui qu'on rejoint l'apprend quelques secondes après) */
+function baseAt(t0){
+  const now = dayWork0(t0), S = RC.samples.filter(x => x.day === ymdL(new Date(t0))), s = S.filter(x => x.t <= t0).pop();
+  if(s) return Math.min(now, s.w + (s.run ? (t0 - s.t) / 1000 : 0));
+  const R = QG_run(), c = Date.now(); return Math.max(0, now - (R && R.st === 'run' ? (c - Math.max(t0, R.since)) / 1000 : 0));
+}
+function raceJoin(to){
+  const o = LG.rows.find(r => r.owner === to), v = runOf(o), cur = getRace(), h = v && v.race ? v.race.h : to, t0 = v && v.race ? v.race.t0 : Date.now();
+  if(!cur || cur.h !== h || cur.t0 !== t0) raceSet({ h, t0, base: dayWork0(t0) });
+  RC.rank = null;
+}
 function joinSheet(to){
-  const o = LG.rows.find(r => r.owner === to); const subs = window.QG_study ? QG_study() : [];
-  sheet('<h3>🔥 Rejoindre ' + escH(o ? o.name : 'la session') + '</h3><p>' + (o && isLive(o) ? escH(o.name) + ' bosse depuis ' + fhL((Date.now() - new Date(o.live_since).getTime()) / 1000) + '. ' : '') + 'Choisis ta matière, ton chrono démarre :</p><div class="gl-q">' + subs.map(c => '<button data-c="' + c.id + '" style="--c:' + c.c + '"><i style="background:' + c.c + '"></i>' + escH(c.name) + '</button>').join('') + '</div><button class="lg-cancel">Plus tard</button>', d => {
+  const o = LG.rows.find(r => r.owner === to); const subs = window.QG_study ? QG_study() : [], R = window.QG_run && QG_run(), nm = escH(o ? o.name : 'ton pote');
+  const start = () => { raceJoin(to); const s = lsGet('qg.sess', null);
+    if(s && !s.ended && Date.now() - s.last < 15 * 60e3){ uid().then(u => sb.from('qg_league').update({ live_with: to }).eq('owner', u)).catch(() => {}); lgFn({ action:'notify', kind:'join', to }).catch(() => {}); } else lsSet('qg.joinTo', { to, at: Date.now() }); };
+  sheet('<h3>🏁 Rejoindre ' + nm + '</h3>' + (o && isOn(o) ? '<p class="js-do">' + doingIc(o) + ' ' + doing(o) + '</p>' : '')
+    + (R ? '<button class="gg-go" id="jsKeep">Continuer ' + escH(R.c || 'ma tâche') + ' et lancer la course</button><p>Ou change de matière :</p>' : '<p>Choisis ta matière, ton chrono démarre et la course aussi :</p>')
+    + '<div class="gl-q">' + subs.map(c => '<button data-c="' + c.id + '" style="--c:' + c.c + '"><i style="background:' + c.c + '"></i>' + escH(c.name) + '</button>').join('') + '</div><button class="lg-cancel">Plus tard</button>', d => {
     d.querySelector('.lg-cancel').onclick = () => d.remove();
-    d.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { lsSet('qg.joinTo', { to, at: Date.now() }); d.remove(); location.hash = '#jour'; setTimeout(() => { window.QG_quick && QG_quick(b.dataset.c); lgToast('🤝 Session lancée avec ' + (o ? o.name : 'ton pote')); setTimeout(() => lgSync().catch(() => {}), 2500); }, 300); });
+    if(R) d.querySelector('#jsKeep').onclick = () => { d.remove(); start(); if(R.st === 'pause' && QG_pauseToggle() === 'ask') return; raceOpen(); };
+    d.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { d.remove(); start(); location.hash = '#jour'; setTimeout(() => { window.QG_quick && QG_quick(b.dataset.c); setTimeout(raceOpen, 500); setTimeout(() => lgSync().catch(() => {}), 2500); }, 300); });
   });
+}
+/* les coureurs, du premier au dernier */
+function racers(race){
+  const now = Date.now(), me = LG.me; if(!me) return [];
+  return LG.rows.map(r => {
+    const mine = r.owner === me.owner, v = mine ? (() => { const m = myRun(); return m && { ...m, was: m.st, col: m.col || '#8C80FF' }; })() : runOf(r); if(!v) return null;
+    const inRace = v.race && v.race.h === race.h; if(!mine && !inRace && r.owner !== race.h) return null;
+    if(!mine && !inRace && v.race) return null;
+    let d;
+    if(mine) d = myDist(race);
+    else { const end = v.st === 'off' ? v.at || new Date(r.updated_at).getTime() : now;
+      if(inRace) d = v.race.d + (v.was === 'run' ? Math.max(0, end - v.at) / 1000 : 0);
+      else d = v.was === 'run' ? (end - Math.max(race.t0, v.since)) / 1000 : Math.max(0, v.since - race.t0) / 1000;
+      d = Math.max(0, Math.min(d, (now - race.t0) / 1000)); }
+    return { r, v, d, mine };
+  }).filter(Boolean).sort((a, b) => Math.abs(b.d - a.d) < 3 ? (a.r.owner < b.r.owner ? -1 : 1) : b.d - a.d);
+}
+const msgOf = (r, race) => { const m = LG.me && r.owner === LG.me.owner ? myMsg() : r.ville && r.ville.msg; return m && m.h === race.h && m.at >= race.t0 && typeof m.x === 'string' ? { x: m.x.slice(0, 140), at: +m.at } : null; };
+function raceTick(){
+  if(!LG.me || !window.QG_run) return;
+  const now = Date.now(), R = QG_run(); let race = getRace();
+  const day = ymdL(new Date()); if(now - (RC.st || 0) >= 5000){ RC.st = now; RC.samples.push({ t: now, day, w: QG_workSince(day), run: !!R && R.st === 'run' }); if(RC.samples.length > 240) RC.samples.shift(); }
+  // quelqu'un m'a rejoint : j'entre dans la course
+  if(R && !race){ const left = lsGet('qg.raceLeft', 0), g = LG.rows.map(r => ({ r, v: r.owner !== LG.me.owner && runOf(r) })).filter(x => x.v && x.v.race && x.v.race.h === LG.me.owner && x.v.race.t0 > left && ['run', 'pause'].includes(x.v.st)).sort((a, b) => a.v.race.t0 - b.v.race.t0)[0];
+    if(g){ race = { h: LG.me.owner, t0: g.v.race.t0, base: baseAt(g.v.race.t0) }; raceSet(race); RC.rank = null; lgToast('🏁 ' + g.r.name + ' t\'a rejoint : la course est lancée !'); } }
+  // chrono arrêté : 10 min pour en relancer un, sinon la course est finie pour moi
+  if(race && !R){ if(!race.gone){ race.gone = now; lsSet('qg.race', race); } else if(now - race.gone > 10 * 60e3){ raceSet(null); race = null; raceClose(); } }
+  else if(race && race.gone){ delete race.gone; lsSet('qg.race', race); }
+  // tout changement (pause, reprise, tâche, course) part tout de suite
+  if(!otherDev()){ const sig = JSON.stringify(runSig(myRun())); if(sig !== RC.sig && !RC.pushing && now > RC.next){ RC.pushing = true; runPush().then(ok => { RC.pushing = false; if(ok) RC.sig = sig; else RC.next = Date.now() + 10000; }); } }
+  const pill = document.getElementById('qgRacePill');
+  if(!race){ if(pill) pill.remove(); RC.seen = null; return; }
+  const L = racers(race), i = L.findIndex(x => x.mine), open = document.getElementById('qgRace');
+  // dépassements
+  const ids = L.map(x => x.r.owner); let ban = '';
+  if(RC.rank && i >= 0) L.forEach((x, k) => { if(x.mine) return; const was = RC.rank.indexOf(x.r.owner), mw = RC.rank.indexOf(LG.me.owner); if(was < 0 || mw < 0 || Math.abs(x.d - L[i].d) < 3) return;
+    if(was < mw && k > i) ban = '⚡ Tu passes devant ' + x.r.name + ' !'; else if(was > mw && k < i) ban = '😬 ' + x.r.name + ' vient de te dépasser'; });
+  const settled = L.every((x, k) => !k || Math.abs(x.d - L[k - 1].d) >= 3); if(!RC.rank || RC.rank.length !== ids.length || settled) RC.rank = ids;
+  if(ban){ RC.ban = { x: ban, at: now }; if(!open) lgToast(ban); }
+  // messages et pauses des autres
+  const seen = RC.seen || {}; L.forEach(x => { if(x.mine) return; const m = msgOf(x.r, race), k = x.r.owner, o = seen[k];
+    if(RC.seen && o){ if(m && m.at > (o.m || 0) && !open) lgToast('💬 ' + x.r.name + ' : ' + m.x); if(x.v.st !== o.st && !open && x.v.st === 'pause') lgToast('⏸️ ' + x.r.name + ' est en pause'); }
+    seen[k] = { m: m ? m.at : 0, st: x.v.st }; }); RC.seen = seen;
+  let p = pill; if(!p){ p = document.createElement('button'); p.id = 'qgRacePill'; p.onclick = raceOpen; document.body.appendChild(p); }
+  const tx = '🏁 ' + (L.length < 2 ? 'Course : personne d\'autre pour l\'instant' : gapTxt(L, i)); if(p.textContent !== tx) p.textContent = tx;
+  if(open) raceDraw(race, L, i);
+}
+function gapTxt(L, i){ const o = i === 0 ? L[1] : L[0]; if(i < 0 || !o) return 'Course'; const g = Math.abs(o.d - L[i].d); return g < 3 ? 'Au coude à coude avec ' + o.r.name : i === 0 ? 'Tu mènes, ' + clk(g) + ' devant ' + o.r.name : o.r.name + ' mène, ' + clk(g) + ' devant toi'; }
+const clk = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ' h ' + String(m).padStart(2, '0') : m ? m + ' min ' + String(s % 60).padStart(2, '0') : s + ' s'); };
+function raceClose(){ const d = document.getElementById('qgRace'); if(d) d.remove(); }
+function raceOpen(){
+  if(!getRace() || document.getElementById('qgRace')) return;
+  const d = document.createElement('div'); d.id = 'qgRace';
+  d.innerHTML = '<div class="rc-h"><h2>🏁 La course<small id="rcT"></small></h2><button class="ct-b" id="rcX">Réduire</button></div><div class="rc-in"><div class="rc-track"><div class="rc-sky">' + '☁️🌳🏠🌲☁️🏢🌳🏫🌲☁️🏠🌳⛪🌲'.repeat(4) + '</div><div id="rcL"></div></div><div class="rc-ban" id="rcB"></div><div id="rcC"></div>'
+    + '<div class="rc-act"><button id="rcP"></button><button id="rcQ">Quitter la course</button></div>'
+    + '<form class="rc-msg"><input id="rcI" maxlength="140" autocomplete="off"><button id="rcS">Envoyer</button></form>'
+    + '<label class="rc-tk"><input type="checkbox" id="rcK"' + (lsGet('qg.showTask', true) ? ' checked' : '') + '> Montrer le nom de ma tâche (sinon seulement la matière)</label></div>';
+  document.body.appendChild(d);
+  d.querySelector('#rcX').onclick = raceClose;
+  d.querySelector('#rcQ').onclick = () => { lsSet('qg.raceLeft', Date.now()); raceSet(null); raceClose(); raceTick(); lgToast('Tu as quitté la course, ton chrono continue'); };
+  d.querySelector('#rcP').onclick = () => { if(!QG_run()) return raceClose(); if(QG_pauseToggle() === 'ask') raceClose(); raceTick(); };
+  d.querySelector('#rcK').onchange = e => { lsSet('qg.showTask', e.target.checked); raceTick(); };
+  d.querySelector('form').onsubmit = async e => { e.preventDefault(); const inp = d.querySelector('#rcI'), x = inp.value.trim().slice(0, 140), race = getRace(), old = myMsg(); if(!x || !race || RC.sending || (old && Date.now() - old.at < RACE_MSG_GAP)) return;
+    RC.sending = true; const prev = lsGet('qg.raceMsg', null); lsSet('qg.raceMsg', { x, at: Date.now(), h: race.h }); const ok = await runPush(); RC.sending = false;
+    if(ok) inp.value = ''; else { lsSet('qg.raceMsg', prev); lgToast('Message pas envoyé, réessaie'); } raceTick(); };
+  RC.html = {}; raceTick();
+}
+addEventListener('keydown', e => { if(e.key === 'Escape' && document.getElementById('qgRace')){ e.stopImmediatePropagation(); raceClose(); } }, true);
+function raceDraw(race, L, i){
+  const d = document.getElementById('qgRace'), q = s => d.querySelector(s), now = Date.now(), put = (k, v) => { if(RC.html[k] !== v){ RC.html[k] = v; q(k).innerHTML = v; } };
+  put('#rcT', 'Partie il y a ' + clk((now - race.t0) / 1000));
+  const by = L.slice().sort((a, b) => a.r.owner < b.r.owner ? -1 : 1), top = L.length ? L[0].d : 0, span = Math.max(300, top - (L.length ? L[L.length - 1].d : 0));
+  // les couloirs gardent leur place : on ne les recrée que si les coureurs changent
+  put('#rcL', by.map((x, k) => '<div class="rc-lane" data-k="' + k + '" style="--c:' + x.v.col + '"><span class="rc-nm">' + escH(x.r.name) + (x.mine ? ' (toi)' : '') + '</span><div class="rc-bub"></div><div class="rc-run"><div class="rc-av">' + avOf(x.r) + '<span class="rc-fx"></span></div></div></div>').join(''));
+  by.forEach((x, k) => { const el = q('[data-k="' + k + '"]'), go = x.v.st === 'run', m = msgOf(x.r, race), fx = go ? '💨' : x.v.st === 'stop' ? '🏁' : x.v.st === 'off' ? '📵' : '💤', bub = m && now - m.at < 5 * 60e3 ? m.x : '';
+    el.classList.toggle('stop', !go); el.querySelector('.rc-run').style.left = (84 - 70 * (top - x.d) / span).toFixed(1) + '%';
+    const f = el.querySelector('.rc-fx'), b = el.querySelector('.rc-bub'); if(f.textContent !== fx) f.textContent = fx; if(b.textContent !== bub) b.textContent = bub; });
+  q('.rc-track').classList.toggle('go', L.some(x => x.v.st === 'run'));
+  const ban = RC.ban && now - RC.ban.at < 8000 ? RC.ban.x : L.length < 2 ? 'Personne d\'autre dans la course pour l\'instant' : gapTxt(L, i); put('#rcB', escH(ban));
+  put('#rcC', L.map((x, k) => { const m = msgOf(x.r, race), st = x.v.st, lab = st === 'run' ? 'Bosse' : st === 'pause' ? 'En pause depuis ' + sinceTxt(x.v.since) : st === 'stop' ? 'A arrêté' : 'Plus de nouvelles depuis ' + sinceTxt(x.v.at || new Date(x.r.updated_at).getTime());
+    return '<div class="rc-c' + (x.mine ? ' me' : '') + '"><i>' + (['🥇', '🥈', '🥉'][k] || k + 1) + '</i><div><b>' + escH(x.r.name) + (x.mine ? ' (toi)' : '') + '</b><span class="rc-st ' + st + '">' + lab + '</span>' + (st === 'stop' ? '' : '<p>' + what(x.v) + '</p>') + (m ? '<p>💬 ' + escH(m.x) + ' <small>' + ago(m.at) + '</small></p>' : '') + '</div><em>' + clk(x.d) + (k ? '<small>à ' + clk(top - x.d) + '</small>' : '') + '</em></div>'; }).join(''));
+  const R = QG_run(); put('#rcP', !R ? 'Relancer un chrono' : R.st === 'run' ? '⏸ Me mettre en pause' : '▶ Reprendre');
+  const m = myMsg(), left = m ? RACE_MSG_GAP - (now - m.at) : 0, inp = q('#rcI'), btn = q('#rcS'), ph = left > 0 ? 'Prochain message dans ' + Math.ceil(left / 60e3) + ' min' : 'Un message (1 toutes les 30 min)';
+  inp.disabled = btn.disabled = left > 0; if(inp.placeholder !== ph) inp.placeholder = ph;
 }
 /* carte « Duel » en haut de la page Aujourd'hui */
 function lgCard(){
@@ -1753,16 +1900,16 @@ function lgCard(){
     let card = h; while(card && card.parentElement && card.parentElement !== pane) card = card.parentElement;
     if(card && card.parentElement === pane) pane.insertBefore(c, card); else pane.insertBefore(c, pane.firstElementChild ? pane.firstElementChild.nextSibling : null); }
   const me = LG.me, D = DIVS[me.division] || DIVS[0], L = allRows(), i = L.findIndex(r => r.owner === me.owner), top = L.slice(0, 3);
-  const lives = LG.rows.filter(r => r.owner !== me.owner && isLive(r)), pin = pendingIn(), act = LG.chs.filter(x => x.status === 'active' && (x.a === me.owner || x.b === me.owner)).length;
+  const lives = LG.rows.filter(r => r.owner !== me.owner && isOn(r)), pin = pendingIn(), act = LG.chs.filter(x => x.status === 'active' && (x.a === me.owner || x.b === me.owner)).length;
   const line = L.length < 2 ? 'Invite tes potes : plus on est, plus c\'est drôle 😈' : i > 0 ? '⚔️ <b>' + fhL(L[i - 1].s - L[i].s + 60) + '</b> pour passer devant <b>' + escH(L[i - 1].name) + '</b>' : '👑 Tu mènes ! <b>' + escH(L[1].name) + '</b> à ' + fhL(L[0].s - L[1].s);
   const g = me.goal_h || 0, ws = weekOf(me), pct = g ? Math.min(100, Math.round(ws / (g * 3600) * 100)) : 0;
-  const sig = JSON.stringify([pushState(), me.division, L.map(r => [r.owner, Math.round(r.s / 60), r.avatar]), lives.map(r => r.owner), pin, act, g, Math.round(ws / 60)]);
+  const sig = JSON.stringify([pushState(), me.division, L.map(r => [r.owner, Math.round(r.s / 60), r.avatar]), lives.map(r => [r.owner, doing(r)]), pin, act, g, Math.round(ws / 60)]);
   if(c.dataset.sig === sig) return; c.dataset.sig = sig;
   c.style.setProperty('--lg', D[2]);
   c.innerHTML = '<button class="dl-main" id="dlMain"><div class="dl-l"><span class="dl-div">🏆 Classement</span><span class="dl-rank">' + (i + 1) + '<sup>' + (i === 0 ? 'er' : 'e') + '</sup><small>/' + L.length + '</small></span></div>'
     + '<div class="dl-m"><div class="dl-pod">' + top.map((r, k) => '<span class="dl-a' + (r.owner === me.owner ? ' me' : '') + '" title="' + escH(r.name) + '">' + avOf(r) + '<i>' + ['🥇','🥈','🥉'][k] + '</i></span>').join('') + '</div><div class="dl-t">' + line + '</div></div><span class="dl-go">›</span></button>'
     + '<button class="dl-goal" id="dlGoal">' + (g ? '🎯 <b>' + fhL(ws) + '</b> / ' + g + ' h cette semaine<i><s style="width:' + pct + '%"></s></i>' : '🎯 Fixe ton objectif de la semaine →') + '</button>'
-    + (lives.length ? '<div class="dl-live">' + lives.slice(0, 3).map(r => '<button data-join="' + r.owner + '">🔴 ' + escH(r.name) + ' bosse depuis ' + fhL((Date.now() - new Date(r.live_since).getTime()) / 1000) + ' · <b>Rejoindre</b></button>').join('') + '</div>' : '')
+    + (lives.length ? '<div class="dl-live">' + lives.slice(0, 3).map(r => '<button data-join="' + r.owner + '">' + doingIc(r) + ' ' + escH(r.name) + ' · ' + doing(r) + ' · <b>Rejoindre</b></button>').join('') + '</div>' : '')
     + (pushState() !== 'granted' && pushState() !== 'no' ? '<button class="dl-np" id="dlNp">🔕 Notifs coupées : t\'es sourd au chambrage. <b>Activer</b></button>' : '')
     + (pin ? '<button class="dl-ch" id="dlCh">⚔️ ' + pin + ' défi' + (pin > 1 ? 's' : '') + ' en attente de ta réponse</button>' : act ? '<button class="dl-ch soft" id="dlCh">⚔️ ' + act + ' défi' + (act > 1 ? 's' : '') + ' en cours · voir le score</button>' : '');
   c.querySelector('#dlMain').onclick = () => lgOpen();
@@ -1804,14 +1951,14 @@ const TROPH = [['night','🦉','Couche-tard','Bosser après minuit'],['early','�
 function trophCount(){ const got = lsGet('qg.troph', {}), n = {}; Object.keys(got).forEach(k => { const c = k.split(':')[0]; n[c] = (n[c] || 0) + 1; }); return n; }
 function trophSheet(){ const n = trophCount();
   sheet('<h3>🏅 Mes trophées</h3><p>' + TROPH.filter(t => n[t[0]]).length + ' / ' + TROPH.length + ' débloqués. Chaque trophée est annoncé à tes potes.</p><div class="hb-tro">' + TROPH.map(t => '<div class="' + (n[t[0]] ? 'on' : '') + '"><b>' + (n[t[0]] ? t[1] : '🔒') + '</b><span>' + t[2] + (n[t[0]] > 1 ? ' ×' + n[t[0]] : '') + '</span><small>' + t[3] + '</small></div>').join('') + '</div><button class="lg-cancel">Fermer</button>', d => d.querySelector('.lg-cancel').onclick = () => d.remove()); }
-function liveSheet(){ const me = LG.me, L = LG.rows.filter(r => (!me || r.owner !== me.owner) && isLive(r));
-  sheet('<h3>🔴 En live</h3>' + (L.length ? '<p>Touche quelqu\'un pour bosser avec.</p>' + L.map(r => '<button class="lg-opt" data-o="' + r.owner + '">' + avOf(r) + ' ' + escH(r.name) + (r.live_subj ? ' · ' + escH(r.live_subj) : '') + '<small>depuis ' + fhL((Date.now() - new Date(r.live_since).getTime()) / 1000) + '</small></button>').join('') : '<p>Personne ne bosse en ce moment. Lance ton chrono : tes potes seront prévenus 😈</p>') + '<button class="lg-cancel">Fermer</button>',
+function liveSheet(){ const me = LG.me, L = LG.rows.filter(r => (!me || r.owner !== me.owner) && isOn(r));
+  sheet('<h3>🔴 En live</h3>' + (L.length ? '<p>Touche quelqu\'un pour bosser avec.</p>' + L.map(r => '<button class="lg-opt" data-o="' + r.owner + '">' + avOf(r) + ' ' + escH(r.name) + '<small>' + doing(r) + '</small></button>').join('') : '<p>Personne ne bosse en ce moment. Lance ton chrono : tes potes seront prévenus 😈</p>') + '<button class="lg-cancel">Fermer</button>',
     d => { d.querySelector('.lg-cancel').onclick = () => d.remove(); d.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { d.remove(); hubClose(); joinSheet(b.dataset.o); }); }); }
 function hubClose(){ const h = document.getElementById('qgHub'); if(h){ h.classList.add('out'); setTimeout(() => h.remove(), 220); } }
 function hubDraw(){
   const h = document.getElementById('qgHub'); if(!h) return;
   const me = LG.me, L = allRows(), i = me ? L.findIndex(r => r.owner === me.owner) : -1, D = me ? DIVS[me.division] || DIVS[0] : DIVS[0];
-  const lives = LG.rows.filter(r => (!me || r.owner !== me.owner) && isLive(r)), pin = pendingIn(), act = me ? LG.chs.filter(c => c.status === 'active' && (c.a === me.owner || c.b === me.owner)).length : 0, nf = unseen();
+  const lives = LG.rows.filter(r => (!me || r.owner !== me.owner) && isOn(r)), pin = pendingIn(), act = me ? LG.chs.filter(c => c.status === 'active' && (c.a === me.owner || c.b === me.owner)).length : 0, nf = unseen();
   const W = window.QG_weekWork && QG_weekWork(), ws = me ? weekOf(me) : (W ? W.tot : 0), g = me && me.goal_h || 0, pct = g ? Math.min(100, Math.round(ws / (g * 3600) * 100)) : 0;
   const days = (window.QG_dayWork && QG_dayWork(60)) || {}; let streak = 0; for(let k = 0; k < 60; k++){ const d = new Date(); d.setDate(d.getDate() - k); const v = days[ymdL(d)] || 0; if(v >= 7200) streak++; else if(k > 0) break; }
   const tc = trophCount(), tn = TROPH.filter(t => tc[t[0]]).length, notesOn = !window.QG_P || (QG_P.modules && QG_P.modules.notes2);
@@ -1890,7 +2037,7 @@ const FAKE = n => { const PR = LG.rows.filter(r => !LG.me || r.owner !== LG.me.o
   return [['🐐', a + ' vient de finir 3 h d\'affilée de micro', ga + ' vous mog, bande de merdes.'], ['⚔️', b + ' te défie', 'Qui bosse le plus d\'ici dimanche ? Accepte ou assume d\'être une poule.'], ['💀', a + ' bosse à minuit', 'Couche-tard débloqué. Toi tu dors, ' + ga.toLowerCase() + ' te passe devant.'], ['⚡', c + ' vient de te dépasser', 'Tu vas laisser faire ?'], ['👑', b + ' ' + gb + ' de la journée : 7 h 12', 'Les autres, vous êtes des figurants.'], ['🫠', '0 min aujourd\'hui', 'Même le chat a plus bossé que toi.']].slice(0, n || 6); };
 function notifPitch(force){
   const ps = pushState(); if(ps === 'granted' || ps === 'no') return false;
-  if(document.getElementById('qgNP') || document.querySelector('#qgOnb,#qgTour,#qgInst,#qgLogin,#qgCoach,#qgPw,#qgHub,#qgGG,.lg-sheet,#qgLg,#qgNotes') || document.querySelector('#modalRoot .modal')) return false;
+  if(document.getElementById('qgNP') || document.querySelector('#qgOnb,#qgTour,#qgInst,#qgLogin,#qgCoach,#qgPw,#qgHub,#qgGG,.lg-sheet,#qgRace,#qgCity,#qgLg,#qgNotes') || document.querySelector('#modalRoot .modal')) return false;
   const last = lsGet('qg.npAt', 0); if(!force && Date.now() - last < 20 * 3600e3) return false;
   lsSet('qg.npAt', Date.now());
   const d = document.createElement('div'); d.id = 'qgNP';
@@ -1930,6 +2077,7 @@ function lgStart(name){
     .subscribe();
   new MutationObserver(() => { if(LG.me && !document.getElementById('qgDuel')) try{ lgCard(); }catch(e){} }).observe(document.body, { childList:true, subtree:true });
   const go = () => lgSync().catch(e => console.warn('ligue', e));
+  setInterval(raceTick, 1000);
   setTimeout(() => { go(); routeHash(); }, 4000);
   const hashGo = /^#(lg|fil|defis|defi=|live=)/.test(location.hash);
   if(!hashGo){ let n = 0; const t = setInterval(() => { if(++n > 20){ clearInterval(t); return; } if(document.querySelector('#qgOnb,#qgTour,#qgCoach,#qgInst,#qgLogin,#qgPw,#qgGG') || (window.QG_P && !lsGet('qg.tour', false))) return; clearInterval(t); hubOpen(); }, 700); } setInterval(go, 60000); setInterval(() => { try{ lgCard(); }catch(e){} }, 30000);

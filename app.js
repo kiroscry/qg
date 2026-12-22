@@ -7491,7 +7491,7 @@ setInterval(()=>{ try{
   if(Date.now()-v8LastCommit>V8_COMMIT_MS){ commitT(T); v8LastCommit=Date.now(); }
   v8Gauge(); v8HeroTick();
 }catch(e){ console.warn('v8 tick',e); } },1000);
-addEventListener('pagehide',()=>{ try{ if(T){ T.beat=Date.now(); commitT(T); saveT(); } }catch(e){} });
+addEventListener('pagehide',()=>{ try{ if(T){ T.beat=Date.now(); saveT(); } }catch(e){} }); // pas de commitT ici : l'écriture n'a pas le temps de partir et le temps serait marqué « déjà compté ». Il est repris à la réouverture.
 document.addEventListener('visibilitychange',()=>{ try{ if(document.hidden && T) commitT(T); }catch(e){} });
 { const _tw=timerCalWant; timerCalWant=function(){ if(T && T.mode!=='down') return null; return _tw.apply(this,arguments); }; }
 
@@ -10253,6 +10253,28 @@ window.QG_doneToday=()=>{ try{ return Object.values(S.tasks||{}).filter(t=>t.don
 window.QG_quick=(c)=>{ try{ v8Quick(c); }catch(e){ console.warn(e); } };
 window.QG_runSubj=()=>{ try{ const t=T&&T.start&&S.tasks[T.id]; return t&&isStudy(t)&&COL[t.col]?COL[t.col].name:null; }catch(e){ return null; } };
 window.QG_city={V95:()=>V95, RAR:()=>V95_RAR, bld:()=>bld(), put:(b)=>putBuild(b), inv:(B)=>inv(B), chest:(r,src)=>grantChest(r,src,null,0), give:(B,it)=>{ inv(B); if(!Array.isArray(B.inv.sp)) B.inv.sp=[]; B.got=B.got||{}; B.log=B.log||[]; return v95Give(B,it); }};
+/* course d'avatars : état du chrono, pause, temps travaillé depuis un jour donné (toutes tâches, chrono en cours compris) */
+window.QG_run=()=>{ try{ const t=T&&S.tasks[T.id]; if(!t || (!T.start && T.pausedAt==null)) return null; const c=COL[t.col], st=isStudy(t); return {st:T.start?'run':'pause', id:T.id, t:st?String(t.title||''):'', c:st&&c?c.name:'', col:st&&c?c.c:'', since:T.start||T.pausedAt}; }catch(e){ return null; } };
+window.QG_workSince=(day)=>{ try{ let s=0; for(const t of Object.values(S.tasks||{})) for(let d=day,k=0;d<=today&&k<8;d=addDays(d,1),k++) s+=runSec(t,d)||0; return s+(T?v8Live().w:0); }catch(e){ return null; } };
+window.QG_pauseToggle=()=>{ if(!T) return false; if(T.start) v8PauseNow(); else { const seg=T.pausedAt?(Date.now()-T.pausedAt)/1000:0; if(seg>=15*60){ setMini(false); v8LongPause(seg); return 'ask'; } v8Resume(); } try{ v8FocusTick(); }catch(e){} return true; };
+/* la ville d'un autre joueur, avec le même dessin que la sienne. Tout ce qui vient de lui est filtré. */
+window.QG_cityDraw=(v,name)=>{
+  const num=x=>Math.max(-3000,Math.min(6000,+x||0)), own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k), b=v.b||{}, B={v95:1, floors:[], roof:[], city:[], lots:{L:[],R:[]}, gnd:[], sky:[], log:[]};
+  const fl=v.b ? b.floors||[] : (v.f||[]).map(([t,res],i)=>({t,res,c:i}));
+  fl.slice(0,80).forEach((f,i)=>{ if(!f || !own(FT,f.t)) return; const d={}; Object.entries(f.d||{}).forEach(([k,x])=>{ if(own(DECO,k)) d[k]=k==='neon'?{txt:String((x&&x.txt)||'QG').slice(0,12), c:own(NEONC,(x&&x.c)||'')?x.c:'rose'}:1; });
+    B.floors.push({id:'o'+i, t:f.t, c:Math.abs(Math.round(num(f.c))), d, res:(f.res||[]).slice(0,8).map(r=>own(RES,r||'')?r:null)}); });
+  B.roof=(v.b?b.roof||[]:v.r||[]).filter(k=>own(ROOF,k)).slice(0,40); B.city=(v.b?b.city||[]:v.c||[]).filter(k=>own(V95,'city:'+k)).slice(0,40);
+  const sp=k=>typeof k==='string' && own(V95_SP,k);
+  if(v.b){ ['L','R'].forEach(x=>B.lots[x]=((b.lots||{})[x]||[]).filter(sp).slice(0,40)); B.gnd=(b.gnd||[]).filter(o=>o&&sp(o.k)).slice(0,60).map(o=>({k:o.k,x:num(o.x)})); B.sky=(b.sky||[]).filter(o=>o&&sp(o.k)).slice(0,60).map(o=>({k:o.k,x:num(o.x),y:num(o.y)})); }
+  else { // ancien format (pas de positions) : on range tout proprement
+    const g=(v.g||[]).filter(sp); g.filter(k=>v95Z(k)==='lot').forEach((k,i)=>B.lots[i%2?'R':'L'].push(k));
+    g.filter(k=>v95Z(k)!=='lot'&&v95Z(k)!=='sky').forEach((k,i)=>{ const x=v95GndFind(B,k,(i%2?1:-1)*(170+i*22)); if(x!=null) B.gnd.push({k,x}); });
+    (v.s||[]).filter(sp).forEach((k,i)=>{ const o=v95SkyFind(B,k,(i%2?1:-1)*(180+i*18),320+i*30); if(o) B.sky.push({k,x:o.x,y:o.y}); }); }
+  const ev=towerEv, fr=towerTopFrac; let out=''; towerEv={panne:false,fw:false}; try{ out=buildTower(B,null,0); } finally { towerEv=ev; towerTopFrac=fr; }
+  const N=esc(String(name||'').toUpperCase().slice(0,14)); // les enseignes du dessin portent son nom, pas le mien ni mes points
+  return out.replace(/LOUIS · SÉRIE \d+ J 🔥/g,N).replace(/LOUIS · \d*/g,N).replace(/>\d+ XP</g,'>'+B.floors.length+' ÉTAGES<').replace(/ \(clique pour visiter\)/g,'').replace('Ton immeuble','Son immeuble')
+    .replace(/\bid="([^"]+)"/g,'id="ov-$1"').replace(/url\(#/g,'url(#ov-').replace(/href="#/g,'href="#ov-').replace(/ data-fl="\d+"/g,'').replace(/ class="fl-hit"/g,'');
+};
 window.QG_study=()=>{ try{ return STUDY_COLS.filter(c=>COL[c]).map(c=>({id:c,name:COL[c].name,c:COL[c].c})); }catch(e){ return []; } };
 })();
 
