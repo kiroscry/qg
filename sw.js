@@ -7,17 +7,26 @@ self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
   if(r.method !== 'GET') return;
   const own = u.origin === self.location.origin, cdn = u.hostname === 'cdn.jsdelivr.net';
+  if(u.searchParams.has('chk')) return; // vérification de version : toujours en direct
   if(!own && !cdn) return; // Supabase, Google : toujours en direct
   // réseau d'abord (pour avoir la dernière version), cache si pas de réseau
   const local = () => caches.match(r).then(m => m || caches.match(u.origin + u.pathname)).then(m => m || (r.mode === 'navigate' ? caches.match('./index.html') : undefined));
   const net = fetch(r).then(res => { if(res && res.ok){ const cp = res.clone(), cp2 = own && u.search ? res.clone() : null; caches.open(CACHE).then(c => { c.put(r, cp); if(cp2) c.put(u.origin + u.pathname, cp2); }); } return res; });
   // réseau mort mais « connecté » (wifi de train) : au bout de 5 s on ouvre la copie locale
+  // (jamais un ancien app.js à la place du nouveau : pour un fichier numéroté, seulement la copie exacte)
   // une fois le réseau reconnu mort, les fichiers suivants n'attendent plus
   net.then(() => { deadUntil = 0; }, () => {});
-  const slow = new Promise(res => setTimeout(() => local().then(m => { if(m){ deadUntil = Date.now() + 60000; res(m); } }), Date.now() < deadUntil ? 300 : 5000));
+  const slow = new Promise(res => setTimeout(() => (u.searchParams.has('v') ? caches.match(r) : local()).then(m => { if(m){ deadUntil = Date.now() + 60000; res(m); } }), Date.now() < deadUntil ? 300 : 5000));
   e.respondWith(Promise.race([net, slow]).catch(() => local().then(m => m || Response.error())));
 });
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))
+  .then(() => self.clients.claim()).then(() => { refreshOld(); }))); // sans l'attendre : le rechargement a besoin que l'activation soit finie
+// une fenêtre restée ouverte sur une version d'avant ne répond pas : on la recharge
+async function refreshOld(){
+  const L = (await self.clients.matchAll({ type: 'window' })).filter(c => /\/(index\.html)?$/.test(new URL(c.url).pathname));
+  await Promise.all(L.map(c => new Promise(ok => { const ch = new MessageChannel(), t = setTimeout(() => ok(false), 2500); ch.port1.onmessage = () => { clearTimeout(t); ok(true); }; c.postMessage({ qgPing: 1 }, [ch.port2]); })
+    .then(ok => ok || c.navigate(c.url)).catch(() => {})));
+}
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: 'Le QG', body: e.data ? e.data.text() : '' }; }

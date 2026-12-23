@@ -9676,77 +9676,15 @@ function remBell(){
   else if(n){ const x=document.createElement('button'); x.id='remBellM'; x.type='button'; x.className='rem-bell-m puff'; x.innerHTML='🔔 <b>'+n+'</b> rappel'+(n>1?'s':''); x.onclick=()=>openBellSort(); document.body.appendChild(x); }
 }
 
-/* --- la fenêtre unique --- */
+/* --- la fenêtre : openBellSort(), le tri rapide (plus bas). C'est la seule, qu'on touche la cloche ou qu'un rappel sonne --- */
 let REM_OPEN=false;
-function remQueue(onlyKeys, why){
-  let queue=remGroups(); if(onlyKeys) queue=queue.filter(g=>onlyKeys.includes(g.key)); if(!queue.length){ remBell(); return; }
-  const total=queue.length; let i=0, done=0; REM_OPEN=true;
-  const markAsked=()=>{ queue.slice(i).forEach(g=>g.ids.forEach(id=>{ const r=S.reminders[id]; if(r&&!r.done) silently(()=>putRem(id,{...r, askedAt:Date.now()})); })); };
-  openModal('<div class="rq2" id="rq2"></div>', m=>{
-    m.classList.add('rq2-m');
-    onModalClose=()=>{ REM_OPEN=false; markAsked(); setTimeout(remBell,50); };
-    const each=(g,f)=>g.ids.forEach(id=>{ const r=S.reminders[id]; if(r) f(id,r); });
-    const next=(msg)=>{ if(msg) toast(msg); done++; i++; draw(); };
-    const end=()=>{ onModalClose=null; REM_OPEN=false; closeModal(); setTimeout(remBell,50); };
-    const draw=()=>{
-      const box=m.querySelector('#rq2'); const g=queue[i];
-      if(!g || !g.ids.some(id=>S.reminders[id]&&!S.reminders[id].done)){ if(g){ i++; return draw(); }
-        const rest=onlyKeys?remGroups().filter(x=>!onlyKeys.includes(x.key)).length:0;
-        if(rest){ box.innerHTML='<h3>✅ C\'est bon pour ceux-là</h3><p class="sub">Il en reste '+rest+' dans la 🔔. Tu les traites maintenant ou plus tard ?</p><div class="mfoot"><button class="puff" id="rqL">Plus tard</button><button class="btn-accent puff" id="rqA">Les voir maintenant</button></div>';
-          box.querySelector('#rqL').onclick=end; box.querySelector('#rqA').onclick=()=>{ end(); openBellSort(); }; return; }
-        return end(); }
-      const r0=S.reminders[g.ids[0]]||{}, d=new Date(g.last), tk=g.taskId&&S.tasks[g.taskId];
-      const late=Math.round((Date.now()-g.last)/60000), lateTxt=late<2?'maintenant':late<60?'il y a '+late+' min':late<1440?'il y a '+Math.round(late/60)+' h':'il y a '+Math.round(late/1440)+' j';
-      box.innerHTML='<div class="rq2-top"><span class="rq2-n">'+(i+1)+' / '+queue.length+'</span><div class="rq2-bar"><i style="width:'+(i/queue.length*100)+'%"></i></div><button class="link-btn" id="rqLater" title="Tout garder dans la cloche pour plus tard">⏸ Plus tard</button></div>'+
-        '<h3>⏰ '+esc(g.text)+'</h3><p class="sub">Rappel de '+esc(whenLabel(d).replace(/^./,c=>c.toLowerCase()))+' · '+lateTxt+(g.ids.length>1?' · '+g.ids.length+' rappels regroupés':'')+(tk?' · tâche '+esc((COL[tk.col]||{}).name||''):'')+'</p>'+
-        '<div id="rqBody"></div>';
-      box.querySelector('#rqLater').onclick=end;
-      const step1=()=>{ const b=box.querySelector('#rqBody');
-        b.innerHTML='<div class="rq2-main"><button class="btn-accent puff" id="rqDone">✓ C\'est fait</button><button class="puff" id="rqNo">✗ Pas fait</button></div>'+
-          '<div class="rq2-more"><button class="puff" id="rqEdit">✏️ Modifier</button><button class="puff" id="rqMerge">🔗 Fusionner</button><button class="puff" id="rqMute" title="La tâche reste, seul le rappel s\'arrête">🔕 Ne plus me rappeler</button><button class="puff danger" id="rqDel">🗑 Supprimer</button></div>'+
-          '<button class="link-btn rq2-skip" id="rqSkip">Passer → (il reste dans la cloche)</button>';
-        b.querySelector('#rqDone').onclick=()=>{ each(g,(id,r)=>putRem(id,{...r, done:true, doneAt:Date.now()}));
-          if(tk && !tk.done && !tk.cancelled){ try{ if(PARK[g.taskId]) unpark(g.taskId); }catch(e){} patchTask(g.taskId,{done:true, doneAt:Date.now(), pin:false, hot:null, aim:null, wait:null, later:null, planned:null, at:null}); }
-          try{ sfx('done'); }catch(e){} next(tk?'✅ Tâche faite':'Rappel fait ✓'); };
-        b.querySelector('#rqNo').onclick=step2;
-        b.querySelector('#rqSkip').onclick=()=>{ each(g,(id,r)=>silently(()=>putRem(id,{...r, askedAt:Date.now()}))); i++; draw(); };
-        b.querySelector('#rqMute').onclick=()=>{ each(g,(id,r)=>putRem(id,{...r, done:true, doneAt:Date.now(), muted:true}));
-          if(tk && tk.later) patchTask(g.taskId,{later:null},{keepTouched:true}); next('🔕 Plus de rappel'+(tk?' · la tâche reste dans ta liste':'')); };
-        b.querySelector('#rqDel').onclick=()=>{ const x=b.querySelector('#rqDel'); if(!x.dataset.arm){ x.dataset.arm=1; x.textContent=tk?'Confirmer : supprimer la tâche':'Confirmer'; return; }
-          each(g,(id)=>delRem(id)); if(tk) delTask(g.taskId); next(tk?'🗑 Tâche supprimée':'🗑 Rappel supprimé'); };
-        b.querySelector('#rqEdit').onclick=()=>{ end(); setTimeout(()=>{ if(tk){ try{ openDetail(g.taskId); }catch(e){} } else openReminder(g.ids[0]); },200); };
-        b.querySelector('#rqMerge').onclick=()=>{
-          let tid=tk?g.taskId:null;
-          if(!tid){ const hit=Object.entries(S.tasks).find(([,t])=>t&&!t.done&&!t.cancelled&&remNorm(t.title).toLowerCase()===g.text.toLowerCase()); tid=hit?hit[0]:'rem-'+g.ids[0]; if(!hit && !S.tasks[tid]) putTask(tid,newTask({title:g.text, col:'inbox'})); }
-          each(g,(id,r)=>putRem(id,{...r, done:true, doneAt:Date.now(), toTask:tid})); end(); setTimeout(()=>v95Merge(tid),200); };
-      };
-      const step2=()=>{ const b=box.querySelector('#rqBody');
-        const h=(x,H)=>{ x.setHours(H,0,0,0); return x; }, inMin=n=>()=>{ const x=new Date(Date.now()+n*60e3); x.setSeconds(0,0); return x; };
-        const opts=[['Dans 1 h',inMin(60)],['Ce soir 20 h',()=>h(new Date(),20)],['Demain 8 h',()=>{ const x=new Date(); x.setDate(x.getDate()+1); return h(x,8); }],['Dans 3 jours',()=>{ const x=new Date(); x.setDate(x.getDate()+3); return h(x,8); }],['Lundi pro',()=>{ const x=new Date(); x.setDate(x.getDate()+((8-x.getDay())%7||7)); return h(x,8); }]].filter(o=>o[1]().getTime()>Date.now()+5*60e3);
-        const short=x=>x.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric'})+' · '+pad2(x.getHours())+'h';
-        b.innerHTML='<button class="btn-accent puff rq2-today" id="rqToday">☀ Le mettre dans Aujourd\'hui</button><span class="flabel" style="margin-top:8px">⏭ Me le redemander…</span>'+
-          '<div class="rq-when">'+opts.map((o,k)=>'<button class="puff" data-l="'+k+'"><b>'+o[0]+'</b><small>'+short(o[1]())+'</small></button>').join('')+'<button class="puff" id="rqOther"><b>Autre…</b><small>choisir la date</small></button></div>'+
-          '<button class="link-btn" id="rqBack" style="margin-top:6px">← Retour</button>';
-        b.querySelector('#rqToday').onclick=()=>{ const tid=tk?g.taskId:remToToday(g.ids[0],r0); if(tk && tk.day!==today) patchTask(g.taskId,{day:today, later:null},{keepTouched:true});
-          each(g,(id,r)=>putRem(id,{...r, done:true, doneAt:Date.now(), toTask:tid})); next('Dans ta journée ☀'); };
-        b.querySelectorAll('[data-l]').forEach(x=>x.onclick=()=>{ const when=opts[+x.dataset.l][1]();
-          each(g,(id,r)=>putRem(id,{...r, at:localISO(when), alerts:[0], fired:{}, askedAt:null, calSynced:!!r.wake}));
-          if(tk && tk.later && !tk.done) patchTask(g.taskId,{later:{...tk.later, back:ymd(when)}},{keepTouched:true});
-          next('Je te le redemande '+whenLabel(when).replace(/^./,c=>c.toLowerCase())); });
-        b.querySelector('#rqOther').onclick=()=>{ end(); setTimeout(()=>openReminder(g.ids[0]),200); };
-        b.querySelector('#rqBack').onclick=step1; };
-      step1();
-    };
-    draw();
-  });
-}
 
 /* --- remplace l'ancien pop-up un par un --- */
 remDueAsk=function(){
   if(!loaded.reminders || REM_OPEN) return; remBell();
   if(remBusy()) return;
   const fresh=remGroups().filter(remFresh); if(!fresh.length) return;
-  remQueue(fresh.map(g=>g.key),'auto');
+  openBellSort(fresh.map(g=>g.key));
 };
 { const _r=render; render=function(){ const x=_r.apply(this,arguments); try{ remBell(); }catch(e){} return x; }; }
 setTimeout(()=>{ try{ remBell(); }catch(e){} },1500);
@@ -10164,9 +10102,9 @@ function tzEdit(open, back){ const run = T && T.start; open(); let empty = 0;
 /* après « Modifier » : la tâche a-t-elle été réglée dans sa fiche (supprimée, faite, datée) ? */
 const tzSettled = (b, t) => !t || t.done || t.cancelled || (t.day === today && b.day !== today) || (t.planned && t.planned > today && t.planned !== b.planned) || !!(t.cal && JSON.stringify(t.cal) !== JSON.stringify(b.cal));
 
-/* ---------- La cloche 🔔 : même tri en rafale, une carte par rappel en attente ---------- */
-function openBellSort(){
-  const queue = remGroups(); if(!queue.length){ remBell(); return; }
+/* ---------- La cloche 🔔 : même tri en rafale, une carte par rappel en attente (keys : seulement ceux qui viennent de sonner) ---------- */
+function openBellSort(keys){
+  const queue = remGroups().filter(g => !keys || keys.includes(g.key)); if(!queue.length){ remBell(); return; }
   const total = queue.length, hist = []; let i = 0; REM_OPEN = true;
   const liveIds = g => g.ids.filter(id => S.reminders[id] && !S.reminders[id].done && remAt(S.reminders[id]).getTime() <= Date.now());
   const taskOf = g => { const t = g.taskId && S.tasks[g.taskId]; return t && !t.done && !t.cancelled ? t : null; };
@@ -10180,8 +10118,9 @@ function openBellSort(){
   const onClose = () => { REM_OPEN = false; queue.slice(i).forEach(g => liveIds(g).forEach(id => silently(() => putRem(id, { ...S.reminders[id], askedAt: Date.now() })))); setTimeout(remBell, 50); };
   const draw = () => {
     while(i < queue.length && !liveIds(queue[i]).length) i++;
-    let html;
-    if(i >= queue.length) html = '<div class="tz-end"><div class="tz-big">🔔</div><h3>Tout est trié</h3><p class="sub">' + total + ' rappel' + (total > 1 ? 's' : '') + ' passé' + (total > 1 ? 's' : '') + ' en revue.</p><button class="btn-accent puff" id="tzClose" style="width:100%">Fermer</button>' + (hist.length ? '<button class="link-btn" id="tzUndo" style="margin-top:8px">↶ Annuler la dernière</button>' : '') + '</div>';
+    let html; const rest = i >= queue.length && keys ? remGroups().filter(g => !keys.includes(g.key)).length : 0;
+    if(rest) html = '<div class="tz-end"><h3>✅ C\'est bon pour ceux-là</h3><p class="sub">Il en reste ' + rest + ' dans la 🔔.</p><button class="btn-accent puff" id="tzRest" style="width:100%">Les trier maintenant</button><button class="link-btn" id="tzClose" style="margin-top:8px">Plus tard</button>' + (hist.length ? '<button class="link-btn" id="tzUndo" style="margin-top:8px">↶ Annuler la dernière</button>' : '') + '</div>';
+    else if(i >= queue.length) html = '<div class="tz-end"><div class="tz-big">🔔</div><h3>Tout est trié</h3><p class="sub">' + total + ' rappel' + (total > 1 ? 's' : '') + ' passé' + (total > 1 ? 's' : '') + ' en revue.</p><button class="btn-accent puff" id="tzClose" style="width:100%">Fermer</button>' + (hist.length ? '<button class="link-btn" id="tzUndo" style="margin-top:8px">↶ Annuler la dernière</button>' : '') + '</div>';
     else { const g = queue[i], t = taskOf(g), r = S.reminders[liveIds(g)[0]], txt = remNorm(r.text) || r.text, title = t ? t.title : txt, col = t ? COL[t.col] || COL.inbox : null;
       html = '<div class="tz-top"><b>🔔 Rappels</b><span>' + (i + 1) + ' / ' + total + '</span></div><div class="tz-bar"><s style="width:' + Math.round(i / total * 100) + '%"></s></div>'
         + '<div class="tz-card" style="--c:' + (col && col.c || '#8C80FF') + '"><small>' + (col ? esc(col.name) + ' · ' : '') + 'rappel de ' + esc(whenLabel(remAt(r)).replace(/^./, c => c.toLowerCase())) + '</small><div class="tz-t">' + esc(title) + '</div>' + (t && !r.wake && v8norm(txt) !== v8norm(title) ? '<small>⏰ ' + esc(txt) + '</small>' : '') + '</div>'
@@ -10200,6 +10139,7 @@ function openBellSort(){
     if(q('#tzEdit')) q('#tzEdit').onclick = () => edit(queue[i]);
     if(q('#tzSkip')) q('#tzSkip').onclick = () => { liveIds(queue[i]).forEach(id => silently(() => putRem(id, { ...S.reminders[id], askedAt: Date.now() }))); i++; draw(); };
     q('#tzClose').onclick = () => closeModal();
+    if(q('#tzRest')) q('#tzRest').onclick = () => { closeModal(); openBellSort(); };
     if(q('#tzUndo')) q('#tzUndo').onclick = () => { const h = hist.pop(); if(!h) return; tzRestore(h.L); i = h.i; toast('↶ Annulé'); draw(); }; };
   draw();
 }

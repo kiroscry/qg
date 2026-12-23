@@ -7,7 +7,18 @@ const CFG = window.QG_CONFIG;
 const netFetch = (u, o) => { if(!/\/(rest|auth)\/v1\//.test(String((u && u.url) || u)) || (o && o.signal)) return fetch(u, o); const c = new AbortController(), t = setTimeout(() => c.abort(), 15000); return fetch(u, { ...o, signal: c.signal }).finally(() => clearTimeout(t)); };
 const sb = supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth:{ persistSession:true, autoRefreshToken:true }, global:{ fetch: netFetch } });
 window.QG_SB = sb;
-try{ if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); }catch(e){}
+try{ if('serviceWorker' in navigator){ navigator.serviceWorker.addEventListener('message', e => { if(e.data && e.data.qgPing && e.ports[0]) e.ports[0].postMessage('ok'); }); navigator.serviceWorker.startMessages(); navigator.serviceWorker.register('sw.js').catch(() => {}); } }catch(e){}
+
+/* ---------- mise à jour automatique : une fenêtre jamais fermée ne reste pas sur une vieille version ----------
+   On recharge quand la fenêtre est cachée ou au moment où on y revient, jamais pendant un chrono, une saisie ou une fenêtre ouverte. */
+let upNew = 0, upAt = Date.now();
+const upFree = () => { const r = window.QG_run && window.QG_run(), a = document.activeElement, m = document.getElementById('modalRoot');
+  return !(r && r.st === 'run') && !(m && m.innerHTML) && !(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.value) && !document.querySelector('#voRec,#qgRace,#qgCity'); };
+const upTry = () => { if(!upNew || !navigator.onLine || !upFree()) return; try{ if(sessionStorage.getItem('qg.up') === String(upNew)) return; sessionStorage.setItem('qg.up', String(upNew)); }catch(e){ return; } location.reload(); };
+async function upCheck(){ if(!navigator.onLine || Date.now() - upAt < 10 * 60000) return; upAt = Date.now();
+  try{ const t = await (await fetch('index.html?chk=' + upAt, { cache:'no-store' })).text(), v = +(t.match(/"v": *(\d+)/) || [])[1]; if(v > (CFG.v || 0)) upNew = v; }catch(e){} }
+document.addEventListener('visibilitychange', () => { if(document.hidden) return setTimeout(() => { if(document.hidden) upTry(); }, 3000); upTry(); upCheck().then(upTry); });
+setInterval(() => upCheck().then(() => { if(document.hidden) upTry(); }), 60000);
 
 /* ---------- écran d'accueil : profils + classement, puis connexion par mot de passe ---------- */
 let sessionReady, curSession = null, entered = false;
