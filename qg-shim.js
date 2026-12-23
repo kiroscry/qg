@@ -2099,6 +2099,28 @@ function notifPitch(force){
   return true;
 }
 function pitchLoop(){ let n = 0; const t = setInterval(() => { if(++n > 40 || notifPitch()) clearInterval(t); }, 6000); }
+/* ---------- widget iPhone : le QG recopie temps du jour, semaine, objectif et tâches du jour dans un événement privé de l'agenda Google de Louis (1er janv. 2020) ; le widget lit cet événement ---------- */
+const WG_EV = 'cg1edrejop2r742g5ur1ptjei4';
+let wgSig = '', wgFast = '', wgAt = 0, wgOff = false, wgBusy = false;
+function wgData(){
+  const W = window.QG_weekWork && QG_weekWork(), days = window.QG_dayWork && QG_dayWork(10);
+  if(!W || !days || !LG.me) return null;
+  const t0 = ymdL(new Date()), clean = x => String(x == null ? '' : x).replace(/[<>&\s]+/g, ' ').trim(), wk = [];
+  for(let k = 0; k < 7; k++){ const d = new Date(W.mon + 'T12:00:00'); d.setDate(d.getDate() + k); wk.push(Math.round((days[ymdL(d)] || 0) / 60)); }
+  const L = Object.entries(store).filter(([p, t]) => p.startsWith('tasks/') && t && t.day === t0 && !t.done && !t.cancelled)
+    .sort(([, a], [, b]) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || String(a.at || '99').localeCompare(String(b.at || '99')) || (b.imp || 0) - (a.imp || 0));
+  return { v: 1, day: t0, mon: W.mon, goal: LG.me.goal_h || 0, wk, n: L.length, t: L.slice(0, 20).map(([, t]) => [clean(t.title).slice(0, 90), t.col || 'inbox']) };
+}
+async function wgPush(){
+  if(window.QG_P || wgOff || wgBusy || !serverOk || !(gTok && Date.now() < gExp - 30e3)) return; // Louis seulement, et jamais de fenêtre Google
+  const d = wgData(); if(!d) return;
+  const run = !!(QG_weekWork() || {}).running, sig = JSON.stringify(d), fast = JSON.stringify([d.day, d.goal, d.t, run]); // tâches, objectif, pause : tout de suite ; minutes : toutes les 4 min
+  if(sig === wgSig || (fast === wgFast && Date.now() - wgAt < 4 * 60e3)) return;
+  wgBusy = true;
+  try{ await gfetch(CAL + 'primary/events/' + WG_EV + '?sendUpdates=none', { method: 'PATCH', body: JSON.stringify({ description: JSON.stringify({ ...d, at: Date.now() }) }) }); wgSig = sig; wgFast = fast; wgAt = Date.now(); }
+  catch(e){ if(e.code === 'tool_error') wgOff = true; else { wgFast = fast; wgAt = Date.now(); } console.warn('widget', e.message || e); }
+  wgBusy = false;
+}
 function lgStart(name){
   if(LG.started) return; LG.started = true; LG.myName = name;
   setTimeout(() => trSettle().catch(() => {}), 7000); setInterval(() => trSettle().catch(() => {}), 60000);
@@ -2127,7 +2149,7 @@ function lgStart(name){
   setInterval(raceTick, 1000);
   setTimeout(() => { go(); routeHash(); }, 4000);
   const hashGo = /^#(lg|fil|defis|defi=|live=)/.test(location.hash);
-  if(!hashGo){ let n = 0; const t = setInterval(() => { if(++n > 20){ clearInterval(t); return; } if(document.querySelector('#qgOnb,#qgTour,#qgCoach,#qgInst,#qgLogin,#qgPw,#qgGG') || (window.QG_P && !lsGet('qg.tour', false))) return; clearInterval(t); hubOpen(); }, 700); } setInterval(go, 60000); setInterval(() => { try{ lgCard(); }catch(e){} }, 30000);
+  if(!hashGo){ let n = 0; const t = setInterval(() => { if(++n > 20){ clearInterval(t); return; } if(document.querySelector('#qgOnb,#qgTour,#qgCoach,#qgInst,#qgLogin,#qgPw,#qgGG') || (window.QG_P && !lsGet('qg.tour', false))) return; clearInterval(t); hubOpen(); }, 700); } setInterval(go, 60000); setInterval(() => wgPush().catch(() => {}), 20000); setInterval(() => { try{ lgCard(); }catch(e){} }, 30000);
   addEventListener('hashchange', routeHash);
   setTimeout(pitchLoop, 9000);
 }
