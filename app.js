@@ -3573,13 +3573,12 @@ function openComposer(pre, opt){
     inp.value=''; st.subs=[]; st.dl=null; st.at=null; st.url=null; fit(); draw(); inp.focus();
     if(play){ close(); setTimeout(()=>startFocus(firstId),250); }
   };
-  const close=()=>{ cpOpen=false; root.classList.add('out'); setTimeout(()=>root.remove(),250); if(srec) try{ srec.stop(); }catch(e){} if(st.added) toast(st.added+' tâche'+(st.added>1?'s':'')+' ajoutée'+(st.added>1?'s':'')); };
+  const close=()=>{ cpOpen=false; root.classList.add('out'); setTimeout(()=>root.remove(),250); qgDictStop(); if(st.added) toast(st.added+' tâche'+(st.added>1?'s':'')+' ajoutée'+(st.added>1?'s':'')); };
   inp.addEventListener('keydown',e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); add(e.metaKey||e.ctrlKey); } if(e.key==='Escape'){ e.stopPropagation(); close(); } });
   root.addEventListener('keydown',e=>{ if(e.key==='Escape'){ e.stopPropagation(); close(); } });
   root.querySelector('#cpGo').onclick=()=>add(false); root.querySelector('#cpPlay').onclick=()=>add(true);
   root.querySelector('.cp-x').onclick=close; root.addEventListener('mousedown',e=>{ if(e.target===root) close(); });
-  // dictée : le micro est bloqué dans la fenêtre du QG (claude.ai) -> dictée du système
-  let srec=null; root.querySelector('#cpMic').onclick=()=>qgDictee(inp);
+  root.querySelector('#cpMic').onclick=e=>qgDictee(inp,e.currentTarget);
   if(pre) inp.value=pre; fit(); draw(); setTimeout(()=>inp.focus(),30);
 }
 function addFab(){ if($('#cpFab')) return; const b=document.createElement('button'); b.id='cpFab'; b.className='cp-fab'; b.setAttribute('aria-label','Nouvelle tâche'); b.innerHTML='<span>+</span><b>Nouvelle tâche</b><kbd>N</kbd>'; b.onclick=()=>openComposer(); document.body.appendChild(b); }
@@ -7199,7 +7198,28 @@ function drawAskHist(l){
   l.innerHTML=L.length?L.map(([id,a])=>'<div class="ah-r"><div class="ah-q">'+esc(a.text||'')+'</div>'+(a.answer?'<div class="ah-a">'+esc(a.answer)+'</div>':'')+'<div class="ah-m">'+new Date(a.at).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+(a.status==='done'?' · ✅ traité':a.status==='todo'?' · 🛠️ à faire par Claude':'')+'</div></div>').join(''):'<p class="sub" style="margin:0">Rien encore.</p>';
 }
 /* ---------- v85 — demandes du QG (Louis, 09/11) : micro, pause = travail, grand écran ---------- */
-function qgDictee(inp){ try{ inp.focus(); }catch(e){} toast('🎙 Dicte avec ton Mac : appuie deux fois sur Fn (ou 🎤). Sur iPhone : micro du clavier.'); }
+/* vraie dictée (reconnaissance vocale du navigateur) : un clic pour parler, un clic pour arrêter, le texte s'écrit au fur et à mesure.
+   Pas sur iPhone, où elle n'est pas fiable dans l'appli installée : le bouton y est masqué, le micro du clavier fait le travail. */
+const DICT=(window.SpeechRecognition||window.webkitSpeechRecognition) && !/iPhone|iPad|iPod/.test(navigator.userAgent) && !(navigator.maxTouchPoints>1 && /Mac/.test(navigator.platform)) ? (window.SpeechRecognition||window.webkitSpeechRecognition) : null;
+let dictOn=null;
+if(!DICT) document.documentElement.classList.add('no-dict');
+function qgDictStop(){ const D=dictOn; if(!D) return; dictOn=null; clearInterval(D.iv); D.btn.classList.remove('on'); D.btn.style.removeProperty('background'); D.btn.style.removeProperty('filter'); D.btn.title='Dicter'; try{ D.rec.stop(); }catch(e){} }
+function qgDictee(inp,btn){
+  if(!DICT) return; const same=dictOn && dictOn.inp===inp; qgDictStop(); inp.focus(); if(same) return;
+  const D=dictOn={inp,btn,rec:null,base:inp.value,wrote:inp.value,skip:0,seen:0,last:Date.now(),iv:0};
+  btn.classList.add('on'); btn.style.setProperty('background','#E5484D','important'); btn.style.setProperty('filter','none','important'); btn.title='Arrêter la dictée';
+  const start=()=>{ const r=D.rec=new DICT(); r.lang='fr-FR'; r.continuous=true; r.interimResults=true; D.base=inp.value; D.wrote=inp.value; D.skip=0; D.seen=0;
+    r.onresult=e=>{ if(D.rec!==r || !inp.isConnected || (dictOn!==D && !D.end)) return; D.last=Date.now();
+      if(inp.value!==D.wrote){ D.base=inp.value; D.skip=D.seen; } // texte modifié ou envoyé pendant la dictée : on repart de là
+      D.seen=e.results.length; let s=''; for(let i=D.skip;i<e.results.length;i++) s+=e.results[i][0].transcript;
+      s=s.replace(/\s+/g,' ').trim(); if(!s) return; if(!D.base.trim()) s=s[0].toUpperCase()+s.slice(1);
+      inp.value=D.wrote=D.base+(D.base && !/\s$/.test(D.base)?' ':'')+s; inp.scrollTop=inp.scrollHeight; inp.dispatchEvent(new Event('input',{bubbles:true})); };
+    r.onerror=e=>{ if(dictOn!==D) return; const m={'not-allowed':'🎙 Micro bloqué : autorise-le pour le QG dans les réglages du site','service-not-allowed':'🎙 La dictée n\'est pas disponible dans ce navigateur','audio-capture':'🎙 Aucun micro trouvé','network':'🎙 La dictée a besoin d\'internet'}[e.error]; if(m){ qgDictStop(); toast(m); } };
+    r.onend=()=>{ if(dictOn!==D) return; if(Date.now()-D.last>30000) return qgDictStop(); setTimeout(()=>{ if(dictOn===D) try{ start(); }catch(e){ qgDictStop(); } },150); }; // le navigateur coupe après un silence : on relance, jusqu'à 30 s sans parole
+    r.start(); };
+  D.iv=setInterval(()=>{ if(!inp.isConnected || inp.closest('.cp.out')) qgDictStop(); },400);
+  try{ start(); }catch(e){ qgDictStop(); toast('🎙 La dictée n\'a pas démarré, réessaie'); }
+}
 function qgFull(){
   const el=document.documentElement;
   try{
@@ -7223,8 +7243,7 @@ function openAsk(pre){
     const inp=m.querySelector('#askIn'), out=m.querySelector('#askOut'), go=m.querySelector('#askGo'), stop=m.querySelector('#askStop'), hint=m.querySelector('#askHint');
     if(pre) inp.value=pre;
     m.querySelector('[data-x]').onclick=closeModal; drawAskHist(m.querySelector('#askHist')); asksConnect();
-    hint.textContent='🎙 Pour dicter : clique dans la case puis appuie deux fois sur Fn (Mac) · micro du clavier (iPhone).';
-    m.querySelector('#askMic').onclick=()=>{ qgDictee(inp); hint.style.color='var(--accent)'; };
+    m.querySelector('#askMic').onclick=e=>qgDictee(inp,e.currentTarget);
     m.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{ inp.value=b.dataset.q; go.click(); });
     stop.onclick=()=>ctl&&ctl.abort();
     go.onclick=async()=>{
@@ -7518,7 +7537,7 @@ drawFocus=function(){
   const root=$('#focusRoot'), col=COL[t.col]||COL.inbox;
   const parked=Object.keys(PARK).filter(i=>S.tasks[i] && !S.tasks[i].done && i!==T.id);
   root.innerHTML='<div class="v8f" role="dialog" aria-label="Chrono">'+
-    '<div class="v8f-top"><button class="v8f-back" id="fBack" title="Revenir au QG, le chrono continue (Échap)">← QG</button><button class="v8f-back" data-home title="Accueil du QG, le chrono continue">🏠</button>'+
+    '<div class="v8f-top"><button class="v8f-back" id="fBack" title="Réduire le chrono, il continue (Échap)">← Retour</button><button class="v8f-back qg-logo" data-home title="Accueil du QG, le chrono continue"><i>Q</i>Le QG</button>'+
       '<div class="v8f-mode" role="tablist" aria-label="Sens du chrono"><button data-md="up"'+(T.mode==='up'?' class="on"':'')+'>⏱ Sans durée</button><button data-md="down"'+(T.mode==='down'?' class="on"':'')+'>⏳ Avec durée</button></div>'+
       '<button class="v8f-ic" id="fFix" title="Corriger : oubli de pause, pause qui était du travail">✏️</button><button class="v8f-ic" data-full title="Grand écran">⛶</button></div>'+
     '<div class="v8f-stage">'+
@@ -7582,7 +7601,7 @@ function v8LongPause(seg){
     '<div class="mfoot" style="flex-wrap:wrap"><button class="puff" id="lpCut">Non, j\'étais parti : ne pas compter</button><button class="puff" id="lpWork">En fait je bossais : compter en travail</button><button class="btn-accent puff" id="lpAll">Oui, compter '+fmtMin(mins)+'</button></div>', m=>{
     m.querySelector('#lpAll').onclick=()=>{ closeModal(); v8Resume(); v8FocusTick(); };
     m.querySelector('#lpCut').onclick=()=>{ closeModal(); v8Resume(0); v8FocusTick(); toast('Pause pas comptée'); };
-    m.querySelector('#lpWork').onclick=()=>{ closeModal(); if(T && T.pausedAt){ const w=(Date.now()-T.pausedAt)/1000; T.acc+=w; T.pauses=Math.max(0,(T.pauses||0)-1); T.pausedAt=Date.now(); saveT(); } v8Resume(0); v8FocusTick(); toast(fmtMin(mins)+' comptées en travail, pas en pause'); };
+    m.querySelector('#lpWork').onclick=()=>{ closeModal(); if(T && T.pausedAt){ const w=(Date.now()-T.pausedAt)/1000; T.acc+=w; T.pauses=Math.max(0,(T.pauses||0)-1); T.pausedAt=Date.now(); saveT(); } v8Resume(0); v8FocusTick(); toast(fmtMin(mins)+' comptées en travail, pas en pause'); if(window.QG_raceFix) QG_raceFix(); };
   });
 }
 function v8FocusTick(){
@@ -7986,21 +8005,27 @@ try{ v8ApplyBg(); }catch(e){}
   inject(); const b=$('#stBody'); if(b){ const mo=new MutationObserver(inject); mo.observe(b,{childList:true}); }
 }; }
 /* Stats : semaine en premier, puis les notes, un petit bloc TOEIC, et « Toutes mes stats » en bas */
+/* un carré par épreuve suivie (settings.statCards) : TOEIC et TAGE 2 au départ, on en ajoute ou on en retire */
+const V8_CARD={toeic:'🇬🇧 TOEIC',tagemage:'🧠 TAGE 2'};
+const v8CardList=()=>{ const l=(S.settings||{}).statCards; return (Array.isArray(l)?l:['toeic','tagemage']).filter(c=>COL[c]); };
 function v8ToeicCard(){
-  const sp=$('#spStats'); if(!sp) return; let c=$('#v8Toeic');
-  if(!c){ c=document.createElement('div'); c.id='v8Toeic'; c.className='hub-card clay v8toe'; const np=sp.querySelector('.pane[data-pane="notes"]'); (np||sp.lastChild).after(c);
-    const sb=$('#statsBtn'); if(sb){ sb.classList.add('v8allstats'); c.after(sb); } }
-  const per={}; for(const [id,t] of Object.entries(S.tasks||{})){ if(t.col!=='toeic') continue; new Set([...Object.keys(t.runLog||{}),...Object.keys(t.spentLog||{}),...(t.done&&t.doneAt?[ymd(new Date(t.doneAt))]:[])]).forEach(d=>{ const v=runSec(t,d); if(v>=60) per[d]=(per[d]||0)+v; }); }
-  if(T && S.tasks[T.id] && S.tasks[T.id].col==='toeic') per[today]=(per[today]||0)+v8Live().w;
-  const days=Object.keys(per).sort(), mon=ymd(v8Monday(0)), wk=days.filter(d=>d>=mon).reduce((a,d)=>a+per[d],0), tot=days.reduce((a,d)=>a+per[d],0);
-  const d14=days.filter(d=>d>=addDays(today,-13)).length; let gap=null; if(days.length>=2){ gap=Math.round(dayDiff(days[0],days[days.length-1])/(days.length-1)*10)/10; }
-  const last=days.length?days[days.length-1]:null, since=last?dayDiff(last,today):null;
-  const fh=s=>{ const m=Math.round(s/60); return m<60?m+' min':Math.floor(m/60)+' h '+z(m%60); };
-  const sig=[wk,tot,d14,gap,since].join('|'); if(c.dataset.sig===sig) return; c.dataset.sig=sig;
-  c.innerHTML='<div class="v8toe-h"><b>🇬🇧 TOEIC</b><button class="v8hist" id="v8ToeH">Historique</button></div><div class="v8toe-k">'+
-    '<div><small>Cette semaine</small><b>'+fh(wk)+'</b></div><div><small>Jours sur 14</small><b>'+d14+'/14</b></div><div><small>En moyenne</small><b>'+(gap==null?'—':gap<=1?'tous les jours':'tous les '+String(gap).replace('.',',')+' j')+'</b></div><div><small>Dernière séance</small><b>'+(since==null?'—':since===0?'aujourd\'hui':since===1?'hier':'il y a '+since+' j')+'</b></div></div>'+
-    '<p class="v8toe-t">Depuis le début : <b>'+fh(tot)+'</b></p>';
-  $('#v8ToeH').onclick=()=>v8SubjHist('toeic');
+  const sp=$('#spStats'); if(!sp) return; let w=$('#v8Toeic');
+  if(!w){ w=document.createElement('div'); w.id='v8Toeic'; const np=sp.querySelector('.pane[data-pane="notes"]'); (np||sp.lastChild).after(w);
+    const sb=$('#statsBtn'); if(sb){ sb.classList.add('v8allstats'); w.after(sb); } }
+  const L=v8CardList(), fh=s=>{ const m=Math.round(s/60); return m<60?m+' min':Math.floor(m/60)+' h '+z(m%60); };
+  const D=L.map(col=>{ const per={}; for(const [id,t] of Object.entries(S.tasks||{})){ if(t.col!==col) continue; new Set([...Object.keys(t.runLog||{}),...Object.keys(t.spentLog||{}),...(t.done&&t.doneAt?[ymd(new Date(t.doneAt))]:[])]).forEach(d=>{ const v=runSec(t,d); if(v>=60) per[d]=(per[d]||0)+v; }); }
+    if(T && S.tasks[T.id] && S.tasks[T.id].col===col) per[today]=(per[today]||0)+v8Live().w;
+    const days=Object.keys(per).sort(), mon=ymd(v8Monday(0)), wk=days.filter(d=>d>=mon).reduce((a,d)=>a+per[d],0), tot=days.reduce((a,d)=>a+per[d],0);
+    const d14=days.filter(d=>d>=addDays(today,-13)).length; let gap=null; if(days.length>=2){ gap=Math.round(dayDiff(days[0],days[days.length-1])/(days.length-1)*10)/10; }
+    const last=days.length?days[days.length-1]:null; return {col,wk:fh(wk),tot:fh(tot),d14,gap,since:last?dayDiff(last,today):null}; });
+  const sig=JSON.stringify(D); if(w.dataset.sig===sig) return; w.dataset.sig=sig;
+  w.innerHTML=D.map(({col,wk,tot,d14,gap,since})=>'<div class="hub-card clay v8toe" data-card="'+col+'"><div class="v8toe-h"><b>'+esc(V8_CARD[col]||COL[col].name)+'</b><button class="v8hist" data-ch="'+col+'">Historique</button><button class="v8hist" data-cx="'+col+'" title="Retirer ce carré (tes heures restent)" aria-label="Retirer ce carré">×</button></div><div class="v8toe-k">'+
+    '<div><small>Cette semaine</small><b>'+wk+'</b></div><div><small>Jours sur 14</small><b>'+d14+'/14</b></div><div><small>En moyenne</small><b>'+(gap==null?'—':gap<=1?'tous les jours':'tous les '+String(gap).replace('.',',')+' j')+'</b></div><div><small>Dernière séance</small><b>'+(since==null?'—':since===0?'aujourd\'hui':since===1?'hier':'il y a '+since+' j')+'</b></div></div>'+
+    '<p class="v8toe-t">Depuis le début : <b>'+tot+'</b></p></div>').join('')+(STUDY_COLS.some(c=>COL[c]&&!L.includes(c))?'<button class="v8hist v8toe-add" id="v8CardAdd">＋ Ajouter un carré</button>':'');
+  w.querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>v8SubjHist(b.dataset.ch));
+  w.querySelectorAll('[data-cx]').forEach(b=>b.onclick=()=>{ putSettings({statCards:v8CardList().filter(c=>c!==b.dataset.cx)}); v8ToeicCard(); });
+  const ad=$('#v8CardAdd'); if(ad) ad.onclick=()=>openModal('<h3>Ajouter un carré</h3><p class="sub">Le temps passé sur cette matière, comme pour le TOEIC.</p><div class="chiprow">'+STUDY_COLS.filter(c=>COL[c]&&!v8CardList().includes(c)).map(c=>'<button class="puff" data-ca="'+c+'">'+esc(V8_CARD[c]||COL[c].name)+'</button>').join('')+'</div><div class="mfoot"><button class="puff" data-x>Annuler</button></div>', m=>{
+    m.querySelector('[data-x]').onclick=closeModal; m.querySelectorAll('[data-ca]').forEach(b=>b.onclick=()=>{ putSettings({statCards:[...v8CardList(),b.dataset.ca]}); closeModal(); v8ToeicCard(); }); });
 }
 { const _r2=render; render=function(){ const o=_r2.apply(this,arguments); requestAnimationFrame(()=>{ try{ v8ToeicCard(); const n=$('#v8PastN'); if(n){ const u=pastDls().filter(([,d])=>!d.seen).length; n.textContent=u?u+' à regarder':''; } }catch(e){} }); return o; }; }
 /* Emploi du temps façon Google Agenda : un jour, une grille d'heures */
@@ -8143,7 +8168,7 @@ openFixTime=function(id){
         r.oninput=upd; upd(); r.focus();
         m.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{ if(!b.disabled && b.dataset.d!==dir) step2(k,b.dataset.d); });
         m.querySelector('[data-back]').onclick=step1;
-        m.querySelector('#fx2Go').onclick=()=>{ applyFix(k,dir,+r.value*60); closeModal(); };
+        m.querySelector('#fx2Go').onclick=()=>{ applyFix(k,dir,+r.value*60); closeModal(); if(window.QG_raceFix) QG_raceFix(); };
       });
   };
   const applyFix=(k,dir,sec)=>{
@@ -9315,7 +9340,7 @@ function wdgPick(){
 }
 function wdgDraw(){
   let root=$('#wdgRoot'); if(!root){ root=document.createElement('div'); root.id='wdgRoot'; document.body.appendChild(root); }
-  const inTask=!!(T && $('#focusRoot') && $('#focusRoot').innerHTML);
+  const inTask=!!(T && !T.mini && $('#focusRoot') && $('#focusRoot').innerHTML);
   root.classList.toggle('on', inTask || WDG.length>0);
   const have=new Set(WDG.map(w=>w.id));
   root.querySelectorAll('.wdg').forEach(el=>{ if(!have.has(el.dataset.id)) el.remove(); });
@@ -9350,7 +9375,7 @@ function wdgTick(){
     el.querySelector('.wdg-b i').style.width=(w.total?Math.max(0,Math.min(100,left/w.total*100)):0)+'%';
     el.querySelector('.wdg-pp').textContent = w.run ? '❚❚ Pause' : left<=0 ? '▶ Relancer' : '▶ Reprendre'; });
 }
-setInterval(()=>{ try{ wdgTick(); const root=$('#wdgRoot'), inTask=!!(T && $('#focusRoot') && $('#focusRoot').innerHTML); if(!root || root.classList.contains('on')!==(inTask||WDG.length>0) || (root.querySelector('.wdg-add')||{}).hidden===inTask) wdgDraw(); }catch(e){} }, 500);
+setInterval(()=>{ try{ wdgTick(); const root=$('#wdgRoot'), inTask=!!(T && !T.mini && $('#focusRoot') && $('#focusRoot').innerHTML); if(!root || root.classList.contains('on')!==(inTask||WDG.length>0) || (root.querySelector('.wdg-add')||{}).hidden===inTask) wdgDraw(); }catch(e){} }, 500);
 setTimeout(()=>{ try{ wdgDraw(); }catch(e){} }, 800);
 
 /* =====================================================================
@@ -9413,7 +9438,7 @@ openAsk=function(pre){
     '<div id="askLog" class="ak-l"></div><div class="mfoot"><button class="puff" data-x>Fermer</button></div>', m=>{
     const inp=m.querySelector('#askIn'), log=m.querySelector('#askLog'); if(pre) inp.value=pre;
     m.querySelector('[data-x]').onclick=closeModal; asksConnect(); drawAskLog(log); setTimeout(()=>inp.focus(),40);
-    m.querySelector('#askMic').onclick=()=>qgDictee(inp);
+    m.querySelector('#askMic').onclick=e=>qgDictee(inp,e.currentTarget);
     const save=()=>{ const q=inp.value.trim(); if(!q){ inp.focus(); return; } const id='a'+Date.now().toString(36), r={text:q.slice(0,4000), at:Date.now(), status:'todo', where:spCur||''};
       ASKS[id]=r; write('asks/'+id, r); inp.value=''; drawAskLog(log); try{ sfx('done'); }catch(e){} toast('📝 Demande notée pour Claude'); };
     m.querySelector('#askGo').onclick=save;
@@ -10215,6 +10240,7 @@ window.QG_cityDraw=(v,name)=>{
   return out.replace(/LOUIS · SÉRIE \d+ J 🔥/g,N).replace(/LOUIS · \d*/g,N).replace(/>\d+ XP</g,'>'+B.floors.length+' ÉTAGES<').replace(/ \(clique pour visiter\)/g,'').replace('Ton immeuble','Son immeuble')
     .replace(/\bid="([^"]+)"/g,'id="ov-$1"').replace(/url\(#/g,'url(#ov-').replace(/href="#/g,'href="#ov-').replace(/ data-fl="\d+"/g,'').replace(/ class="fl-hit"/g,'');
 };
+window.QG_full=()=>{ try{ if(T && T.mini) setMini(false); }catch(e){} };
 window.QG_mini=()=>{ try{ if(T && !T.mini) setMini(true); }catch(e){} };
 window.QG_study=()=>{ try{ return STUDY_COLS.filter(c=>COL[c]).map(c=>({id:c,name:COL[c].name,c:COL[c].c})); }catch(e){ return []; } };
 })();

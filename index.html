@@ -152,6 +152,7 @@ body:has(.cp) #qgFs,body:has(.cp) #qgLgBtn,body:has(#modalRoot:not(:empty)) #qgF
 .qo-search{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;border:1px solid #d8dbe8;font-size:15px;margin:4px 0 6px}
 #qgGPill{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:2147483645;padding:10px 16px;border:0;border-radius:999px;background:#1a73e8;color:#fff;font:600 13px -apple-system,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer}
 html body.qgp .seg button[data-pane="toeic"],html body.qgp .seg button[data-pane="avenir"],html body.qgp div.pane[data-pane="toeic"],html body.qgp div.pane[data-pane="avenir"],html body.qgp #v8Toeic{display:none!important}
+.v8toe-h b{flex:1} .v8toe-h{gap:8px} #v8Toeic .v8toe-add{display:block;margin:0 auto 16px 0}
 html body.qgp-nonotes .seg button[data-pane="notes"],html body.qgp-nonotes div.pane[data-pane="notes"]{display:none!important}
 body.qgp-nonotes.qgp .st-top .seg{display:none!important}
 html body.qgp-noville #spTabs.sp-tabs button[data-sp="ville"],html body.qgp-noville nav button[data-go="towerSky"],html body.qgp-noville button[data-go="towerSky"]{display:none!important}
@@ -173,13 +174,12 @@ html body.qgp-noville #spTabs.sp-tabs button[data-sp="ville"],html body.qgp-novi
 .ct-b{border:0;border-radius:11px;padding:10px 13px;background:rgba(255,255,255,.1);color:#fff;font:700 14px -apple-system,sans-serif;cursor:pointer} .ct-tr{background:#3b5bdb}
 .ct-s{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;display:flex} .ct-s svg{display:block;margin:auto;width:100%;height:100%;flex:none} .ct-s.zoom svg{width:auto;height:max(170%,1100px)} .ct-s .lg-empty{margin:auto}
 @media (max-aspect-ratio:1/1){.ct-s svg{width:auto}}
-body:has(#qgRace) #qgGPill,body:has(#qgCity) #qgGPill,body:has(#qgRacePill) #focusRoot:not(:empty)~#qgGPill{display:none!important}
+body:has(#qgRace) #qgGPill,body:has(#qgCity) #qgGPill,body:has(#qgRaceMini) #qgGPill{display:none!important}
 .lg-live.pz{background:#64748b;animation:none}
 .rc-h{display:flex;align-items:center;gap:10px;padding:12px 16px} .rc-h h2{margin:0;font-size:20px;flex:1} .rc-h small{display:block;font-weight:500;font-size:12.5px;opacity:.7}
 .rc-in{flex:1;min-height:0;overflow:auto;width:min(980px,100%);margin:0 auto;padding:0 14px calc(18px + env(safe-area-inset-bottom,0px));box-sizing:border-box}
-.rc-track{position:relative;border-radius:20px;overflow:hidden;background:linear-gradient(#5b7cf0,#f0a6c8 78%);padding-top:64px;box-shadow:0 12px 34px rgba(0,0,0,.35)}
-.rc-sky{position:absolute;left:0;top:0;height:64px;width:200%;font-size:30px;line-height:74px;white-space:nowrap;letter-spacing:26px;opacity:.9;animation:rcBg 60s linear infinite;animation-play-state:paused} .rc-track.go .rc-sky{animation-play-state:running} @keyframes rcBg{to{transform:translateX(-50%)}}
-.rc-lane{position:relative;height:92px;background:#3a3d52;border-top:3px solid rgba(255,255,255,.75)} .rc-lane::after{content:"";position:absolute;left:0;right:0;bottom:12px;height:5px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.55) 0 34px,transparent 34px 70px);animation:rcRoad .7s linear infinite} .rc-lane.stop::after{animation-play-state:paused} .rc-lane.stop{background:#2f3140} @keyframes rcRoad{to{background-position:-70px 0}}
+.rc-track{position:relative;border-radius:20px;overflow:hidden;background:linear-gradient(#5b7cf0,#f0a6c8 78%);box-shadow:0 12px 34px rgba(0,0,0,.35)}
+.rc-lane{position:relative;height:92px;background:#3a3d52} .rc-lane+.rc-lane{border-top:3px solid rgba(255,255,255,.75)} .rc-lane::after{content:"";position:absolute;left:0;right:0;bottom:12px;height:5px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.55) 0 34px,transparent 34px 70px);animation:rcRoad .7s linear infinite} .rc-lane.stop::after{animation-play-state:paused} .rc-lane.stop{background:#2f3140} @keyframes rcRoad{to{background-position:-70px 0}}
 .rc-run{position:absolute;z-index:2;bottom:20px;left:8%;transform:translateX(-50%);transition:left 1.2s ease;display:flex;flex-direction:column;align-items:center}
 .rc-av{position:relative;width:50px;height:50px;border-radius:50%;background:#eef1ff;color:#1b2a4a;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800;box-shadow:0 0 0 3px var(--c,#8C80FF),0 6px 12px rgba(0,0,0,.35);animation:rcHop .42s ease-in-out infinite alternate} .rc-av .lg-emo{font-size:30px} .rc-lane.stop .rc-av{animation:none;filter:grayscale(.85);opacity:.8} @keyframes rcHop{from{transform:translateY(2px) rotate(-4deg)}to{transform:translateY(-7px) rotate(5deg)}}
 .rc-fx{position:absolute;right:100%;bottom:4px;font-size:20px;transform:scaleX(-1)} .rc-lane.stop .rc-fx{right:auto;left:82%;bottom:30px;transform:none;font-size:22px}
@@ -191,14 +191,30 @@ body:has(#qgRace) #qgGPill,body:has(#qgCity) #qgGPill,body:has(#qgRacePill) #foc
 .rc-act{display:flex;gap:10px;margin:12px 0} .rc-act button{flex:1;border:0;border-radius:14px;padding:14px;font:800 15.5px -apple-system,sans-serif;color:#fff;background:rgba(255,255,255,.1);cursor:pointer} .rc-act #rcP{flex:2;background:#3b5bdb}
 .rc-msg{display:flex;gap:8px} .rc-msg input{flex:1;min-width:0;border-radius:13px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:#fff;padding:13px;font-size:16px} .rc-msg button{border:0;border-radius:13px;padding:0 16px;font-weight:800;background:#e0306a;color:#fff;cursor:pointer} .rc-msg :disabled{opacity:.5;cursor:default}
 .rc-tk{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px;opacity:.85;cursor:pointer}
-#qgRacePill{position:fixed;z-index:9992;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);border:0;border-radius:999px;padding:11px 18px;background:linear-gradient(90deg,#e0306a,#6d5bff);color:#fff;font:800 14px -apple-system,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.4);cursor:pointer;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis} @media (max-width:760px){#qgRacePill{bottom:calc(92px + env(safe-area-inset-bottom,0px))}}
-body:has(#qgRace) #qgRacePill,body:has(#qgHub) #qgRacePill,body:has(#qgLg) #qgRacePill,body:has(.lg-sheet) #qgRacePill,body:has(.cp) #qgRacePill,body:has(#modalRoot:not(:empty)) #qgRacePill{display:none}
-#railHome{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 8px;padding:9px 12px;border:0;border-radius:10px;background:none;color:inherit;font:500 14px inherit;font-family:inherit;text-align:left;cursor:pointer} #railHome:hover{background:rgba(255,255,255,.07)} #railHome i,#topHome i{font-style:normal}
-#topHome{display:none} @media (max-width:760px){#topHome{display:inline-flex;align-items:center;gap:6px;margin-left:auto;padding:9px 13px;border:0;border-radius:12px;background:rgba(255,255,255,.1);color:inherit;font:700 13.5px -apple-system,sans-serif;cursor:pointer}}
-html.rail-min #railHome span{display:none} html.rail-min #railHome{justify-content:center}
+#qgRaceMini{position:fixed;z-index:9992;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:300px;box-sizing:border-box;border-radius:16px;padding:7px 8px 7px 13px;background:rgba(24,22,50,.95);border:1px solid rgba(255,255,255,.16);box-shadow:0 14px 34px -8px rgba(0,0,0,.7);color:#eef0f8;font:14px -apple-system,BlinkMacSystemFont,sans-serif}
+.rm-h{display:flex;align-items:center;gap:6px} .rm-h b{flex:1;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .rm-h button{flex:none;width:30px;height:30px;border:0;border-radius:9px;background:rgba(255,255,255,.1);color:#fff;font-size:14px;cursor:pointer}
+#qgRaceMini .rc-track,#qgRaceMini .rc-msg{display:none} #qgRaceBack{display:none}
+@media (min-width:761px){
+body:has(#focusRoot:not(:empty):not(.mini)) #qgRaceMini{right:max(150px,calc(50vw - 590px));width:328px;padding:10px 12px 12px}
+body:has(#focusRoot:not(:empty):not(.mini)) #qgRaceMini .rc-track{display:block;margin:8px 0;border-radius:12px;box-shadow:none;max-height:176px;overflow:auto}
+body:has(#focusRoot:not(:empty):not(.mini)) #qgRaceMini .rc-msg{display:flex}
+}
+#qgRaceMini .rc-lane{height:44px} #qgRaceMini .rc-lane+.rc-lane{border-top-width:2px} #qgRaceMini .rc-lane::after{bottom:4px;height:3px} #qgRaceMini .rc-run{bottom:8px} #qgRaceMini .rc-av{width:28px;height:28px;font-size:15px;box-shadow:0 0 0 2px var(--c,#8C80FF)} #qgRaceMini .rc-av .lg-emo{font-size:16px} #qgRaceMini .rc-fx{font-size:13px;bottom:2px} #qgRaceMini .rc-lane.stop .rc-fx{font-size:13px;bottom:15px} #qgRaceMini .rc-nm{left:6px;top:5px;font-size:11px;padding:2px 6px} #qgRaceMini .rc-bub{font-size:11.5px;top:5px;padding:3px 8px}
+#qgRaceMini .rc-msg{gap:6px} #qgRaceMini .rc-msg input{padding:8px 10px;font-size:13px;border-radius:10px} #qgRaceMini .rc-msg button{padding:0 11px;font-size:13px;border-radius:10px}
+body:has(#focusRoot:not(:empty):not(.mini)) #qgRaceBack{display:block;position:fixed;z-index:9992;right:16px;bottom:calc(60px + env(safe-area-inset-bottom,0px));width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(18,16,40,.9);font-size:18px;cursor:pointer}
+@media (max-width:760px){#qgRaceMini{left:12px;right:auto;width:min(250px,calc(100vw - 120px));bottom:calc(170px + env(safe-area-inset-bottom,0px))} body:has(#focusRoot:not(:empty):not(.mini)) #qgRaceMini{bottom:calc(16px + env(safe-area-inset-bottom,0px));width:calc(100vw - 24px)}}
+body:has(#qgRace) :is(#qgRaceMini,#qgRaceBack),body:has(#qgHub) :is(#qgRaceMini,#qgRaceBack),body:has(#qgLg) :is(#qgRaceMini,#qgRaceBack),body:has(#qgCity) :is(#qgRaceMini,#qgRaceBack),body:has(#qgNotes) :is(#qgRaceMini,#qgRaceBack),body:has(.lg-sheet) :is(#qgRaceMini,#qgRaceBack),body:has(.cp) :is(#qgRaceMini,#qgRaceBack),body:has(#modalRoot:not(:empty)) :is(#qgRaceMini,#qgRaceBack){display:none!important}
+html.no-dict .cp-mic,html.no-dict .ask-mic,html.no-dict #askFab span{display:none!important}
+/* les messages du QG passent au-dessus de la pastille du chrono et de la ligne de course */
+html body:has(#focusRoot.mini:not(:empty)) #toastRoot .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;z-index:9993} @media (max-width:760px){html body:has(#focusRoot.mini:not(:empty)) #toastRoot .toast{bottom:calc(228px + env(safe-area-inset-bottom,0px))!important}}
+.rail-home{display:flex;align-items:center;gap:11px;margin:-5px 0 -5px -8px;padding:6px 12px 6px 8px;border:0;border-radius:13px;background:none;color:inherit;cursor:pointer;transition:background .15s,transform .15s} .rail-home:hover{background:rgba(255,255,255,.1)} .rail-home:active{transform:scale(.97)} .rail-home:focus-visible{outline:2px solid var(--accent)}
+html.rail-min .rail-home{margin:0;padding:5px}
+.qg-logo{display:inline-flex!important;align-items:center;gap:8px;white-space:nowrap} .qg-logo i{font-style:normal;font-weight:800;width:22px;height:22px;border-radius:7px;display:grid;place-items:center;background:#fff;color:#14122b;font-size:13px}
+@media (max-width:760px){.v8f-top .qg-logo{font-size:0;gap:0;padding:9px 11px}}
+#topHome{margin-left:auto;padding:8px 13px 8px 9px;border:0;border-radius:12px;background:rgba(255,255,255,.1);color:inherit;font:700 14.5px -apple-system,sans-serif;cursor:pointer} @media (min-width:761px){#topHome{display:none!important}}
 .lg-home{float:left;position:relative;z-index:2} .nt-top .ct-b{white-space:nowrap}
 .js-do{margin:0 0 10px;padding:11px 13px;border-radius:13px;background:rgba(255,255,255,.07);color:#eef0f8!important;font-weight:700}
-@media (prefers-reduced-motion:reduce){.rc-av,.rc-lane::after,.rc-sky{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.rc-av,.rc-lane::after{animation:none!important}}
 .cv-list{display:flex;flex-direction:column;gap:6px;margin:6px 0} .cv-row{display:flex;align-items:center;gap:10px;padding:10px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:inherit;text-align:left;cursor:pointer;font:inherit} .cv-row div{flex:1} .cv-row small{display:block;opacity:.65;font-size:12px}
 .tr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;max-height:52vh;overflow:auto;margin:8px 0} .tr-it{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:12px;border:2px solid var(--r);background:rgba(255,255,255,.05);color:inherit;cursor:pointer;font:inherit} .tr-it span{font-size:26px} .tr-it small{font-size:11px;line-height:1.15} .tr-it em{position:absolute;top:2px;right:4px;font-size:10px;font-style:normal;opacity:.8} .tr-it.on{background:rgba(59,91,219,.45);box-shadow:0 0 0 2px #fff inset}
 .tr-side{text-align:left;background:rgba(255,255,255,.06);border-radius:12px;padding:8px 10px;margin:8px 0} .tr-side p{margin:4px 0;font-size:14px} .tr-card{text-align:left;background:rgba(255,255,255,.06);border-radius:12px;padding:10px;margin:6px 0} .tr-card p{margin:4px 0;font-size:13px;opacity:.85}
@@ -221,8 +237,8 @@ html.rail-min #railHome span{display:none} html.rail-min #railHome{justify-conte
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
-<script>window.QG_CONFIG={"supabaseUrl": "https://zcijdygisimucuouphfh.supabase.co", "supabaseKey": "sb_publishable_FwcLpvQilewtD9wxncsjig_0lKZoKLG", "googleClientId": "887873741732-4fr7ia0ikr3vn5uj3n7mjet7ic08cso0.apps.googleusercontent.com", "v": 1798034400};</script>
-<script src="qg-shim.js?v=1798034400"></script>
+<script>window.QG_CONFIG={"supabaseUrl": "https://zcijdygisimucuouphfh.supabase.co", "supabaseKey": "sb_publishable_FwcLpvQilewtD9wxncsjig_0lKZoKLG", "googleClientId": "887873741732-4fr7ia0ikr3vn5uj3n7mjet7ic08cso0.apps.googleusercontent.com", "v": 1798050000};</script>
+<script src="qg-shim.js?v=1798050000"></script>
 <meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Le QG</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -3030,8 +3046,8 @@ html .main{display:block !important;min-width:0 !important;padding:0 max(16px, e
 html .app>.today>*, html .main>*{animation:none !important}
 .rail{position:sticky !important;top:0 !important;height:100vh !important;height:100dvh !important;display:flex !important;flex-direction:column !important;gap:6px !important;padding:18px 12px 16px !important;background:var(--rail) !important;border-right:1px solid var(--line) !important;overflow-y:auto !important;z-index:30 !important}
 .rail-brand{display:flex !important;align-items:center !important;gap:10px !important;padding:2px 8px 14px !important}
-.rail-mark{width:26px !important;height:26px !important;border-radius:8px !important;display:grid !important;place-items:center !important;background:var(--ink) !important;color:var(--bg) !important;font-family:var(--f-disp) !important;font-weight:700 !important;font-size:15px !important;letter-spacing:-.02em !important}
-.rail-name{font-family:var(--f-disp) !important;font-weight:600 !important;font-size:16px !important;letter-spacing:-.01em !important;color:var(--ink) !important}
+.rail-mark{width:34px !important;height:34px !important;border-radius:10px !important;display:grid !important;place-items:center !important;background:var(--ink) !important;color:var(--bg) !important;font-family:var(--f-disp) !important;font-weight:700 !important;font-size:19px !important;letter-spacing:-.02em !important}
+.rail-name{font-family:var(--f-disp) !important;font-weight:600 !important;font-size:21px !important;letter-spacing:-.01em !important;color:var(--ink) !important}
 .rail-new{display:flex !important;align-items:center !important;gap:10px !important;width:100% !important;height:38px !important;padding:0 10px 0 8px !important;margin:0 0 14px !important;border-radius:10px !important;border:0 !important;background:var(--accent) !important;color:var(--accent-ink) !important;font-weight:600 !important;font-size:13.5px !important;cursor:pointer !important;transition:background .15s !important}
 .rail-new:hover{background:color-mix(in oklab,var(--accent) 88%,white) !important}
 .rail-new .rn-plus{width:22px !important;height:22px !important;border-radius:7px !important;display:grid !important;place-items:center !important;background:rgba(0,0,0,.14) !important;font-size:17px !important;font-weight:500 !important;line-height:1 !important}
@@ -3539,7 +3555,7 @@ body{ background:var(--bg); color:var(--ink); }
 <div class="app">
   <!-- barre latérale (ordi) : les 4 espaces + outils -->
   <nav class="rail" id="rail" aria-label="Le QG">
-    <div class="rail-brand"><span class="rail-mark" aria-hidden="true">Q</span><span class="rail-name">Le QG</span></div>
+    <div class="rail-brand"><button class="rail-home" type="button" data-home title="Revenir à l'accueil du QG"><span class="rail-mark" aria-hidden="true">Q</span><span class="rail-name">Le QG</span></button></div>
     <button class="rail-new" id="railNew" type="button"><span class="rn-plus" aria-hidden="true">+</span><span class="rn-t">Nouvelle tâche</span><kbd>N</kbd></button>
     <div class="sp-tabs" id="spTabs" role="tablist">
       <button type="button" data-sp="jour" class="sp-t-jour"><i class="sp-ic" data-ic="jour"></i><span class="sp-l">Aujourd'hui</span></button>
@@ -3596,7 +3612,7 @@ body{ background:var(--bg); color:var(--ink); }
         <button type="submit" class="cap-go" id="capGo" aria-label="Ajouter"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 15V5M5.5 9.5L10 5l4.5 4.5"/></svg></button>
       </form>
       <div class="cap-meta" id="capMeta" aria-live="polite"></div>
-      <button type="button" class="ask-btn" id="askBtn">💬 Demander à Claude <small>conseil, quoi faire, ajouter des tâches · 🎙 dictée</small></button>
+      <button type="button" class="ask-btn" id="askBtn">💬 Demander à Claude <small>conseil, quoi faire, ajouter des tâches</small></button>
     </section>
 
     <div class="spaces" id="spaces">

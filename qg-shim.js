@@ -1563,14 +1563,14 @@ async function lgSync(){
   // fin de session : plus de chrono depuis 15 min → on annonce si ça valait le coup
   if(sess && !sess.ended && now - sess.last > 15 * 60e3){ sess.ended = true; lsSet('qg.sess', sess);
     const dur = Math.round((sess.w || 0) - (sess.w0 || 0));
-    if(dur >= 45 * 60 && now - sess.last < 3 * 3600e3) lgFn({ action:'notify', kind:'session_end', secs: dur, subj: sess.subj || 'boulot' }).catch(() => {}); }
+    if(dur >= 45 * 60 && now - sess.last < 3 * 3600e3) lgFn({ action:'notify', kind:'session_end', secs: dur, subj: (lsGet('qg.showTask', true) && sess.subj) || 'boulot' }).catch(() => {}); }
   if(W.running){
     if(!sess || now - sess.last > 15 * 60e3){ sess = { start: now, last: now, w0: todayW, w: todayW, subj }; newSess = true; }
     else { sess.last = now; if(sess.day && sess.day !== ymdL(new Date())) sess.w0 -= (sess.dayW || 0); sess.w = Math.max(sess.w || 0, todayW); if(subj) sess.subj = subj; }
     sess.day = ymdL(new Date()); sess.dayW = todayW; lsSet('qg.sess', sess); }
   const liveSince = W.running && sess ? new Date(sess.start).toISOString() : null;
   const before = allRows(), mineBefore = LG.last;
-  const row = { owner: u, name: LG.myName, week, secs, days, live_since: liveSince, live_subj: W.running ? subj : null, avatar: (window.QG_P && QG_P.avatar) || null };
+  const row = { owner: u, name: LG.myName, week, secs, days, live_since: liveSince, live_subj: W.running && lsGet('qg.showTask', true) ? subj : null, avatar: (window.QG_P && QG_P.avatar) || null };
   if(window.QG_P && QG_P.sexe) row.sexe = QG_P.sexe;
   const vsnap = villeRow(); if(vsnap) row.ville = vsnap;
   if(!W.running) row.live_with = null;
@@ -1696,7 +1696,7 @@ function lgDraw(){
     + '<div class="lg-head" style="--lg:' + D[2] + '"><div class="lg-badge">' + (tab === 'div' ? D[1] : '🏆') + '</div><h2>' + (tab === 'div' ? 'Division ' + D[0] : 'Classement') + '</h2><p>⏳ Fin de la saison dans <b>' + seasonLeft() + '</b></p></div>'
     + (me && me.prev && me.prev.week && !lsGet('qg.lgprev.' + me.prev.week, false) ? '<div class="lg-prev">' + (me.prev.to > me.prev.from ? '🎉 Tu es monté' : me.prev.to < me.prev.from ? '📉 Tu es descendu' : '🏁 Tu es resté') + ' en <b>' + DIVS[me.prev.to][0] + '</b> la semaine dernière. <button id="lgPrevOk">OK</button></div>' : '')
     + '<div class="lg-tabs">' + tabs.map(([k, l]) => '<button class="' + (k === tab ? 'on' : '') + '" data-tab="' + k + '">' + l + '</button>').join('') + '</div>' + body
-    + '<div class="lg-notif">' + (ps === 'granted' ? '🔔 Notifs activées. <button id="lgTest">Tester</button>' : ps === 'ios' ? '🔔 Pour les notifs : installe le QG sur l\'écran d\'accueil. <button id="lgInst">Voir comment</button>' : ps === 'no' ? 'Ce navigateur ne gère pas les notifs.' : ps === 'denied' ? '🔕 Notifs bloquées : autorise-les dans les réglages pour ce site.' : '<button id="lgPush" class="lg-main">🔔 Activer les notifs</button><small>Sans ça, tu rates les défis, les dépassements et le chambrage.</small>') + '</div>';
+    + (ps === 'granted' ? '' : '<div class="lg-notif">' + (ps === 'ios' ? '🔔 Pour les notifs : installe le QG sur l\'écran d\'accueil. <button id="lgInst">Voir comment</button>' : ps === 'no' ? 'Ce navigateur ne gère pas les notifs.' : ps === 'denied' ? '🔕 Notifs bloquées : autorise-les dans les réglages pour ce site.' : '<button id="lgPush" class="lg-main">🔔 Activer les notifs</button><small>Sans ça, tu rates les défis, les dépassements et le chambrage.</small>') + '</div>');
   const $m = s => m.querySelector(s);
   $m('#lgX').onclick = lgClose;
   m.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { LG.tab = b.dataset.tab; lgDraw(); lgBtn(); });
@@ -1710,7 +1710,6 @@ function lgDraw(){
   m.querySelectorAll('[data-add]').forEach(b => b.onclick = () => emojiPick(+b.dataset.add));
   if($m('#lgPush')) $m('#lgPush').onclick = lgEnablePush;
   if($m('#lgInst')) $m('#lgInst').onclick = () => { lgClose(); installGuide(); };
-  if($m('#lgTest')) $m('#lgTest').onclick = () => lgFn({ action:'test' }).then(r => lgToast(r.sent ? 'Notif envoyée 📲' : 'Aucun appareil abonné')).catch(() => lgToast('Pas envoyé'));
 }
 function sheet(html, bind){ const d = document.createElement('div'); d.className = 'lg-sheet'; d.innerHTML = '<div class="lg-sbox">' + html + '</div>'; d.onclick = e => { if(e.target === d) d.remove(); }; document.body.appendChild(d); bind(d); return d; }
 function duelSheet(to){
@@ -1760,13 +1759,13 @@ const devId = () => { let d = lsGet('qg.dev', null); if(!d){ d = Math.random().t
 const rowAge = r => Date.now() - new Date(r.updated_at || 0).getTime();
 const otherDev = () => { const v = LG.me && LG.me.ville && LG.me.ville.run; return !!(v && v.dev !== devId() && v.st !== 'stop' && Date.now() - v.at < FRESH && !(window.QG_run && QG_run())); };
 const getRace = () => lsGet('qg.race', null);
-const runSig = v => v && [v.st, v.t, v.c, v.since, v.race && v.race.h, v.race && v.race.t0];
+const runSig = v => v && [v.st, v.t, v.c, v.hid, v.since, v.race && v.race.h, v.race && v.race.t0];
 const dayWork0 = t0 => (window.QG_workSince && QG_workSince(ymdL(new Date(t0)))) || 0;
 const myDist = R => { const w = dayWork0(R.t0) - R.base; return Math.max(0, Math.min(w, (Date.now() - R.t0) / 1000)); };
 function myRun(){
   const R = window.QG_run && QG_run(), race = getRace(); if(!R && !race) return null;
   const s = lsGet('qg.sess', null), show = lsGet('qg.showTask', true), title = R && show && R.t && R.t !== R.c ? R.t.slice(0, 80) : '';
-  return { dev: devId(), st: R ? R.st : 'stop', t: title, c: R ? R.c : '', col: R ? R.col : '', since: R ? R.since : (race.gone || Date.now()), s0: s && !s.ended ? s.start : null, at: Date.now(), race: race ? { h: race.h, t0: race.t0, d: Math.round(myDist(race)) } : null };
+  return { dev: devId(), st: R ? R.st : 'stop', t: title, c: R && show ? R.c : '', col: R && show ? R.col : '', ...(show ? {} : { hid: 1 }), since: R ? R.since : (race.gone || Date.now()), s0: s && !s.ended ? s.start : null, at: Date.now(), race: race ? { h: race.h, t0: race.t0, d: Math.round(myDist(race)) } : null };
 }
 const myMsg = () => { const a = lsGet('qg.raceMsg', null), b = LG.me && LG.me.ville && LG.me.ville.msg; return !a ? b || null : !b || a.at >= b.at ? a : b; };
 function villeRow(){
@@ -1783,15 +1782,15 @@ function runOf(r){
   if(v && ['run', 'pause', 'stop'].includes(v.st)){
     const age = Math.max(rowAge(r), Date.now() - (+v.at || 0)), off = age > FRESH && !(LG.me && r.owner === LG.me.owner);
     if(age > 3 * 3600e3) return null;
-    return { st: off && v.st !== 'stop' ? 'off' : v.st, was: v.st, t: String(v.t || '').slice(0, 80), c: String(v.c || '').slice(0, 40), col: /^#[0-9a-f]{3,8}$/i.test(v.col || '') ? v.col : '#8C80FF', since: +v.since || 0, s0: +v.s0 || 0, at: +v.at || 0, race: v.race && typeof v.race.h === 'string' ? { h: v.race.h, t0: +v.race.t0 || 0, d: +v.race.d || 0 } : null };
+    return { st: off && v.st !== 'stop' ? 'off' : v.st, was: v.st, t: String(v.t || '').slice(0, 80), c: String(v.c || '').slice(0, 40), hid: !!v.hid, col: /^#[0-9a-f]{3,8}$/i.test(v.col || '') ? v.col : '#8C80FF', since: +v.since || 0, s0: +v.s0 || 0, at: +v.at || 0, race: v.race && typeof v.race.h === 'string' ? { h: v.race.h, t0: +v.race.t0 || 0, d: +v.race.d || 0 } : null };
   }
   return isLive(r) ? { st: 'run', was: 'run', t: '', c: r.live_subj || '', col: '#8C80FF', since: new Date(r.live_since).getTime(), s0: new Date(r.live_since).getTime(), at: 0, race: null } : null;
 }
 const isOn = r => { const v = runOf(r); return !!v && (v.st === 'run' || v.st === 'pause'); };
 const sinceTxt = t => { const s = Math.max(0, Date.now() - t) / 1000; return s < 60 ? 'moins d\'1 min' : fhL(s); };
-const what = v => v.c || v.t ? escH(v.c || 'Une tâche') + (v.t ? ' : ' + escH(v.t) : '') : 'une tâche hors cours';
+const what = v => v.hid ? 'Bosse' : v.c || v.t ? escH(v.c || 'Une tâche') + (v.t ? ' : ' + escH(v.t) : '') : 'une tâche hors cours';
 const doingIc = r => (runOf(r) || {}).st === 'pause' ? '⏸️' : '🔴';
-const doing = r => { const v = runOf(r); return !v ? '' : what(v) + (v.st === 'pause' ? ', en pause depuis ' + sinceTxt(v.since) : ', depuis ' + sinceTxt(v.s0 || v.since)); };
+const doing = r => { const v = runOf(r); return !v ? '' : v.hid && v.st === 'pause' ? 'En pause depuis ' + sinceTxt(v.since) : what(v) + (v.st === 'pause' ? ', en pause depuis ' + sinceTxt(v.since) : ', depuis ' + sinceTxt(v.s0 || v.since)); };
 
 function raceSet(R){ if(R) lsSet('qg.race', R); else try{ localStorage.removeItem('qg.race'); }catch(e){} RC.sig = null; }
 const RC = { sig: null, samples: [], rank: null, seen: null, pushing: false, next: 0 };
@@ -1802,6 +1801,7 @@ function baseAt(t0){
   const R = QG_run(), c = Date.now(); return Math.max(0, now - (R && R.st === 'run' ? (c - Math.max(t0, R.since)) / 1000 : 0));
 }
 function raceJoin(to){
+  lsSet('qg.raceHide', false);
   const o = LG.rows.find(r => r.owner === to), v = runOf(o), cur = getRace(), h = v && v.race ? v.race.h : to, t0 = v && v.race ? v.race.t0 : Date.now();
   if(!cur || cur.h !== h || cur.t0 !== t0) raceSet({ h, t0, base: dayWork0(t0) });
   RC.rank = null;
@@ -1811,7 +1811,7 @@ function joinSheet(to){
   const start = () => { raceJoin(to); const s = lsGet('qg.sess', null);
     if(s && !s.ended && Date.now() - s.last < 15 * 60e3){ uid().then(u => sb.from('qg_league').update({ live_with: to }).eq('owner', u)).catch(() => {}); lgFn({ action:'notify', kind:'join', to }).catch(() => {}); } else lsSet('qg.joinTo', { to, at: Date.now() }); };
   // le chrono doit tourner pour courir : s'il est en pause (même matière reprise), on le relance ; longue pause = la question d'abord, puis la course s'ouvre
-  const go = () => { const S = QG_run(); if(S && S.st === 'pause' && QG_pauseToggle() === 'ask'){ RC.openAt = Date.now(); return; } raceOpen(); };
+  const go = () => { const S = QG_run(); if(S && S.st === 'pause' && QG_pauseToggle() === 'ask'){ RC.openAt = Date.now(); RC.big = false; return; } raceShow(); };
   sheet('<h3>🏁 Rejoindre ' + nm + '</h3>' + (o && isOn(o) ? '<p class="js-do">' + doingIc(o) + ' ' + doing(o) + '</p>' : '')
     + (R ? '<button class="gg-go" id="jsKeep">Continuer ' + escH(R.c || 'ma tâche') + ' et lancer la course</button><p>Ou change de matière :</p>' : '<p>Choisis ta matière, ton chrono démarre et la course aussi :</p>')
     + '<div class="gl-q">' + subs.map(c => '<button data-c="' + c.id + '" style="--c:' + c.c + '"><i style="background:' + c.c + '"></i>' + escH(c.name) + '</button>').join('') + '</div><button class="lg-cancel">Plus tard</button>', d => {
@@ -1820,6 +1820,11 @@ function joinSheet(to){
     d.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { d.remove(); start(); location.hash = '#jour'; setTimeout(() => { window.QG_quick && QG_quick(b.dataset.c); setTimeout(go, 500); setTimeout(() => lgSync().catch(() => {}), 2500); }, 300); });
   });
 }
+/* après une correction à la main : la distance reste entre 0 et le temps écoulé depuis le départ, et repart de là */
+window.QG_raceFix = () => { const r = getRace(), w = r && window.QG_workSince && QG_workSince(ymdL(new Date(r.t0))); if(!r || w == null) return;
+  const el = (Date.now() - r.t0) / 1000; r.base = Math.min(w, Math.max(r.base, w - el)); raceSet(r); raceTick(); };
+/* notif « il t'a dépassé » à celui que je double, même QG fermé : seulement s'il est dans la course, une par personne toutes les 30 min */
+function racePush(to){ const L = lsGet('qg.racePush', {}); if(Date.now() - (L[to] || 0) < 30 * 60e3) return; L[to] = Date.now(); lsSet('qg.racePush', L); lgFn({ action:'notify', kind:'race', to }).catch(() => {}); }
 /* les coureurs, du premier au dernier */
 function racers(race){
   const now = Date.now(), me = LG.me; if(!me) return [];
@@ -1848,48 +1853,67 @@ function raceTick(){
   if(race && !R){ if(!race.gone){ race.gone = now; lsSet('qg.race', race); } else if(now - race.gone > 10 * 60e3){ raceSet(null); race = null; raceClose(); } }
   else if(race && race.gone){ delete race.gone; lsSet('qg.race', race); }
   // tout changement (pause, reprise, tâche, course) part tout de suite
-  if(!otherDev()){ const sig = JSON.stringify(runSig(myRun())); if(sig !== RC.sig && !RC.pushing && now > RC.next){ RC.pushing = true; runPush().then(ok => { RC.pushing = false; if(ok) RC.sig = sig; else RC.next = Date.now() + 10000; }); } }
-  const pill = document.getElementById('qgRacePill');
-  if(!race){ if(pill) pill.remove(); RC.seen = null; return; }
-  if(RC.openAt && R && R.st === 'run'){ const ok = now - RC.openAt < 10 * 60e3; RC.openAt = 0; if(ok) return raceOpen(); }
+  // et une correction du temps (✏️, pause comptée en travail, séance modifiée…) aussi : les autres prolongent ma distance depuis mon dernier envoi, on vérifie qu'ils tombent juste
+  if(!otherDev()){ const mr = myRun(), sent = LG.me.ville && LG.me.ville.run, sig = JSON.stringify(runSig(mr));
+    if(RC.sig === sig && mr && mr.race && sent && sent.race && sent.race.t0 === mr.race.t0 && Math.abs(mr.race.d - sent.race.d - (sent.st === 'run' ? (now - sent.at) / 1000 : 0)) >= 5) RC.sig = null;
+    if(sig !== RC.sig && !RC.pushing && now > RC.next){ RC.pushing = true; runPush().then(ok => { RC.pushing = false; if(ok) RC.sig = sig; else RC.next = Date.now() + 10000; }); } }
+  if(!race){ raceMiniDrop(); RC.seen = null; return; }
+  if(RC.openAt && R && R.st === 'run'){ const ok = now - RC.openAt < 10 * 60e3; RC.openAt = 0; if(ok) return RC.big ? raceOpen() : raceShow(); }
   const L = racers(race), i = L.findIndex(x => x.mine), open = document.getElementById('qgRace');
+  // un saut (temps corrigé à la main) n'est pas un dépassement : on repart du nouvel ordre, sans annonce ni notif
+  const lastD = RC.lastD || {}; if(L.some(x => { const o = lastD[x.r.owner]; return o && Math.abs(x.d - o.d) > (now - o.t) / 1000 + 5 || o && x.d < o.d - 5; })) RC.rank = null;
+  RC.lastD = Object.fromEntries(L.map(x => [x.r.owner, { d: x.d, t: now }]));
   // dépassements
   const ids = L.map(x => x.r.owner); let ban = '';
   if(RC.rank && i >= 0) L.forEach((x, k) => { if(x.mine) return; const was = RC.rank.indexOf(x.r.owner), mw = RC.rank.indexOf(LG.me.owner); if(was < 0 || mw < 0 || Math.abs(x.d - L[i].d) < 3) return;
-    if(was < mw && k > i) ban = '⚡ Tu passes devant ' + x.r.name + ' !'; else if(was > mw && k < i) ban = '😬 ' + x.r.name + ' vient de te dépasser'; });
+    if(was < mw && k > i){ ban = '⚡ Tu passes devant ' + x.r.name + ' !'; racePush(x.r.owner); } else if(was > mw && k < i) ban = '😬 ' + x.r.name + ' vient de te dépasser'; });
   const settled = L.every((x, k) => !k || Math.abs(x.d - L[k - 1].d) >= 3); if(!RC.rank || RC.rank.length !== ids.length || settled) RC.rank = ids;
   if(ban){ RC.ban = { x: ban, at: now }; if(!open) lgToast(ban); }
-  // messages et pauses des autres
+  // messages des autres (les pauses se voient dans la course, sans notif)
   const seen = RC.seen || {}; L.forEach(x => { if(x.mine) return; const m = msgOf(x.r, race), k = x.r.owner, o = seen[k];
-    if(RC.seen && o){ if(m && m.at > (o.m || 0) && !open) lgToast('💬 ' + x.r.name + ' : ' + m.x); if(x.v.st !== o.st && !open && x.v.st === 'pause') lgToast('⏸️ ' + x.r.name + ' est en pause'); }
+    if(RC.seen && o){ if(m && m.at > (o.m || 0) && !open) lgToast('💬 ' + x.r.name + ' : ' + m.x); }
     seen[k] = { m: m ? m.at : 0, st: x.v.st }; }); RC.seen = seen;
-  let p = pill; if(!p){ p = document.createElement('button'); p.id = 'qgRacePill'; p.onclick = raceOpen; document.body.appendChild(p); }
-  const tx = '🏁 ' + (L.length < 2 ? 'Course : personne d\'autre pour l\'instant' : gapTxt(L, i)); if(p.textContent !== tx) p.textContent = tx;
-  if(open) raceDraw(race, L, i);
+  if(open){ raceMiniDrop(); raceDraw(open, race, L, i); } else raceMini(race, L, i);
 }
+/* la course en petit, dans un coin : on l'agrandit (⤢) ou on l'enlève (✕) ; enlevée, il reste un petit 🏁 sur l'écran du chrono pour la remettre */
+function raceMiniDrop(){ const c = document.getElementById('qgRaceMini'), b = document.getElementById('qgRaceBack'); if(c) c.remove(); if(b) b.remove(); }
+function raceMini(race, L, i){
+  if(lsGet('qg.raceHide', false)){ if(document.getElementById('qgRaceBack')) return; raceMiniDrop();
+    const b = document.createElement('button'); b.id = 'qgRaceBack'; b.textContent = '🏁'; b.title = 'Remettre la course'; b.onclick = raceShow; document.body.appendChild(b); return; }
+  let d = document.getElementById('qgRaceMini');
+  if(!d){ raceMiniDrop(); d = document.createElement('div'); d.id = 'qgRaceMini';
+    d.innerHTML = '<div class="rm-h"><b id="rcB"></b><button id="rmBig" title="Agrandir la course" aria-label="Agrandir la course">⤢</button><button id="rmX" title="Enlever la course de l\'écran (elle continue)" aria-label="Enlever la course de l\'écran">✕</button></div><div class="rc-track"><div id="rcL"></div></div>' + RC_FORM;
+    document.body.appendChild(d); RC.html = {}; raceForm(d);
+    d.querySelector('#rmBig').onclick = raceOpen; d.querySelector('#rmX').onclick = () => { lsSet('qg.raceHide', true); raceTick(); }; }
+  raceDraw(d, race, L, i);
+}
+function raceShow(){ lsSet('qg.raceHide', false); raceClose(); if(window.QG_full) QG_full(); raceTick(); }
 function gapTxt(L, i){ const o = i === 0 ? L[1] : L[0]; if(i < 0 || !o) return 'Course'; const g = Math.abs(o.d - L[i].d); return g < 3 ? 'Au coude à coude avec ' + o.r.name : i === 0 ? 'Tu mènes, ' + clk(g) + ' devant ' + o.r.name : o.r.name + ' mène, ' + clk(g) + ' devant toi'; }
 const clk = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ' h ' + String(m).padStart(2, '0') : m ? m + ' min ' + String(s % 60).padStart(2, '0') : s + ' s'); };
 function raceClose(){ const d = document.getElementById('qgRace'); if(d) d.remove(); }
-function raceOpen(){
-  if(!getRace() || document.getElementById('qgRace')) return;
-  const d = document.createElement('div'); d.id = 'qgRace';
-  d.innerHTML = '<div class="rc-h"><h2>🏁 La course<small id="rcT"></small></h2><button class="ct-b" data-home title="Revenir à l\'accueil du QG">🏠 Accueil</button><button class="ct-b" id="rcX">Réduire</button></div><div class="rc-in"><div class="rc-track"><div class="rc-sky">' + '☁️🌳🏠🌲☁️🏢🌳🏫🌲☁️🏠🌳⛪🌲'.repeat(4) + '</div><div id="rcL"></div></div><div class="rc-ban" id="rcB"></div><div id="rcC"></div>'
-    + '<div class="rc-act"><button id="rcP"></button><button id="rcQ">Quitter la course</button></div>'
-    + '<form class="rc-msg"><input id="rcI" maxlength="140" autocomplete="off"><button id="rcS">Envoyer</button></form>'
-    + '<label class="rc-tk"><input type="checkbox" id="rcK"' + (lsGet('qg.showTask', true) ? ' checked' : '') + '> Montrer le nom de ma tâche (sinon seulement la matière)</label></div>';
-  document.body.appendChild(d);
-  d.querySelector('#rcX').onclick = raceClose;
-  d.querySelector('#rcQ').onclick = () => { lsSet('qg.raceLeft', Date.now()); raceSet(null); raceClose(); raceTick(); lgToast('Tu as quitté la course, ton chrono continue'); };
-  d.querySelector('#rcP').onclick = () => { if(!QG_run()) return raceClose(); if(QG_pauseToggle() === 'ask'){ RC.openAt = Date.now(); raceClose(); } raceTick(); };
-  d.querySelector('#rcK').onchange = e => { lsSet('qg.showTask', e.target.checked); raceTick(); };
+const RC_FORM = '<form class="rc-msg"><input id="rcI" maxlength="140" autocomplete="off"><button id="rcS">Envoyer</button></form>';
+function raceForm(d){
   d.querySelector('form').onsubmit = async e => { e.preventDefault(); const inp = d.querySelector('#rcI'), x = inp.value.trim().slice(0, 140), race = getRace(), old = myMsg(); if(!x || !race || RC.sending || (old && Date.now() - old.at < RACE_MSG_GAP)) return;
     RC.sending = true; const prev = lsGet('qg.raceMsg', null); lsSet('qg.raceMsg', { x, at: Date.now(), h: race.h }); const ok = await runPush(); RC.sending = false;
     if(ok) inp.value = ''; else { lsSet('qg.raceMsg', prev); lgToast('Message pas envoyé, réessaie'); } raceTick(); };
+}
+function raceOpen(){
+  if(!getRace() || document.getElementById('qgRace')) return;
+  const d = document.createElement('div'); d.id = 'qgRace';
+  d.innerHTML = '<div class="rc-h"><h2>🏁 La course<small id="rcT"></small></h2><button class="ct-b" data-home title="Revenir à l\'accueil du QG">🏠 Accueil</button><button class="ct-b" id="rcX">Réduire</button></div><div class="rc-in"><div class="rc-track"><div id="rcL"></div></div><div class="rc-ban" id="rcB"></div><div id="rcC"></div>'
+    + '<div class="rc-act"><button id="rcP"></button><button id="rcQ">Quitter la course</button></div>'
+    + RC_FORM
+    + '<label class="rc-tk"><input type="checkbox" id="rcK"' + (lsGet('qg.showTask', true) ? ' checked' : '') + '> Montrer ce que je fais (sinon, juste que je bosse)</label></div>';
+  raceMiniDrop(); document.body.appendChild(d); raceForm(d);
+  d.querySelector('#rcX').onclick = () => { lsSet('qg.raceHide', false); raceClose(); raceTick(); };
+  d.querySelector('#rcQ').onclick = () => { lsSet('qg.raceLeft', Date.now()); raceSet(null); raceClose(); raceTick(); lgToast('Tu as quitté la course, ton chrono continue'); };
+  d.querySelector('#rcP').onclick = () => { if(!QG_run()) return raceClose(); if(QG_pauseToggle() === 'ask'){ RC.openAt = Date.now(); RC.big = true; raceClose(); } raceTick(); };
+  d.querySelector('#rcK').onchange = e => { lsSet('qg.showTask', e.target.checked); raceTick(); lgSync().catch(() => {}); };
   RC.html = {}; raceTick();
 }
-addEventListener('keydown', e => { if(e.key === 'Escape' && document.getElementById('qgRace')){ e.stopImmediatePropagation(); raceClose(); } }, true);
-function raceDraw(race, L, i){
-  const d = document.getElementById('qgRace'), q = s => d.querySelector(s), now = Date.now(), put = (k, v) => { if(RC.html[k] !== v){ RC.html[k] = v; q(k).innerHTML = v; } };
+addEventListener('keydown', e => { if(e.key === 'Escape' && document.getElementById('qgRace')){ e.stopImmediatePropagation(); raceClose(); raceTick(); } }, true);
+function raceDraw(d, race, L, i){
+  const q = s => d.querySelector(s), now = Date.now(), put = (k, v) => { if(RC.html[k] !== v && q(k)){ RC.html[k] = v; q(k).innerHTML = v; } };
   put('#rcT', 'Partie il y a ' + clk((now - race.t0) / 1000));
   const by = L.slice().sort((a, b) => a.r.owner < b.r.owner ? -1 : 1), top = L.length ? L[0].d : 0, span = Math.max(300, top - (L.length ? L[L.length - 1].d : 0));
   // les couloirs gardent leur place : on ne les recrée que si les coureurs changent
@@ -1901,7 +1925,7 @@ function raceDraw(race, L, i){
   const host = LG.rows.find(r => r.owner === race.h), old = host && host.owner !== LG.me.owner && !(host.ville && host.ville.b);
   const ban = RC.ban && now - RC.ban.at < 8000 ? RC.ban.x : old ? host.name + ' a encore l\'ancienne version du QG : recharger la page suffit' : L.length < 2 ? 'Personne d\'autre dans la course pour l\'instant' : gapTxt(L, i); put('#rcB', escH(ban));
   put('#rcC', L.map((x, k) => { const m = msgOf(x.r, race), st = x.v.st, lab = st === 'run' ? 'Bosse' : st === 'pause' ? 'En pause depuis ' + sinceTxt(x.v.since) : st === 'stop' ? 'A arrêté' : 'Plus de nouvelles depuis ' + sinceTxt(x.v.at || new Date(x.r.updated_at).getTime());
-    return '<div class="rc-c' + (x.mine ? ' me' : '') + '"><i>' + (['🥇', '🥈', '🥉'][k] || k + 1) + '</i><div><b>' + escH(x.r.name) + (x.mine ? ' (toi)' : '') + '</b><span class="rc-st ' + st + '">' + lab + '</span>' + (st === 'stop' ? '' : '<p>' + what(x.v) + '</p>') + (m ? '<p>💬 ' + escH(m.x) + ' <small>' + ago(m.at) + '</small></p>' : '') + '</div><em>' + clk(x.d) + (k ? '<small>à ' + clk(top - x.d) + '</small>' : '') + '</em></div>'; }).join(''));
+    return '<div class="rc-c' + (x.mine ? ' me' : '') + '"><i>' + (['🥇', '🥈', '🥉'][k] || k + 1) + '</i><div><b>' + escH(x.r.name) + (x.mine ? ' (toi)' : '') + '</b><span class="rc-st ' + st + '">' + lab + '</span>' + (st === 'stop' || x.v.hid ? '' : '<p>' + what(x.v) + '</p>') + (m ? '<p>💬 ' + escH(m.x) + ' <small>' + ago(m.at) + '</small></p>' : '') + '</div><em>' + clk(x.d) + (k ? '<small>à ' + clk(top - x.d) + '</small>' : '') + '</em></div>'; }).join(''));
   const R = QG_run(); put('#rcP', !R ? 'Relancer un chrono' : R.st === 'run' ? '⏸ Me mettre en pause' : '▶ Reprendre');
   const m = myMsg(), left = m ? RACE_MSG_GAP - (now - m.at) : 0, inp = q('#rcI'), btn = q('#rcS'), ph = left > 0 ? 'Prochain message dans ' + Math.ceil(left / 60e3) + ' min' : 'Un message (1 toutes les 30 min)';
   inp.disabled = btn.disabled = left > 0; if(inp.placeholder !== ph) inp.placeholder = ph;
@@ -2022,8 +2046,8 @@ window.QG_hub = hubOpen;
 function homeGo(){ raceClose(); if(LG.open) lgClose(); document.querySelectorAll('#qgCity,#qgNotes,.lg-sheet').forEach(e => e.remove()); if(window.QG_mini) QG_mini(); hubOpen(); }
 addEventListener('click', e => { if(e.target.closest && e.target.closest('[data-home]')) homeGo(); });
 function homeBtns(){
-  const rail = document.querySelector('#rail .rail-brand'), top = document.getElementById('topbar'), mk = (id, el, put) => { if(!el || document.getElementById(id)) return; const b = document.createElement('button'); b.id = id; b.type = 'button'; b.dataset.home = '1'; b.title = 'Accueil du QG'; b.innerHTML = '<i>🏠</i><span>Accueil</span>'; put(b); };
-  mk('railHome', rail, b => rail.after(b)); mk('topHome', top, b => top.appendChild(b));
+  const top = document.getElementById('topbar'); if(!top || document.getElementById('topHome')) return;
+  const b = document.createElement('button'); b.id = 'topHome'; b.className = 'qg-logo'; b.type = 'button'; b.dataset.home = '1'; b.title = 'Accueil du QG'; b.innerHTML = '<i>Q</i>Le QG'; top.appendChild(b);
 }
 /* ---------- RELIER MON CLAUDE : clé perso + mode d'emploi ---------- */
 const MCP_URL = CFG.supabaseUrl + '/functions/v1/qg-mcp';
