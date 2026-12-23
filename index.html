@@ -193,6 +193,10 @@ body:has(#qgRace) #qgGPill,body:has(#qgCity) #qgGPill,body:has(#qgRacePill) #foc
 .rc-tk{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px;opacity:.85;cursor:pointer}
 #qgRacePill{position:fixed;z-index:9992;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);border:0;border-radius:999px;padding:11px 18px;background:linear-gradient(90deg,#e0306a,#6d5bff);color:#fff;font:800 14px -apple-system,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.4);cursor:pointer;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis} @media (max-width:760px){#qgRacePill{bottom:calc(92px + env(safe-area-inset-bottom,0px))}}
 body:has(#qgRace) #qgRacePill,body:has(#qgHub) #qgRacePill,body:has(#qgLg) #qgRacePill,body:has(.lg-sheet) #qgRacePill,body:has(.cp) #qgRacePill,body:has(#modalRoot:not(:empty)) #qgRacePill{display:none}
+#railHome{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 8px;padding:9px 12px;border:0;border-radius:10px;background:none;color:inherit;font:500 14px inherit;font-family:inherit;text-align:left;cursor:pointer} #railHome:hover{background:rgba(255,255,255,.07)} #railHome i,#topHome i{font-style:normal}
+#topHome{display:none} @media (max-width:760px){#topHome{display:inline-flex;align-items:center;gap:6px;margin-left:auto;padding:9px 13px;border:0;border-radius:12px;background:rgba(255,255,255,.1);color:inherit;font:700 13.5px -apple-system,sans-serif;cursor:pointer}}
+html.rail-min #railHome span{display:none} html.rail-min #railHome{justify-content:center}
+.lg-home{float:left;position:relative;z-index:2} .nt-top .ct-b{white-space:nowrap}
 .js-do{margin:0 0 10px;padding:11px 13px;border-radius:13px;background:rgba(255,255,255,.07);color:#eef0f8!important;font-weight:700}
 @media (prefers-reduced-motion:reduce){.rc-av,.rc-lane::after,.rc-sky{animation:none!important}}
 .cv-list{display:flex;flex-direction:column;gap:6px;margin:6px 0} .cv-row{display:flex;align-items:center;gap:10px;padding:10px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:inherit;text-align:left;cursor:pointer;font:inherit} .cv-row div{flex:1} .cv-row small{display:block;opacity:.65;font-size:12px}
@@ -217,8 +221,8 @@ body:has(#qgRace) #qgRacePill,body:has(#qgHub) #qgRacePill,body:has(#qgLg) #qgRa
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
-<script>window.QG_CONFIG={"supabaseUrl": "https://zcijdygisimucuouphfh.supabase.co", "supabaseKey": "sb_publishable_FwcLpvQilewtD9wxncsjig_0lKZoKLG", "googleClientId": "887873741732-4fr7ia0ikr3vn5uj3n7mjet7ic08cso0.apps.googleusercontent.com", "v": 1798033163};</script>
-<script src="qg-shim.js?v=1798033163"></script>
+<script>window.QG_CONFIG={"supabaseUrl": "https://zcijdygisimucuouphfh.supabase.co", "supabaseKey": "sb_publishable_FwcLpvQilewtD9wxncsjig_0lKZoKLG", "googleClientId": "887873741732-4fr7ia0ikr3vn5uj3n7mjet7ic08cso0.apps.googleusercontent.com", "v": 1798034400};</script>
+<script src="qg-shim.js?v=1798034400"></script>
 <meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Le QG</title>
 <meta name="claude:viewport-fit-sides" content="cover">

@@ -7518,7 +7518,7 @@ drawFocus=function(){
   const root=$('#focusRoot'), col=COL[t.col]||COL.inbox;
   const parked=Object.keys(PARK).filter(i=>S.tasks[i] && !S.tasks[i].done && i!==T.id);
   root.innerHTML='<div class="v8f" role="dialog" aria-label="Chrono">'+
-    '<div class="v8f-top"><button class="v8f-back" id="fBack" title="Revenir au QG, le chrono continue (Échap)">← QG</button>'+
+    '<div class="v8f-top"><button class="v8f-back" id="fBack" title="Revenir au QG, le chrono continue (Échap)">← QG</button><button class="v8f-back" data-home title="Accueil du QG, le chrono continue">🏠</button>'+
       '<div class="v8f-mode" role="tablist" aria-label="Sens du chrono"><button data-md="up"'+(T.mode==='up'?' class="on"':'')+'>⏱ Sans durée</button><button data-md="down"'+(T.mode==='down'?' class="on"':'')+'>⏳ Avec durée</button></div>'+
       '<button class="v8f-ic" id="fFix" title="Corriger : oubli de pause, pause qui était du travail">✏️</button><button class="v8f-ic" data-full title="Grand écran">⛶</button></div>'+
     '<div class="v8f-stage">'+
@@ -10215,6 +10215,7 @@ window.QG_cityDraw=(v,name)=>{
   return out.replace(/LOUIS · SÉRIE \d+ J 🔥/g,N).replace(/LOUIS · \d*/g,N).replace(/>\d+ XP</g,'>'+B.floors.length+' ÉTAGES<').replace(/ \(clique pour visiter\)/g,'').replace('Ton immeuble','Son immeuble')
     .replace(/\bid="([^"]+)"/g,'id="ov-$1"').replace(/url\(#/g,'url(#ov-').replace(/href="#/g,'href="#ov-').replace(/ data-fl="\d+"/g,'').replace(/ class="fl-hit"/g,'');
 };
+window.QG_mini=()=>{ try{ if(T && !T.mini) setMini(true); }catch(e){} };
 window.QG_study=()=>{ try{ return STUDY_COLS.filter(c=>COL[c]).map(c=>({id:c,name:COL[c].name,c:COL[c].c})); }catch(e){ return []; } };
 })();
 

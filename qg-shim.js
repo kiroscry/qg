@@ -908,7 +908,7 @@ function cityView(r){
   let svg = ''; if(F.length && window.QG_cityDraw) try{ svg = QG_cityDraw(v, r.name); }catch(e){ console.warn('ville', e); }
   const old = document.getElementById('qgCity'); if(old) old.remove();
   const d = document.createElement('div'); d.id = 'qgCity';
-  d.innerHTML = '<div class="ct-h"><button class="ct-b" id="ctBack">‹ Retour</button><div><b>' + avOf(r) + ' La ville de ' + escH(r.name) + '</b><small>' + F.length + ' étage' + (F.length > 1 ? 's' : '') + ' · ' + hab + ' habitant' + (hab > 1 ? 's' : '') + '</small></div>'
+  d.innerHTML = '<div class="ct-h"><button class="ct-b" id="ctBack">‹ Retour</button><button class="ct-b" data-home title="Revenir à l\'accueil du QG">🏠 Accueil</button><div><b>' + avOf(r) + ' La ville de ' + escH(r.name) + '</b><small>' + F.length + ' étage' + (F.length > 1 ? 's' : '') + ' · ' + hab + ' habitant' + (hab > 1 ? 's' : '') + '</small></div>'
     + (svg ? '<button class="ct-b" id="ctZ">🔍 Zoomer</button>' : '') + '<button class="ct-b ct-tr" id="cvTr">🔁 Troc</button></div>'
     + '<div class="ct-s">' + (svg || '<p class="lg-empty">Pas encore de ville. Il faut bosser pour construire, eh oui.</p>') + '</div>';
   document.body.appendChild(d);
@@ -1123,7 +1123,7 @@ async function notesOpen(){
     return head + (n.type !== 'grade' && kids.length ? '<div class="nt-kids">' + kids.map(k => row(k, depth + 1)).join('') + '</div>' : '') + (n.type === 'avg' && depth >= 1 && !kids.some(k => k.type !== 'grade' || k.link) ? '<button class="nt-add" data-add="' + n.id + '">＋ Ajouter une note</button>' : '');
   };
   const draw = () => { nSyncLinks(tree); const v = nVal(tree);
-    box.innerHTML = '<div class="nt-in"><div class="nt-top"><button class="hb-x" id="ntX">✕</button><h2>📊 Mes notes</h2><button class="nt-menu" id="ntMenu">⋯</button></div>'
+    box.innerHTML = '<div class="nt-in"><div class="nt-top"><button class="hb-x" id="ntX">✕</button><h2>📊 Mes notes</h2><button class="ct-b" data-home>🏠 Accueil</button><button class="nt-menu" id="ntMenu">⋯</button></div>'
       + '<div class="nt-big"><span>' + f2(v) + '</span><small>' + escH(tree.name) + (v !== null ? (v >= 16 ? ' · très bien 🔥' : v >= 14 ? ' · bien 👏' : v >= 12 ? ' · assez bien' : v >= 10 ? ' · validé ✅' : ' · pas encore validé') : ' · ajoute tes premières notes') + '</small></div>'
       + '<p class="nt-help">Touche une ligne pour la modifier (nom, coef, façon de calculer). Les moyennes se recalculent toutes seules.</p>'
       + (tree.kids || []).map(k => row(k, 1)).join('') + '<button class="nt-add big" data-add="root">＋ Ajouter une matière / UE</button></div>';
@@ -1692,7 +1692,7 @@ function lgDraw(){
       + '</div>';
   }
   const ps = pushState();
-  m.querySelector('.lg-box').innerHTML = '<button class="lg-x" id="lgX">✕</button>'
+  m.querySelector('.lg-box').innerHTML = '<button class="lg-x" id="lgX">✕</button><button class="ct-b lg-home" data-home>🏠 Accueil</button>'
     + '<div class="lg-head" style="--lg:' + D[2] + '"><div class="lg-badge">' + (tab === 'div' ? D[1] : '🏆') + '</div><h2>' + (tab === 'div' ? 'Division ' + D[0] : 'Classement') + '</h2><p>⏳ Fin de la saison dans <b>' + seasonLeft() + '</b></p></div>'
     + (me && me.prev && me.prev.week && !lsGet('qg.lgprev.' + me.prev.week, false) ? '<div class="lg-prev">' + (me.prev.to > me.prev.from ? '🎉 Tu es monté' : me.prev.to < me.prev.from ? '📉 Tu es descendu' : '🏁 Tu es resté') + ' en <b>' + DIVS[me.prev.to][0] + '</b> la semaine dernière. <button id="lgPrevOk">OK</button></div>' : '')
     + '<div class="lg-tabs">' + tabs.map(([k, l]) => '<button class="' + (k === tab ? 'on' : '') + '" data-tab="' + k + '">' + l + '</button>').join('') + '</div>' + body
@@ -1810,12 +1810,14 @@ function joinSheet(to){
   const o = LG.rows.find(r => r.owner === to); const subs = window.QG_study ? QG_study() : [], R = window.QG_run && QG_run(), nm = escH(o ? o.name : 'ton pote');
   const start = () => { raceJoin(to); const s = lsGet('qg.sess', null);
     if(s && !s.ended && Date.now() - s.last < 15 * 60e3){ uid().then(u => sb.from('qg_league').update({ live_with: to }).eq('owner', u)).catch(() => {}); lgFn({ action:'notify', kind:'join', to }).catch(() => {}); } else lsSet('qg.joinTo', { to, at: Date.now() }); };
+  // le chrono doit tourner pour courir : s'il est en pause (même matière reprise), on le relance ; longue pause = la question d'abord, puis la course s'ouvre
+  const go = () => { const S = QG_run(); if(S && S.st === 'pause' && QG_pauseToggle() === 'ask'){ RC.openAt = Date.now(); return; } raceOpen(); };
   sheet('<h3>🏁 Rejoindre ' + nm + '</h3>' + (o && isOn(o) ? '<p class="js-do">' + doingIc(o) + ' ' + doing(o) + '</p>' : '')
     + (R ? '<button class="gg-go" id="jsKeep">Continuer ' + escH(R.c || 'ma tâche') + ' et lancer la course</button><p>Ou change de matière :</p>' : '<p>Choisis ta matière, ton chrono démarre et la course aussi :</p>')
     + '<div class="gl-q">' + subs.map(c => '<button data-c="' + c.id + '" style="--c:' + c.c + '"><i style="background:' + c.c + '"></i>' + escH(c.name) + '</button>').join('') + '</div><button class="lg-cancel">Plus tard</button>', d => {
     d.querySelector('.lg-cancel').onclick = () => d.remove();
-    if(R) d.querySelector('#jsKeep').onclick = () => { d.remove(); start(); if(R.st === 'pause' && QG_pauseToggle() === 'ask') return; raceOpen(); };
-    d.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { d.remove(); start(); location.hash = '#jour'; setTimeout(() => { window.QG_quick && QG_quick(b.dataset.c); setTimeout(raceOpen, 500); setTimeout(() => lgSync().catch(() => {}), 2500); }, 300); });
+    if(R) d.querySelector('#jsKeep').onclick = () => { d.remove(); start(); go(); };
+    d.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { d.remove(); start(); location.hash = '#jour'; setTimeout(() => { window.QG_quick && QG_quick(b.dataset.c); setTimeout(go, 500); setTimeout(() => lgSync().catch(() => {}), 2500); }, 300); });
   });
 }
 /* les coureurs, du premier au dernier */
@@ -1849,6 +1851,7 @@ function raceTick(){
   if(!otherDev()){ const sig = JSON.stringify(runSig(myRun())); if(sig !== RC.sig && !RC.pushing && now > RC.next){ RC.pushing = true; runPush().then(ok => { RC.pushing = false; if(ok) RC.sig = sig; else RC.next = Date.now() + 10000; }); } }
   const pill = document.getElementById('qgRacePill');
   if(!race){ if(pill) pill.remove(); RC.seen = null; return; }
+  if(RC.openAt && R && R.st === 'run'){ const ok = now - RC.openAt < 10 * 60e3; RC.openAt = 0; if(ok) return raceOpen(); }
   const L = racers(race), i = L.findIndex(x => x.mine), open = document.getElementById('qgRace');
   // dépassements
   const ids = L.map(x => x.r.owner); let ban = '';
@@ -1870,14 +1873,14 @@ function raceClose(){ const d = document.getElementById('qgRace'); if(d) d.remov
 function raceOpen(){
   if(!getRace() || document.getElementById('qgRace')) return;
   const d = document.createElement('div'); d.id = 'qgRace';
-  d.innerHTML = '<div class="rc-h"><h2>🏁 La course<small id="rcT"></small></h2><button class="ct-b" id="rcX">Réduire</button></div><div class="rc-in"><div class="rc-track"><div class="rc-sky">' + '☁️🌳🏠🌲☁️🏢🌳🏫🌲☁️🏠🌳⛪🌲'.repeat(4) + '</div><div id="rcL"></div></div><div class="rc-ban" id="rcB"></div><div id="rcC"></div>'
+  d.innerHTML = '<div class="rc-h"><h2>🏁 La course<small id="rcT"></small></h2><button class="ct-b" data-home title="Revenir à l\'accueil du QG">🏠 Accueil</button><button class="ct-b" id="rcX">Réduire</button></div><div class="rc-in"><div class="rc-track"><div class="rc-sky">' + '☁️🌳🏠🌲☁️🏢🌳🏫🌲☁️🏠🌳⛪🌲'.repeat(4) + '</div><div id="rcL"></div></div><div class="rc-ban" id="rcB"></div><div id="rcC"></div>'
     + '<div class="rc-act"><button id="rcP"></button><button id="rcQ">Quitter la course</button></div>'
     + '<form class="rc-msg"><input id="rcI" maxlength="140" autocomplete="off"><button id="rcS">Envoyer</button></form>'
     + '<label class="rc-tk"><input type="checkbox" id="rcK"' + (lsGet('qg.showTask', true) ? ' checked' : '') + '> Montrer le nom de ma tâche (sinon seulement la matière)</label></div>';
   document.body.appendChild(d);
   d.querySelector('#rcX').onclick = raceClose;
   d.querySelector('#rcQ').onclick = () => { lsSet('qg.raceLeft', Date.now()); raceSet(null); raceClose(); raceTick(); lgToast('Tu as quitté la course, ton chrono continue'); };
-  d.querySelector('#rcP').onclick = () => { if(!QG_run()) return raceClose(); if(QG_pauseToggle() === 'ask') raceClose(); raceTick(); };
+  d.querySelector('#rcP').onclick = () => { if(!QG_run()) return raceClose(); if(QG_pauseToggle() === 'ask'){ RC.openAt = Date.now(); raceClose(); } raceTick(); };
   d.querySelector('#rcK').onchange = e => { lsSet('qg.showTask', e.target.checked); raceTick(); };
   d.querySelector('form').onsubmit = async e => { e.preventDefault(); const inp = d.querySelector('#rcI'), x = inp.value.trim().slice(0, 140), race = getRace(), old = myMsg(); if(!x || !race || RC.sending || (old && Date.now() - old.at < RACE_MSG_GAP)) return;
     RC.sending = true; const prev = lsGet('qg.raceMsg', null); lsSet('qg.raceMsg', { x, at: Date.now(), h: race.h }); const ok = await runPush(); RC.sending = false;
@@ -1895,7 +1898,8 @@ function raceDraw(race, L, i){
     el.classList.toggle('stop', !go); el.querySelector('.rc-run').style.left = (84 - 70 * (top - x.d) / span).toFixed(1) + '%';
     const f = el.querySelector('.rc-fx'), b = el.querySelector('.rc-bub'); if(f.textContent !== fx) f.textContent = fx; if(b.textContent !== bub) b.textContent = bub; });
   q('.rc-track').classList.toggle('go', L.some(x => x.v.st === 'run'));
-  const ban = RC.ban && now - RC.ban.at < 8000 ? RC.ban.x : L.length < 2 ? 'Personne d\'autre dans la course pour l\'instant' : gapTxt(L, i); put('#rcB', escH(ban));
+  const host = LG.rows.find(r => r.owner === race.h), old = host && host.owner !== LG.me.owner && !(host.ville && host.ville.b);
+  const ban = RC.ban && now - RC.ban.at < 8000 ? RC.ban.x : old ? host.name + ' a encore l\'ancienne version du QG : recharger la page suffit' : L.length < 2 ? 'Personne d\'autre dans la course pour l\'instant' : gapTxt(L, i); put('#rcB', escH(ban));
   put('#rcC', L.map((x, k) => { const m = msgOf(x.r, race), st = x.v.st, lab = st === 'run' ? 'Bosse' : st === 'pause' ? 'En pause depuis ' + sinceTxt(x.v.since) : st === 'stop' ? 'A arrêté' : 'Plus de nouvelles depuis ' + sinceTxt(x.v.at || new Date(x.r.updated_at).getTime());
     return '<div class="rc-c' + (x.mine ? ' me' : '') + '"><i>' + (['🥇', '🥈', '🥉'][k] || k + 1) + '</i><div><b>' + escH(x.r.name) + (x.mine ? ' (toi)' : '') + '</b><span class="rc-st ' + st + '">' + lab + '</span>' + (st === 'stop' ? '' : '<p>' + what(x.v) + '</p>') + (m ? '<p>💬 ' + escH(m.x) + ' <small>' + ago(m.at) + '</small></p>' : '') + '</div><em>' + clk(x.d) + (k ? '<small>à ' + clk(top - x.d) + '</small>' : '') + '</em></div>'; }).join(''));
   const R = QG_run(); put('#rcP', !R ? 'Relancer un chrono' : R.st === 'run' ? '⏸ Me mettre en pause' : '▶ Reprendre');
@@ -2014,6 +2018,13 @@ function hubOpen(){
   const h = document.createElement('div'); h.id = 'qgHub'; document.body.appendChild(h); hubDraw();
 }
 window.QG_hub = hubOpen;
+/* 🏠 : retour à l'accueil depuis n'importe quel écran, sans recharger ; le chrono et la course continuent */
+function homeGo(){ raceClose(); if(LG.open) lgClose(); document.querySelectorAll('#qgCity,#qgNotes,.lg-sheet').forEach(e => e.remove()); if(window.QG_mini) QG_mini(); hubOpen(); }
+addEventListener('click', e => { if(e.target.closest && e.target.closest('[data-home]')) homeGo(); });
+function homeBtns(){
+  const rail = document.querySelector('#rail .rail-brand'), top = document.getElementById('topbar'), mk = (id, el, put) => { if(!el || document.getElementById(id)) return; const b = document.createElement('button'); b.id = id; b.type = 'button'; b.dataset.home = '1'; b.title = 'Accueil du QG'; b.innerHTML = '<i>🏠</i><span>Accueil</span>'; put(b); };
+  mk('railHome', rail, b => rail.after(b)); mk('topHome', top, b => top.appendChild(b));
+}
 /* ---------- RELIER MON CLAUDE : clé perso + mode d'emploi ---------- */
 const MCP_URL = CFG.supabaseUrl + '/functions/v1/qg-mcp';
 async function claudeLink(){
@@ -2070,6 +2081,7 @@ function lgStart(name){
   const xtra = async () => { try{ await lgLoad(); await betSettle(); await monthSettle(); recordWatch(); await voLoad(); }catch(e){} }; setTimeout(xtra, 9000); setInterval(xtra, 10 * 60000);
   try{ if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(() => {}); navigator.serviceWorker.addEventListener('message', e => { if(e.data && e.data.url){ location.hash = e.data.url.split('#')[1] ? '#' + e.data.url.split('#')[1] : ''; } }); } }catch(e){}
   window.QG_EXTRA_ACTIONS = window.QG_EXTRA_ACTIONS || []; QG_EXTRA_ACTIONS.push(['Stats','🏠','Accueil', () => hubOpen()], ['Stats','🏆','La ligue', () => lgOpen('all')], ['Stats','⚔️','Mes défis', () => lgOpen('defis')], ['Stats','📣','Le fil des potes', () => lgOpen('fil')], ['Stats','🎯','Objectif de la semaine', () => goalSet()]);
+  homeBtns(); setInterval(homeBtns, 2000);
   lgBtn();
   lgFn({ action:'tick' }).catch(() => {});
   const upd = (key, idk) => p => { const r = p.new; if(!r) return; const L = LG[key], i = L.findIndex(x => x[idk] === r[idk]); if(i >= 0) L[i] = r; else L.unshift(r); lgBtn(); if(LG.open) lgDraw(); };
