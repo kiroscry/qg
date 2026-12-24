@@ -10753,34 +10753,55 @@ function achRender(){
     box.querySelector('form').onsubmit=e=>{ e.preventDefault(); const i=$('#achIn'), L=achParse(i.value); if(!L.length){ i.focus(); return; } achAdd(L); i.value=''; sfx('done'); buzz(12); i.focus(); };
   }
   const L=achOpen(), D=Object.entries(S.achats||{}).filter(([,a])=>a&&a.done).sort((a,b)=>(b[1].doneAt||0)-(a[1].doneAt||0));
-  const sig=JSON.stringify([L,D,today]); if(sig===achSig) return; achSig=sig;
-  const was=$('#achDone'), open=was&&was.open, sum=L.reduce((s,[,a])=>s+(+a.price||0),0), priced=L.filter(([,a])=>a.price).length;
-  const row=([id,a])=>{ const u=achHref(a.url), late=a.date&&a.date<=today, sub=[a.date&&!a.done?'<b'+(late?' class="late"':'')+'>'+esc(achDay(a.date))+'</b>':'', a.note?esc(a.note.split('\n')[0]):''].filter(Boolean).join(' · ');
-    return '<div class="ach-r'+(a.done?' done':'')+'" data-id="'+esc(id)+'"><button type="button" class="ach-ck" data-k="ck" aria-label="'+(a.done?'Remettre à acheter':'Marquer comme acheté')+'">✓</button><button type="button" class="ach-t" data-k="ed"><span>'+esc(a.title)+'</span>'+(sub?'<small>'+sub+'</small>':'')+'</button>'+
-      (u&&!a.done?'<a class="ach-l" href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(achHost(u))+' ↗</a>':'')+(a.price?'<span class="ach-p">'+achPrice(+a.price)+'</span>':'')+'</div>'; };
-  $('#achList').innerHTML=(L.length?'<div class="ach-card">'+L.map(row).join('')+(priced>1?'<div class="ach-sum"><span>Total'+(priced<L.length?' de ceux qui ont un prix':'')+'</span><b>'+achPrice(sum)+'</b></div>':'')+'</div>':'<div class="ach-empty"><b>Rien à acheter</b><span>Écris « Acheter… » dans une nouvelle tâche : ça arrive ici tout seul.</span></div>')+
-    (D.length?'<details id="achDone"'+(open?' open':'')+'><summary>Achetés <span>'+D.length+'</span></summary><div class="ach-card">'+D.slice(0,60).map(row).join('')+'</div><button type="button" class="link-btn" id="achClr">Vider les achetés</button></details>':'');
+  const now=today.slice(0,7), dep=achTab==='dep'; if(!achMonth || achMonth>now) achMonth=now;
+  const sig=JSON.stringify([L,D,today,achTab,achMonth]); if(sig===achSig) return; achSig=sig;
+  const tot=X=>X.reduce((s,[,a])=>s+(+a.price||0),0), mOf=a=>ymd(new Date(a.doneAt||a.created||Date.now())).slice(0,7), M=D.filter(([,a])=>mOf(a)===achMonth), noP=X=>X.filter(([,a])=>!a.price).length;
+  const mName=m=>new Date(m+'-15T12:00').toLocaleDateString('fr-FR',{month:'long',...(m.slice(0,4)!==now.slice(0,4)?{year:'numeric'}:{})}).replace(/^./,c=>c.toUpperCase());
+  const row=([id,a])=>{ const u=achHref(a.url), late=a.date&&a.date<=today, when=a.done?fmtDay(ymd(new Date(a.doneAt||a.created||Date.now()))).replace(/^./,c=>c.toUpperCase()):a.date?achDay(a.date):'', sub=[when?'<b'+(late&&!a.done?' class="late"':'')+'>'+esc(when)+'</b>':'', a.note?esc(a.note.split('\n')[0]):''].filter(Boolean).join(' · ');
+    return '<div class="ach-r'+(a.done?' paid':'')+'" data-id="'+esc(id)+'"><button type="button" class="ach-ck" data-k="ck" aria-label="'+(a.done?'Remettre à acheter':'Marquer comme acheté')+'">✓</button><button type="button" class="ach-t" data-k="ed"><span>'+esc(a.title)+'</span>'+(sub?'<small>'+sub+'</small>':'')+'</button>'+
+      (u&&!a.done?'<a class="ach-l" href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(achHost(u))+' ↗</a>':'')+(a.price?'<span class="ach-p">'+achPrice(+a.price)+'</span>':a.done?'<button type="button" class="ach-np" data-k="pr">+ prix</button>':'')+'</div>'; };
+  const head=(lab,X)=>'<div class="ach-tot"><span>'+lab+'</span><b>'+achPrice(tot(X))+'</b>'+(noP(X)?'<small>'+noP(X)+' sans prix</small>':'')+'</div>';
+  const ms=[...new Set(D.map(([,a])=>mOf(a)))].sort(), prev=ms.filter(m=>m<achMonth).pop(), next=ms.concat(now).filter(m=>m>achMonth).sort()[0];
+  $('#achList').innerHTML='<div class="ach-tabs" role="tablist"><button type="button" role="tab" data-at="" aria-selected="'+!dep+'">À acheter <small>'+(L.length||'')+'</small></button><button type="button" role="tab" data-at="dep" aria-selected="'+dep+'">Dépenses</button></div>'+
+    (dep?'<div class="ach-mo"><button type="button" data-mo="'+(prev||'')+'" aria-label="Mois précédent"'+(prev?'':' disabled')+'>‹</button><span>'+esc(mName(achMonth))+'</span><button type="button" data-mo="'+(next||'')+'" aria-label="Mois suivant"'+(next?'':' disabled')+'>›</button></div>'+head('Dépensé',M)+(M.length?'<div class="ach-card">'+M.map(row).join('')+'</div>':'<div class="ach-empty"><b>Aucune dépense ce mois-ci</b><span>Coche un achat : il arrive ici avec son prix.</span></div>')
+      :(L.length?(noP(L)<L.length?head('Total à acheter',L):'')+'<div class="ach-card">'+L.map(row).join('')+'</div>':'<div class="ach-empty"><b>Rien à acheter</b><span>Écris « Acheter… » dans une nouvelle tâche : ça arrive ici tout seul.</span></div>'));
+  box.querySelector('.ach-add').hidden=dep;
+  $('#achList').querySelectorAll('[data-at]').forEach(b=>b.onclick=()=>{ achTab=b.dataset.at; if(achTab) achMonth=now; sfx('tap'); achRender(); });
+  $('#achList').querySelectorAll('[data-mo]').forEach(b=>b.onclick=()=>{ if(b.dataset.mo){ achMonth=b.dataset.mo; achRender(); } });
   $('#achList').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{ const r=b.closest('.ach-r'), id=r.dataset.id, a=S.achats[id]; if(!a) return;
     if(b.dataset.k==='ed'){ achEdit(id); return; }
-    if(a.done){ putAch(id,{...a,done:false,doneAt:null}); return; }
-    r.classList.add('done'); sfx('done'); buzz(12); setTimeout(()=>{ const c=S.achats[id]; if(!c||c.done) return; putAch(id,{...c,done:true,doneAt:Date.now()}); toast('Acheté : '+c.title); },320); });
-  const cl=$('#achClr'); if(cl) cl.onclick=()=>{ D.forEach(([id])=>delAch(id)); toast(D.length+' achat'+(D.length>1?'s effacés':' effacé')); };
+    if(b.dataset.k==='pr'){ achAsk(id); return; }
+    if(a.done){ putAch(id,{...a,done:false,doneAt:null}); toast('Remis à acheter'); return; }
+    if(!a.price){ achAsk(id); return; }
+    r.classList.add('done'); sfx('done'); buzz(12); setTimeout(()=>achPay(id),320); });
+}
+let achTab='', achMonth='';
+function achPay(id,price){ const a=S.achats[id]; if(!a) return; const p=price||a.price||null, was=a.done; putAch(id,{...a,price:p,done:true,doneAt:a.doneAt||Date.now()}); toast(was?'Prix ajouté : '+achPrice(p):p?'Dans tes dépenses : '+achPrice(p):'Acheté, sans prix'); }
+const achNum=s=>{ const n=parseFloat(String(s).replace(/[^\d.,]/g,'').replace(',','.')); return n>0?Math.round(n*100)/100:null; };
+/* coché sans prix connu : on demande combien, sans obliger */
+function achAsk(id){
+  const a=S.achats[id]; if(!a) return;
+  openModal('<h3>Tu as payé combien ?</h3><p class="sub">'+esc(a.title)+'</p><div class="field"><label for="acQ">Prix (€)</label><input id="acQ" class="inp" inputmode="decimal" autofocus></div><div class="mfoot"><button class="puff" data-sk>'+(a.done?'Annuler':'Sans prix')+'</button><button class="btn-accent puff" data-ok>Valider</button></div>', m=>{
+    const q=m.querySelector('#acQ'), ok=()=>{ const p=achNum(q.value); if(!p){ q.focus(); return; } closeModal(); sfx('done'); achPay(id,p); };
+    m.querySelector('[data-ok]').onclick=ok; q.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); ok(); } };
+    m.querySelector('[data-sk]').onclick=()=>{ closeModal(); if(!a.done) achPay(id); };
+  });
 }
 function achEdit(id){
   const a=S.achats[id]; if(!a) return;
   openModal('<h3>Achat</h3><div class="field"><label for="acT">Quoi</label><input id="acT" class="inp" value="'+esc(a.title)+'"></div>'+
-    '<div class="row"><div class="field"><label for="acP">Prix (€)</label><input id="acP" class="inp" inputmode="decimal" value="'+(a.price?String(a.price).replace('.',','):'')+'"></div><div class="field"><label for="acD">Pour quand</label><input id="acD" class="inp" type="date" value="'+(a.date||'')+'"></div></div>'+
+    '<div class="row"><div class="field"><label for="acP">'+(a.done?'Prix payé (€)':'Prix (€)')+'</label><input id="acP" class="inp" inputmode="decimal" value="'+(a.price?String(a.price).replace('.',','):'')+'"></div><div class="field"><label for="acD">'+(a.done?'Acheté le':'Pour quand')+'</label><input id="acD" class="inp" type="date" value="'+(a.done?ymd(new Date(a.doneAt||a.created||Date.now())):a.date||'')+'"></div></div>'+
     '<div class="field"><label for="acU">Lien</label><input id="acU" class="inp" type="url" placeholder="https://" value="'+esc(a.url||'')+'"></div>'+
     '<div class="field"><label for="acN">Note</label><textarea id="acN" class="inp" rows="2" placeholder="Taille, couleur, magasin…">'+esc(a.note||'')+'</textarea></div>'+
-    '<div class="ach-more"><button type="button" class="link-btn" data-tk>En faire une tâche</button><button type="button" class="link-btn" data-rm>Supprimer</button></div>'+
+    '<div class="ach-more">'+(a.done?'<span></span>':'<button type="button" class="link-btn" data-tk>En faire une tâche</button>')+'<button type="button" class="link-btn" data-rm>Supprimer</button></div>'+
     '<div class="mfoot"><button class="puff" data-x>Annuler</button><button class="btn-accent puff" data-ok>Enregistrer</button></div>', m=>{
     const v=s=>m.querySelector(s).value.trim();
-    const ok=()=>{ const title=v('#acT'); if(!title){ m.querySelector('#acT').focus(); return; } const pr=parseFloat(v('#acP').replace(/\s/g,'').replace(',','.')); let u=v('#acU'); if(u && !/^https?:\/\//i.test(u)) u='https://'+u.replace(/^[a-z]+:\/*/i,'');
-      closeModal(); putAch(id,{...S.achats[id]||a, title, price:pr>0?pr:null, date:v('#acD')||null, url:u||null, note:v('#acN')||null}); };
+    const ok=()=>{ const title=v('#acT'); if(!title){ m.querySelector('#acT').focus(); return; } const pr=achNum(v('#acP')), dv=v('#acD')||null; let u=v('#acU'); if(u && !/^https?:\/\//i.test(u)) u='https://'+u.replace(/^[a-z]+:\/*/i,'');
+      closeModal(); putAch(id,{...S.achats[id]||a, title, price:pr, ...(a.done?{doneAt:dv&&dv!==ymd(new Date(a.doneAt||a.created||Date.now()))?new Date(dv+'T12:00').getTime():a.doneAt}:{date:dv}), url:u||null, note:v('#acN')||null}); };
     m.querySelector('[data-x]').onclick=closeModal; m.querySelector('[data-ok]').onclick=ok;
     m.querySelectorAll('input').forEach(i=>i.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); ok(); } });
     m.querySelector('[data-rm]').onclick=()=>{ closeModal(); delAch(id); toast('Achat supprimé'); };
-    m.querySelector('[data-tk]').onclick=()=>{ closeModal(); delAch(id); putTask(uid('t'),newTask({title:a.title, col:'inbox', imp:null, planned:a.date&&a.date>today?a.date:null, day:a.date&&a.date<=today?today:null, ...(a.url?{url:a.url}:{}), ...(a.note?{memo:a.note}:{})})); toast('Mise dans tes tâches, À trier'); };
+    if(!a.done) m.querySelector('[data-tk]').onclick=()=>{ closeModal(); delAch(id); putTask(uid('t'),newTask({title:a.title, col:'inbox', imp:null, planned:a.date&&a.date>today?a.date:null, day:a.date&&a.date<=today?today:null, ...(a.url?{url:a.url}:{}), ...(a.note?{memo:a.note}:{})})); toast('Mise dans tes tâches, À trier'); };
   });
 }
 { const _a=spAfterRender; spAfterRender=function(){ const r=_a.apply(this,arguments); try{ achSweep(); achRender(); }catch(e){ console.warn('achats',e); } return r; }; }
