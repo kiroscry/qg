@@ -7,6 +7,12 @@ const CFG = window.QG_CONFIG;
 const netFetch = (u, o) => { if(!/\/(rest|auth)\/v1\//.test(String((u && u.url) || u)) || (o && o.signal)) return fetch(u, o); const c = new AbortController(), t = setTimeout(() => c.abort(), 15000); return fetch(u, { ...o, signal: c.signal }).finally(() => clearTimeout(t)); };
 const sb = supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth:{ persistSession:true, autoRefreshToken:true }, global:{ fetch: netFetch } });
 window.QG_SB = sb;
+/* nom du QG sur cet appareil : clé commune à tous les profils, lue par index.html avant le reste */
+{ const LS = localStorage, sp = Storage.prototype, g = sp.getItem, st = sp.setItem, rm = sp.removeItem;
+  window.QG_nom = { get: () => { try{ return g.call(LS, 'qg.nom') || ''; }catch(e){ return ''; } },
+    set: n => { try{ n ? st.call(LS, 'qg.nom', n) : rm.call(LS, 'qg.nom'); }catch(e){}
+      const l = document.querySelector('link[rel=manifest]'), m = document.querySelector('meta[name=apple-mobile-web-app-title]'), u = 'manifest.json' + (n ? '?nom=' + encodeURIComponent(n) : '');
+      if(l && l.getAttribute('href') !== u) l.setAttribute('href', u); if(m) m.content = n || 'Le QG'; document.title = n || 'Le QG'; } }; }
 try{ if('serviceWorker' in navigator){ navigator.serviceWorker.addEventListener('message', e => { if(e.data && e.data.qgPing && e.ports[0]) e.ports[0].postMessage('ok'); }); navigator.serviceWorker.startMessages(); navigator.serviceWorker.register('sw.js').catch(() => {}); } }catch(e){}
 
 /* ---------- mise à jour automatique : une fenêtre jamais fermée ne reste pas sur une vieille version ----------
@@ -1416,14 +1422,14 @@ function installGuide(){
       phone('<div class="ig-page"><div class="ig-line"></div><div class="ig-line s"></div><div class="ig-line"></div></div><div class="ig-bar"><span>‹</span><span>›</span><span class="ig-hl">⬆︎</span><span>📖</span><span>⧉</span></div>')],
     ['Touche <b>Sur l\'écran d\'accueil</b>', 'Si tu ne le vois pas, fais défiler la liste vers le bas.',
       phone('<div class="ig-sheet"><div class="ig-row">Copier <span>⧉</span></div><div class="ig-row">Ajouter aux favoris <span>☆</span></div><div class="ig-row ig-hl">Sur l\'écran d\'accueil <span>⊞</span></div><div class="ig-row">Imprimer <span>🖨</span></div></div>')],
-    ['Touche <b>Ajouter</b>', 'En haut à droite. Le nom « Le QG » est déjà rempli.',
-      phone('<div class="ig-top"><span>Annuler</span><b>Écran d\'accueil</b><span class="ig-hl">Ajouter</span></div><div class="ig-app"><span class="ig-ico">QG</span><span>Le QG</span></div>')],
+    ['Touche <b>Ajouter</b>', 'En haut à droite. Tu peux changer le nom juste avant : « ' + escH(QG_nom.get() || 'Le QG') + ' » est déjà rempli.',
+      phone('<div class="ig-top"><span>Annuler</span><b>Écran d\'accueil</b><span class="ig-hl">Ajouter</span></div><div class="ig-app"><span class="ig-ico">QG</span><span>' + escH(QG_nom.get() || 'Le QG') + '</span></div>')],
     ['Ouvre le QG <b>depuis l\'icône</b>', 'Connecte-toi avec ton mot de passe. C\'est fait : le QG marche comme une appli, avec les notifs.',
       phone('<div class="ig-home">' + ['📷','💬','🗺️','🎵','⚙️','📅','🌤️'].map(x => '<span>' + x + '</span>').join('') + '<span class="ig-hl ig-ico">QG</span></div>')]
   ] : [
     ['Touche le menu <b>⋮</b>', 'En haut à droite de Chrome.', phone('<div class="ig-top"><span>🔒 kiroscry.github.io</span><span class="ig-hl">⋮</span></div><div class="ig-page"><div class="ig-line"></div><div class="ig-line s"></div></div>')],
     ['Touche <b>Installer l\'application</b>', 'Ou « Ajouter à l\'écran d\'accueil ».', phone('<div class="ig-sheet"><div class="ig-row">Nouvel onglet</div><div class="ig-row">Favoris</div><div class="ig-row ig-hl">Installer l\'application <span>⊞</span></div><div class="ig-row">Partager</div></div>')],
-    ['Touche <b>Installer</b>', 'Le QG arrive sur ton écran d\'accueil.', phone('<div class="ig-app"><span class="ig-ico">QG</span><span>Le QG</span></div><div class="ig-top"><span>Annuler</span><span class="ig-hl">Installer</span></div>')],
+    ['Touche <b>Installer</b>', 'Le QG arrive sur ton écran d\'accueil.', phone('<div class="ig-app"><span class="ig-ico">QG</span><span>' + escH(QG_nom.get() || 'Le QG') + '</span></div><div class="ig-top"><span>Annuler</span><span class="ig-hl">Installer</span></div>')],
     ['Ouvre le QG <b>depuis l\'icône</b>', 'Connecte-toi avec ton mot de passe. C\'est fait !', phone('<div class="ig-home">' + ['📷','💬','🗺️','🎵','⚙️','📅','🌤️'].map(x => '<span>' + x + '</span>').join('') + '<span class="ig-hl ig-ico">QG</span></div>')]
   ];
   let i = 0;
@@ -1569,7 +1575,7 @@ function startApp(p, session){
     if(P.style){ let pr = {}; try{ pr = JSON.parse(localStorage.getItem('qg.prefs') || '{}') || {}; }catch(e){} pr.accent = P.style.accent || pr.accent; pr.bg = P.style.bg || pr.bg; localStorage.setItem('qg.prefs', JSON.stringify(pr)); }
   }
   rememberProfile(name, session.user.email, session.user.id);
-  document.title = 'Le QG de ' + name;
+  document.title = QG_nom.get() || (P ? 'Le QG' : 'Le QG de Louis');
   const b = document.body; if(P){ b.classList.add('qgp'); if(!P.modules.ville) b.classList.add('qgp-noville'); if(!P.modules.notes) b.classList.add('qgp-nonotes'); }
   window.QG_EXTRA_ACTIONS = window.QG_EXTRA_ACTIONS || [];
   QG_EXTRA_ACTIONS.push(['Réglages','📷','Mon avatar (photo ou emoji)', () => avatarOpen()]);
@@ -1577,6 +1583,7 @@ function startApp(p, session){
     QG_EXTRA_ACTIONS.push(['Réglages','🎨','Fond et couleurs', () => window.QG_colors()]);
     QG_EXTRA_ACTIONS.push(['Réglages','📅','Mon agenda (Google, Apple)', () => window.QG_calSetup()]);
     QG_EXTRA_ACTIONS.push(['Réglages','📲','Installer sur mon téléphone', () => installGuide()]); }
+  QG_EXTRA_ACTIONS.push(['Réglages','✏️','Nom du QG', () => window.QG_nomEdit()]);
   QG_EXTRA_ACTIONS.push(['Réglages','🔁','Changer de profil', () => { try{ sessionStorage.removeItem('qg.entered'); }catch(e){} location.reload(); }]);
   QG_EXTRA_ACTIONS.push(['Réglages','🔑','Mon mot de passe', () => window.QG_setPassword(false)]);
   if(P && !P.modules.google) gNeedAuth = false;
@@ -2149,7 +2156,7 @@ function homeGo(){ raceClose(); if(LG.open) lgClose(); document.querySelectorAll
 addEventListener('click', e => { if(e.target.closest && e.target.closest('[data-home]')) homeGo(); });
 function homeBtns(){
   const top = document.getElementById('topbar'); if(!top || document.getElementById('topHome')) return;
-  const b = document.createElement('button'); b.id = 'topHome'; b.className = 'qg-logo'; b.type = 'button'; b.dataset.home = '1'; b.title = 'Accueil du QG'; b.innerHTML = '<i>Q</i>Le QG'; top.appendChild(b);
+  const b = document.createElement('button'); b.id = 'topHome'; b.className = 'qg-logo'; b.type = 'button'; b.dataset.home = '1'; b.title = 'Accueil du QG'; b.innerHTML = '<i>Q</i><span class="qg-nm">' + escH(window.QG_nomCourt ? QG_nomCourt() : 'Le QG') + '</span>'; top.appendChild(b);
 }
 /* ---------- RELIER MON CLAUDE : clé perso + mode d'emploi ---------- */
 const MCP_URL = CFG.supabaseUrl + '/functions/v1/qg-mcp';

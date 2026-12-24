@@ -1,4 +1,5 @@
-<!doctype html><html><head><meta name="theme-color" content="#171E28"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.png">
+<!doctype html><html><head><meta name="theme-color" content="#171E28"><meta name="apple-mobile-web-app-title" content="Le QG"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.png?2"><link rel="apple-touch-icon" href="apple-touch-icon.png"><script>/* nom choisi par la personne : avant tout le reste, pour que l'appli installée le garde */
+try{ var qgN=localStorage.getItem("qg.nom"); if(qgN){ document.querySelector("link[rel=manifest]").href="manifest.json?nom="+encodeURIComponent(qgN); document.querySelector("meta[name=apple-mobile-web-app-title]").content=qgN; } }catch(e){}</script>
 <style>
 #qgLogin,#qgOnb,#qgPw{position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,hsl(var(--qh,214) calc(28% * var(--qs,1)) 23.3%),hsl(var(--qh,214) calc(27% * var(--qs,1)) 30.6%));font:15px -apple-system,BlinkMacSystemFont,sans-serif;color:var(--ink);padding:16px;box-sizing:border-box;overflow:auto}
 #qgLogin .qgl-box,#qgOnb .qo-box,#qgPw .qgl-box{background:var(--s1);border-radius:20px;padding:26px 24px;width:min(420px,100%);box-shadow:0 20px 60px rgba(0,0,0,.35);text-align:center;color:var(--ink)}
@@ -87,8 +88,8 @@ body:has(.cp) #qgFs,body:has(.cp) #qgLgBtn,body:has(#modalRoot:not(:empty)) #qgF
 .ig-bar{display:flex;justify-content:space-around;align-items:center;padding:10px 6px;background:#fff;border-top:1px solid #E7EAED;font-size:16px;color:#3B8CF6}
 .ig-sheet{margin-top:auto;background:#fff;border-radius:14px 14px 0 0;padding:6px 8px;box-shadow:0 -6px 18px rgba(0,0,0,.1)} .ig-row{display:flex;justify-content:space-between;padding:9px 8px;font-size:12.5px;border-bottom:1px solid #F1F3F5;text-align:left}
 .ig-top{display:flex;justify-content:space-between;align-items:center;padding:10px;background:#fff;font-size:12px;border-bottom:1px solid #e5e7ef} .ig-top b{font-size:12px}
-.ig-app{display:flex;flex-direction:column;align-items:center;gap:6px;margin:auto;font-size:12px;font-weight:600} .ig-ico{width:44px;height:44px;border-radius:11px;background:#3B80DB;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px}
-.ig-home{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:16px 12px;background:linear-gradient(160deg,#7a5cff,#ff7aa2)} .ig-home span{width:36px;height:36px;border-radius:9px;background:rgba(255,255,255,.85);display:flex;align-items:center;justify-content:center;font-size:18px;margin:auto} .ig-home .ig-ico{background:#3B80DB;color:#fff;font-size:12px}
+.ig-app{display:flex;flex-direction:column;align-items:center;gap:6px;margin:auto;font-size:12px;font-weight:600} .ig-ico{width:44px;height:44px;border-radius:11px;background:url(apple-touch-icon.png) center/cover;color:transparent;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px}
+.ig-home{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:16px 12px;background:linear-gradient(160deg,#7a5cff,#ff7aa2)} .ig-home span{width:36px;height:36px;border-radius:9px;background:rgba(255,255,255,.85);display:flex;align-items:center;justify-content:center;font-size:18px;margin:auto} .ig-home .ig-ico{background:url(apple-touch-icon.png) center/cover;color:transparent;font-size:12px}
 .ig-hl{position:relative;outline:3px solid #ff3b6b;outline-offset:2px;border-radius:8px;animation:igp 1.1s infinite;font-weight:800} @keyframes igp{0%,100%{outline-color:#ff3b6b}50%{outline-color:rgba(255,59,107,.2)}}
 .ig-n{font-size:12px;color:#888;font-weight:700} #qgInst h2{margin:4px 0;font-size:20px} #qgInst p{color:var(--ink2);margin:4px 0 8px;font-size:14px}
 .ig-dots{display:flex;gap:6px;justify-content:center;margin:6px 0 10px} .ig-dots i{width:8px;height:8px;border-radius:50%;background:#dfe2ec} .ig-dots i.on{background:#3B80DB}
@@ -209,6 +210,8 @@ html.no-dict .cp-mic,html.no-dict .ask-mic,html.no-dict #askFab span{display:non
 html body:has(#focusRoot.mini:not(:empty)) #toastRoot .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;z-index:9993} @media (max-width:760px){html body:has(#focusRoot.mini:not(:empty)) #toastRoot .toast{bottom:calc(228px + env(safe-area-inset-bottom,0px))!important}}
 .rail-home{display:flex;align-items:center;gap:11px;margin:-5px 0 -5px -8px;padding:6px 12px 6px 8px;border:0;border-radius:13px;background:none;color:inherit;cursor:pointer;transition:background .15s,transform .15s} .rail-home:hover{background:rgba(255,255,255,.1)} .rail-home:active{transform:scale(.97)} .rail-home:focus-visible{outline:2px solid var(--accent)}
 html.rail-min .rail-home{margin:0;padding:5px}
+.rail-home{max-width:100%;min-width:0} .rail-name,.qg-nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .rail-mark,.qg-logo i{flex:none} .rail-name.long{font-size:14.5px!important;line-height:1.15;white-space:normal;text-align:left;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2} .qg-nm{max-width:44vw}
+.nom-row{display:flex;gap:8px} .nom-row input{flex:1;min-width:0;padding:10px 12px;border-radius:12px;border:1px solid var(--line,rgba(128,128,128,.35));background:var(--bg2);color:var(--ink);font:600 16px inherit}
 .qg-logo{display:inline-flex!important;align-items:center;gap:8px;white-space:nowrap} .qg-logo i{font-style:normal;font-weight:800;width:22px;height:22px;border-radius:7px;display:grid;place-items:center;background:#fff;color:hsl(var(--qh,214) calc(26% * var(--qs,1)) 17.1%);font-size:13px}
 @media (max-width:760px){.v8f-top .qg-logo{font-size:0;gap:0;padding:9px 11px}}
 #topHome{margin-left:auto;padding:8px 13px 8px 9px;border:0;border-radius:12px;background:rgba(255,255,255,.1);color:inherit;font:700 14.5px -apple-system,sans-serif;cursor:pointer} @media (min-width:761px){#topHome{display:none!important}}
@@ -237,8 +240,8 @@ html.rail-min .rail-home{margin:0;padding:5px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
-<script>window.QG_CONFIG={"supabaseUrl": "https://zcijdygisimucuouphfh.supabase.co", "supabaseKey": "sb_publishable_FwcLpvQilewtD9wxncsjig_0lKZoKLG", "googleClientId": "887873741732-4fr7ia0ikr3vn5uj3n7mjet7ic08cso0.apps.googleusercontent.com", "v": 1798200000};</script>
-<script src="qg-shim.js?v=1798200000"></script>
+<script>window.QG_CONFIG={"supabaseUrl": "https://zcijdygisimucuouphfh.supabase.co", "supabaseKey": "sb_publishable_FwcLpvQilewtD9wxncsjig_0lKZoKLG", "googleClientId": "887873741732-4fr7ia0ikr3vn5uj3n7mjet7ic08cso0.apps.googleusercontent.com", "v": 1798210000};</script>
+<script src="qg-shim.js?v=1798210000"></script>
 <meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Le QG</title>
 <meta name="claude:viewport-fit-sides" content="cover">

@@ -1,1 +1,1 @@
-{"name":"Le QG de Louis","short_name":"QG","start_url":"./","display":"standalone","background_color":"#1b2a4a","theme_color":"#1b2a4a","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png","purpose":"any"}]}
+{"name":"Le QG","short_name":"Le QG","start_url":"./","display":"standalone","background_color":"#1b2a4a","theme_color":"#1b2a4a","icons":[{"src":"icon-v2.png","sizes":"512x512","type":"image/png","purpose":"any"},{"src":"icon-v2-plein.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}

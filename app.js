@@ -7585,7 +7585,7 @@ drawFocus=function(){
   const root=$('#focusRoot'), col=COL[t.col]||COL.inbox;
   const parked=Object.keys(PARK).filter(i=>S.tasks[i] && !S.tasks[i].done && i!==T.id);
   root.innerHTML='<div class="v8f" role="dialog" aria-label="Chrono">'+
-    '<div class="v8f-top"><button class="v8f-back" id="fBack" title="Réduire le chrono, il continue (Échap)">← Retour</button><button class="v8f-back qg-logo" data-home title="Accueil du QG, le chrono continue"><i>Q</i>Le QG</button>'+
+    '<div class="v8f-top"><button class="v8f-back" id="fBack" title="Réduire le chrono, il continue (Échap)">← Retour</button><button class="v8f-back qg-logo" data-home title="Accueil du QG, le chrono continue"><i>Q</i><span class="qg-nm">'+esc(nomCourt())+'</span></button>'+
       '<div class="v8f-mode" role="tablist" aria-label="Sens du chrono"><button data-md="up"'+(T.mode==='up'?' class="on"':'')+'>⏱ Sans durée</button><button data-md="down"'+(T.mode==='down'?' class="on"':'')+'>⏳ Avec durée</button></div>'+
       '<button class="v8f-ic" id="fFix" title="Corriger : oubli de pause, pause qui était du travail">✏️</button><button class="v8f-ic" data-full title="Grand écran">⛶</button></div>'+
     '<div class="v8f-stage">'+
@@ -10807,4 +10807,28 @@ function achEdit(id){
   });
 }
 { const _a=spAfterRender; spAfterRender=function(){ const r=_a.apply(this,arguments); try{ achSweep(); achRender(); }catch(e){ console.warn('achats',e); } return r; }; }
+
+/* =====================================================================
+   NOM DU QG (Louis, 24/12) : chacun choisit le sien. Gardé dans meta/settings (champ nom), copié sur l'appareil pour le nom de l'appli installée.
+   Sans choix : « Le QG » ; Louis garde « Le QG de Louis » pour l'appli installée.
+   ===================================================================== */
+function nomPerso(){ return String((S.settings||{}).nom||'').trim(); }
+function nomCourt(){ return nomPerso()||'Le QG'; }
+function nomApply(){ const n=nomPerso()||(window.QG_P?'':'Le QG de Louis'), c=nomCourt();
+  if(window.QG_nom && (QG_nom.get()!==n || document.title!==(n||'Le QG'))) QG_nom.set(n);
+  document.querySelectorAll('.rail-name,.qg-nm').forEach(e=>{ if(e.textContent!==c) e.textContent=c; if(e.classList.contains('rail-name')) e.classList.toggle('long',c.length>9); }); }
+function nomSave(v){ putSettings({nom:String(v||'').replace(/\s+/g,' ').trim().slice(0,30)}); nomApply(); }
+window.QG_nomCourt=nomCourt;
+{ const _r=render; render=function(){ const r=_r.apply(this,arguments); try{ if(loaded.settings) nomApply(); }catch(e){} return r; }; }
+{ const _os=openSettings; openSettings=function(){ _os.apply(this,arguments);
+  const inject=()=>{ const b=$('#stBody'); if(!b || b.querySelector('.nom-sec')) return;
+    const s=document.createElement('div'); s.className='set-sec nom-sec';
+    s.innerHTML='<b>Nom du QG</b><div class="nom-row"><input id="nomIn" maxlength="30" placeholder="Le QG" autocomplete="off" aria-label="Nom du QG"><button type="button" class="btn-accent" id="nomOk">OK</button></div><small class="mut">Sur l\'iPhone, le nom sous l\'icône se choisit au moment de l\'ajouter à l\'écran d\'accueil.</small>';
+    b.prepend(s); const i=s.querySelector('#nomIn'); i.value=nomPerso();
+    const ok=()=>{ if(!loaded.settings){ toast('Attends une seconde, ton QG charge encore'); return; } nomSave(i.value); i.value=nomPerso(); i.blur(); toast('✏️ Ton QG s\'appelle « '+nomCourt()+' »'); };
+    s.querySelector('#nomOk').onclick=ok; i.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); ok(); } e.stopPropagation(); }; };
+  inject(); const b=$('#stBody'); if(b) new MutationObserver(inject).observe(b,{childList:true});
+}; }
+window.QG_nomEdit=()=>{ openSettings(); setTimeout(()=>{ const i=$('#nomIn'); if(i){ i.focus(); i.select(); } },80); };
+try{ if(loaded.settings) nomApply(); }catch(e){}
 })();

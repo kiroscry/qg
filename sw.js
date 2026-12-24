@@ -1,11 +1,17 @@
 /* Le QG : notifications du téléphone (aucune mise en cache) */
 const CACHE = 'qg-v2';
-const SHELL = ['./', './index.html', './app.js', './qg-shim.js', './manifest.json', './icon.png', 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js'];
+const SHELL = ['./', './index.html', './app.js', './qg-shim.js', './manifest.json', './icon.png', './icon.png?2', './icon-v2.png', './icon-v2-plein.png', './apple-touch-icon.png', 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js'];
 let deadUntil = 0;
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {}))))); });
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
   if(r.method !== 'GET') return;
+  // appli installée : le manifeste porte le nom choisi par la personne (index.html met ?nom=…)
+  if(u.origin === self.location.origin && u.pathname.endsWith('/manifest.json') && u.searchParams.get('nom')){
+    const nom = u.searchParams.get('nom').slice(0, 30), base = u.origin + u.pathname;
+    e.respondWith(fetch(base).catch(() => caches.match(base)).then(x => x.json()).then(m => new Response(JSON.stringify(Object.assign(m, { name: nom, short_name: nom })), { headers: { 'Content-Type': 'application/manifest+json' } })));
+    return;
+  }
   const own = u.origin === self.location.origin, cdn = u.hostname === 'cdn.jsdelivr.net';
   if(u.searchParams.has('chk')) return; // vérification de version : toujours en direct
   if(!own && !cdn) return; // Supabase, Google : toujours en direct
