@@ -130,7 +130,7 @@ const LINGER=10; /* Louis, 26/10 : au bout de 10 jours sans bouger, le QG demand
 const asleep=t=>!!(t && t.later && t.later.back && t.later.back>today && !t.done && !t.cancelled);
 const aimOn=t=>!!(t && t.aim && t.aim.until && t.aim.until>=today && !t.done && !t.cancelled);
 const aimSoon=t=>aimOn(t) && dayDiff(today,t.aim.until)<=2;
-function staleDays(t){ if(t.done || t.day || t.cancelled || t.recurId || t.wait || asleep(t) || aimOn(t) || (t.planned && t.planned>=today)) return 0; const d = Math.floor((Date.now() - (t.touched||t.created||Date.now()))/864e5); return d>=LINGER ? d : 0; }
+function staleDays(t){ if(t.done || t.day || t.cancelled || t.recurId || asleep(t) || aimOn(t) || (t.planned && t.planned>=today)) return 0; const d = Math.floor((Date.now() - (t.touched||t.created||Date.now()))/864e5); return d>=LINGER ? d : 0; }
 const KW_WORDS = new Set([...Object.values(KW).flat(), ...COLS.map(c=>norm(c.name)), ...COLS.map(c=>c.id)]);
 /* « Acheter … », « il faut commander … » : ça va dans Achats */
 const ACH_RX=/^(?:(?:pense[rs]? a|ne pas oublier (?:d'|de )|il (?:me )?faut|faut(?: que j')?|je (?:dois|veux|vais)|aller|ajouter)\s*)?(?:(?:m'|l'|en |r)?acheter|acheter|racheter|achete|commander|achats?)(?:\s*:|\s|$)/;
@@ -415,7 +415,6 @@ function taskCard(id, t, mode){ // mode: 'stock' | 'today' | 'frog'
     if(!t.done && t.spent>=60) chips += '<span class="chip prog" title="Temps déjà passé, sauvegardé">⏱ '+fmtMin(t.spent/60)+' faites'+(t.carried?' · reprise':'')+'</span>';
     if(!t.done && PARK[id]) chips += '<span class="chip prog" title="Tâche en attente pendant que tu en fais une autre">⏸ en attente</span>';
     if(!t.done && t.resumeNote) chips += '<span class="chip prog" title="'+esc(t.resumeNote)+'">📝 récap</span>';
-    if(t.wait && !t.done){ const wd=waitDays(t); chips += '<span class="chip '+(wd>=7?'stale':'wait')+'" title="En attente d\'une réponse'+(t.wait.who?' de '+esc(t.wait.who):'')+'">'+(wd>=7?'📮 Relancer ('+wd+' j)':'⏳ '+wd+' j')+'</span>'; }
     if(!t.done && SCHOOL.has(t.col)){ const ga=colAvg(t.col); if(ga!=null && ga<15) chips += '<span class="chip low" title="Ta moyenne dans cette matière">📉 '+f2(ga)+'</span>'; }
     if(t.done && t.earlyBy>=60) chips += '<span class="chip" title="Fini avant ta première estimation">⚡ '+fmtMin(t.earlyBy/60)+' d\'avance</span>';
     if(t.planned && !t.day && !t.done) chips += '<span class="chip plan">📅 '+new Date(t.planned+'T12:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'}).replace('.','')+'</span>';
@@ -480,8 +479,6 @@ function openDetail(id){
     (!t.day && !t.done?'<div class="field"><label for="dPlan">Prévue le (elle arrivera toute seule dans « Au programme » ce jour-là)</label><input id="dPlan" class="inp" type="date" min="'+today+'" value="'+(t.planned||'')+'"></div>':'')+
     (t.day===today?'<div class="field"><label for="dEst">Temps max (min, facultatif)</label><input id="dEst" class="inp" type="number" min="5" step="5" placeholder="Sans durée" value="'+(t.est||'')+'"></div>':'')+
     (!t.done?'<div class="field cb-f" id="dCalBox" data-tid="'+id+'">'+calBlockHTML(t)+'</div>':'')+
-    (!t.done?'<div class="field wait-f"><label class="wait-ck"><input type="checkbox" id="dWait"'+(t.wait?' checked':'')+'> J\'attends une réponse (relance auto au bout de 7 jours)</label>'+
-      '<input id="dWho" class="inp" placeholder="De qui ? ex. Lovoego, scolarité, CROUS" value="'+esc((t.wait||{}).who||'')+'"'+(t.wait?'':' hidden')+'>'+(t.wait?'<small class="wait-s">Depuis le '+new Date(t.wait.since+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long'})+(t.wait.n?' · relancé '+t.wait.n+'×':'')+'</small>':'')+'</div>':'')+
     '<div class="field"><label class="wait-ck"><input type="checkbox" id="dLight"'+(isLight(t)?' checked':'')+'> 🪶 Petite tâche (message, inscription, impression…) : rapporte peu de points</label></div>'+
     '<div class="field"><span class="flabel">Sous-tâches</span><div class="subs" id="dSubs"></div>'+
     '<div class="col-add" style="margin:0"><input id="dSubIn" placeholder="Ajouter une étape puis Entrée"></div></div>'+
@@ -503,9 +500,6 @@ function openDetail(id){
     m.querySelectorAll('#dFk [data-fk]').forEach(b=>b.onclick=()=>{ const k=b.dataset.fk; patchTask(id,{focusK:k},{keepTouched:true}); m.querySelectorAll('#dFk [data-fk]').forEach(x=>x.classList.toggle('on',x===b)); const a=m.querySelector('#dFkAuto'); if(a) a.textContent='Choisi par toi'; toast(FOCUSK[k].ic+' '+FOCUSK[k].n+' : ×'+FOCUSK[k].k+' sur le temps passé'); });
     m.querySelector('#dCol').onchange=e=>{ const col=e.target.value; if(col==='achats' && !cur().done){ closeModal(); patchTask(id,{col}); toast('Passée dans Achats'); return; } patchTask(id,{col}); learn(cur().title,col); };
     m.querySelector('#dDl').onchange=e=>patchTask(id,{deadlineId:e.target.value||null});
-    const wk=m.querySelector('#dWait'), who=m.querySelector('#dWho');
-    if(wk){ wk.onchange=()=>{ who.hidden=!wk.checked; patchTask(id, {wait: wk.checked ? {since:today, who:who.value.trim(), n:0} : null}, {keepTouched:true}); toast(wk.checked?'En attente : je te dis de relancer dans 7 jours':'Plus en attente'); };
-      who.onchange=()=>{ if(cur().wait) patchTask(id,{wait:{...cur().wait, who:who.value.trim()}},{keepTouched:true}); }; }
     const lk=m.querySelector('#dLight'); if(lk) lk.onchange=()=>{ patchTask(id,{light:lk.checked},{keepTouched:true}); toast(lk.checked?'Petite tâche : peu de points':'Tâche normale'); };
     const est=m.querySelector('#dEst'); if(est) est.onchange=()=>{ const v=+est.value; patchTask(id,{est:v>0?v:null}); };
     const du2=m.querySelector('#dUrl'); if(du2) du2.onchange=()=>{ const v=du2.value.trim(); patchTask(id,{url:v||null},{keepTouched:true}); toast(v?'Lien ajouté':'Lien retiré'); };
@@ -2391,7 +2385,6 @@ function pickFor(min){
     if(t.day===today){ sc+=5; why.push('au programme'); }
     if(frog===id){ sc+=8; why.push('ta grenouille'); }
     if(staleDays(t)){ sc+=2; why.push('traîne depuis '+staleDays(t)+' j'); }
-    if(t.wait) sc-=6;
     const est=t.est||20; if(est>=min*.6) sc+=3; else if(est<min*.3) sc-=2;
     return {id,t,sc,why};
   }).sort((a,b)=>b.sc-a.sc).slice(0,4);
@@ -2415,16 +2408,6 @@ function openMinutes(){
     m.querySelectorAll('#mnC button').forEach(b=>b.onclick=()=>{ min=+b.dataset.v; draw(m); });
     m.querySelector('[data-x]').onclick=closeModal; draw(m);
   });
-}
-
-/* ---------- admin : en attente de réponse ---------- */
-const waitDays = t => t.wait && t.wait.since ? dayDiff(t.wait.since, today) : 0;
-function renderRelances(){
-  const el=$('#relances'); if(!el) return;
-  const list=Object.entries(S.tasks).filter(([,t])=>t.wait && !t.done && !t.cancelled && waitDays(t)>=7).sort((a,b)=>waitDays(b[1])-waitDays(a[1]));
-  el.innerHTML = list.length ? '<div class="relance clay"><div class="rl-h">📮 À relancer</div>'+list.map(([id,t])=>'<div class="rl-row"><span><b>'+esc(t.title)+'</b><small>'+(t.wait.who?esc(t.wait.who)+' · ':'')+'sans réponse depuis '+waitDays(t)+' j'+(t.wait.n?' · déjà relancé '+t.wait.n+'×':'')+'</small></span><button class="puff" data-rl="'+id+'">Relancé</button><button class="puff" data-ok="'+id+'">Réglé ✓</button></div>').join('')+'</div>' : '';
-  el.querySelectorAll('[data-rl]').forEach(b=>b.onclick=()=>{ const t=S.tasks[b.dataset.rl]; patchTask(b.dataset.rl,{wait:{...t.wait, since:today, n:(t.wait.n||0)+1}}); toast('Relance notée : prochain rappel dans 7 jours'); });
-  el.querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>{ const id=b.dataset.ok; patchTask(id,{wait:null},{keepTouched:true}); toggleDone(id,null,true); });
 }
 
 /* ---------- sport ---------- */
@@ -2526,7 +2509,6 @@ function openRecap(){
     if(n!=null && n<0) late.push({id,t,why:'échéance passée ('+esc(d.title.slice(0,40))+')'});
     else if(t.planned && t.planned<today && !t.day) late.push({id,t,why:'prévue le '+new Date(t.planned+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'})});
     else if((t.rolled||0)>=2) late.push({id,t,why:'reportée '+t.rolled+'×'});
-    else if(t.wait && waitDays(t)>=7) late.push({id,t,why:'📮 à relancer ('+waitDays(t)+' j)'});
   }
   // échéances à venir (21 jours)
   const dls=Object.entries(S.deadlines).filter(([,d])=>d.date && d.date>=today && dayDiff(today,d.date)<=21).sort((a,b)=>(a[1].date+(a[1].time||'')).localeCompare(b[1].date+(b[1].time||'')));
@@ -2537,7 +2519,7 @@ function openRecap(){
       (!tk.length && n>=1 ? '<button class="puff mini-b" data-plan="'+did+'">Planifier</button>' : '<button class="puff mini-b" data-dl="'+did+'">Voir</button>')+'</div>'; }).join('');
   const wk=dls.filter(([,d])=>dlDays(d)<=7).length;
   const todo=open.filter(([,t])=>t.day===today).sort((a,b)=>((boost(a[1])??9)-(boost(b[1])??9))||((b[1].imp||0)-(a[1].imp||0)));
-  const rems=Object.entries(S.reminders||{}).filter(([,r])=>!r.done && new Date(r.at).getTime()-now<48*3600e3).sort((a,b)=>a[1].at.localeCompare(b[1].at));
+  const rems=realRems().filter(([,r])=>new Date(r.at).getTime()-now<48*3600e3).sort((a,b)=>a[1].at.localeCompare(b[1].at));
   const lastDone=Object.values(S.tasks).filter(t=>t.done&&t.doneAt&&!t.cancelled&&t.by!=='claude').reduce((a,t)=>Math.max(a,t.doneAt),0);
   const idle=lastDone?dayDiff(ymd(new Date(lastDone)),today):null;
   const seen=new Set(), pick=pickFor(60).filter(p=>{ const k=norm(p.t.title); if(seen.has(k)) return false; seen.add(k); return true; }).slice(0,3);
@@ -2633,7 +2615,7 @@ function openPrep(did){
 /* ---------- mode « rien envie » ---------- */
 const LAZY_FALLBACK=['Ranger mon bureau (5 min)','Faire 10 cartes Anki','Relire ma dernière fiche','Trier mes mails de la fac','Préparer mon sac pour demain'];
 function lazyPicks(seed){
-  const open=Object.entries(S.tasks).filter(([,t])=>!t.done && !t.cancelled && !t.wait && !asleep(t));
+  const open=Object.entries(S.tasks).filter(([,t])=>!t.done && !t.cancelled && !asleep(t));
   const sc=([id,t])=>{ let s=0; const est=t.est||20; if(isLight(t)) s+=5; if(est<=5) s+=6; else if(est<=10) s+=4; else if(est<=15) s+=1; else s-=8;
     if(t.day===today) s+=3; const n=dlDays(t.deadlineId&&S.deadlines[t.deadlineId]); if(n!=null&&n>=0&&n<=5) s+=3; s+=rnd(seed+id.length*1.7)*3; return s; };
   return open.map(x=>({x, s:sc(x)})).filter(o=>o.s>0).sort((a,b)=>b.s-a.s).slice(0,3).map(o=>o.x);
@@ -3010,7 +2992,7 @@ function openSettings(){
 /* ---------- planifier ma journée ---------- */
 function planCandidates(){
   const seen=new Set();
-  return Object.entries(S.tasks).filter(([,t])=>!t.done && !t.cancelled && !t.wait && !asleep(t) && !(t.recurId && t.day!==today)).map(([id,t])=>{
+  return Object.entries(S.tasks).filter(([,t])=>!t.done && !t.cancelled && !asleep(t) && !(t.recurId && t.day!==today)).map(([id,t])=>{
     let sc=(t.imp??5); const n=dlDays(t.deadlineId&&S.deadlines[t.deadlineId]); const why=[];
     if(n!=null&&n>=0&&n<=7){ sc+=(8-n)*3; why.push(n===0?'éval aujourd\'hui':'éval J-'+n); }
     if(t.day===today){ sc+=20; why.push('déjà prévue'); }
@@ -3177,7 +3159,7 @@ function tlEvents(){
   const ev=[];
   Object.entries(S.deadlines).forEach(([id,d])=>{ if(d.date===today && d.time) ev.push({t:'🎯 '+d.title, s:hm2m(d.time), e:hm2m(d.time)+60, c:(COL[d.col]||COL.inbox).c, fixed:true}); });
   Object.values(S.lessons||{}).forEach(l=>{ if(l.date===today && !l.cancelled && l.start) ev.push({t:'🇬🇧 Cours d\'anglais', s:hm2m(l.start), e:hm2m(l.end||l.start)+ (l.end?0:120), c:'#22B07A', fixed:true}); });
-  Object.values(S.reminders||{}).forEach(r=>{ if(!r.done && r.at.slice(0,10)===today) ev.push({t:'🔔 '+r.text, s:hm2m(r.at.slice(11,16)), e:hm2m(r.at.slice(11,16))+15, c:'#F2B347', fixed:true, rem:true}); });
+  realRems().forEach(([,r])=>{ if(r.at.slice(0,10)===today) ev.push({t:'🔔 '+r.text, s:hm2m(r.at.slice(11,16)), e:hm2m(r.at.slice(11,16))+15, c:'#F2B347', fixed:true, rem:true}); });
   try{ agendaToday().forEach(e=>ev.push({t:(e.link?'🎥 ':'🏫 ')+e.title, s:e.s, e:Math.max(e.e2,e.s+30), c:e.link?'#2EE6FF':'#8B6CFF', fixed:true})); }catch(_){}
   return ev;
 }
@@ -3716,16 +3698,13 @@ function lgGuessDate(title){ const n=norm(title||'');
   m=n.match(/\b(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)\b/); if(m) return lgNextDate(LG_MONTHS[m[1]], 1);
   return null; }
 function lgLead(title){ const n=norm(title||''); return /inscri|candidat|dossier|concours|tage|mage|cato|parcoursup|admission|bourse|stage|ecole|fac|orientation|ppe/.test(n) ? 5 : /achet|commander|prendre/.test(n) ? 2 : 3; }
-function lgWho(title){ const n=norm(title||''); const m=n.match(/\b(maman|papa|mere|pere|prof|scolarite|crous|caf|banque|lovoego|secretariat|flora)\b/); return m ? m[1] : ''; }
 function sleepTask(id, until, lead, why, check){
   const t=S.tasks[id]; if(!t) return; const back0=check?until:addDays(until,-(lead||0)), back=back0<=today?addDays(today,1):back0;
   if(dayDoc().frog===id) putDay({frog:null});
-  let remId=null;
-  if(!check){ remId='unlock-'+id+'-'+until; putRem(remId,{text:'🔓 C\'est possible maintenant : '+t.title, at:until+'T09:00', alerts:[0], done:false, fired:{}, snoozeUntil:null, calSynced:false, taskId:id}); }
-  if(!check && back0<=today){ // la date est trop proche : elle revient tout de suite en urgent
+    if(!check && back0<=today){ // la date est trop proche : elle revient tout de suite en urgent
     patchTask(id,{later:null, hot:{until, since:today, why:why||null}, pin:true, day:null, planned:null, at:null, why:why||t.why||null});
     toast('Trop proche pour dormir : je la mets en urgent tout de suite'); return; }
-  patchTask(id,{later:{until, back, lead:check?0:(lead||0), why:why||null, since:today, remId, check:!!check}, day:null, planned:null, at:null, pin:false, why:why||t.why||null});
+  patchTask(id,{later:{until, back, lead:check?0:(lead||0), why:why||null, since:today, check:!!check}, day:null, planned:null, at:null, pin:false, why:why||t.why||null});
   toast(check ? '💤 Je te la ressors le '+lgLong(back)+' pour revérifier' : '💤 En sommeil · revient en urgent le '+lgLong(back));
 }
 function wakeTask(id, auto){
@@ -3804,12 +3783,7 @@ function openLinger(ids, startScreen){
     }
     else if(screen==='no') body='<button class="lg-back" data-back>← Retour</button><div class="lg-q">Qu\'est-ce qui bloque ?</div><div class="lg-why">'+
         '<button data-why="date">📅<span>Ça ne s\'ouvre qu\'à une certaine date<small>Inscriptions, candidatures, conférences…</small></span></button>'+
-        '<button data-why="wait">⏳<span>J\'attends quelqu\'un ou quelque chose<small>Un doc, une réponse, un colis</small></span></button>'+
         '<button data-why="later">🕰<span>C\'est pas le moment<small>Orientation, plus tard dans l\'année…</small></span></button></div>';
-    else if(screen==='wait') body='<button class="lg-back" data-back>← Retour</button><div class="lg-q">Tu attends quoi, ou qui ?</div>'+
-        '<div class="field" style="margin-top:0"><input id="lgWho" class="inp" placeholder="ex. le doc de maman, réponse de la scolarité" value="'+esc(lgWho(t.title))+'"></div>'+
-        '<p class="lg-guess">Elle reste dans ta liste avec un ⏳ et ne te relance pas avant 7 jours. Au bout de 7 jours : « À relancer ».</p>'+
-        '<div class="mfoot"><button class="btn-accent puff" id="lgWaitOk">C\'est noté</button></div>';
     else if(screen==='date'){
       const g=lgGuessDate(t.title), cur=t.later&&t.later.until, d0=cur||g||addDays(today,14), lead0=t.later&&t.later.lead!=null&&!t.later.check?t.later.lead:lgLead(t.title);
       const jan=lgNextDate(1,5), feb=lgNextDate(2,1);
@@ -3828,7 +3802,7 @@ function openLinger(ids, startScreen){
   };
   const wire=(m,id,t)=>{
     const q=s=>m.querySelector(s);
-    const bk=q('[data-back]'); if(bk) bk.onclick=()=>{ screen=(screen==='wait'||screen==='date')?'no':'ask'; draw(); };
+    const bk=q('[data-back]'); if(bk) bk.onclick=()=>{ screen=screen==='date'?'no':'ask'; draw(); };
     if(screen==='ask'){
       q('#lgDone').onclick=()=>{ if(PARK[id]) unpark(id); patchTask(id,{done:true, doneAt:Date.now(), forgotDone:true, pin:false, hot:null, aim:null, wait:null, later:null, planned:null, at:null}); sfx('done'); toast('✅ Cochée comme faite'); setTimeout(next,80); };
       q('#lgNo2').onclick=()=>{ screen='when'; sfx('tap'); draw(); };
@@ -3861,11 +3835,7 @@ function openLinger(ids, startScreen){
       q('#lgPickOk').onclick=()=>{ const v=pi.value; if(!v||v<=today){ toast('Choisis une date après aujourd\'hui'); return; }
         if(pickMode==='aimpick') setAim(v,null); else { if(S.tasks[id].aim) patchTask(id,{aim:null},{keepTouched:true}); snooze(id,v); toast('Prévue le '+lgLong(v)); setTimeout(next,80); } };
     } else if(screen==='no'){
-      m.querySelectorAll('[data-why]').forEach(b=>b.onclick=()=>{ const w=b.dataset.why; screen=w==='wait'?'wait':'date'; sfx('tap'); draw(); });
-    } else if(screen==='wait'){
-      const who=q('#lgWho'); who.focus();
-      q('#lgWaitOk').onclick=()=>{ patchTask(id,{wait:{since:today, who:who.value.trim(), n:0}},{keepTouched:true}); toast('⏳ En attente'+(who.value.trim()?' de '+who.value.trim():'')+' : je te dis de relancer dans 7 jours'); setTimeout(next,80); };
-      who.onkeydown=e=>{ if(e.key==='Enter') q('#lgWaitOk').click(); };
+      m.querySelectorAll('[data-why]').forEach(b=>b.onclick=()=>{ screen='date'; sfx('tap'); draw(); });
     } else if(screen==='date'){
       const dI=q('#lgD'); let lead=+((q('#lgLead .on')||{}).dataset||{}).l||3, unsure=false;
       const prev=()=>{ const until=dI.value; if(unsure){ q('#lgPrev').innerHTML='<span>💤 Elle disparaît de ta liste.</span><span>👀 Je te la ressors le <b>'+lgLong(addDays(today,14))+'</b> pour revérifier si c\'est faisable.</span>'; return; }
@@ -5872,7 +5842,7 @@ function openDocs(){
 /* ---- demain, le soir ---- */
 function tmrwInfo(){ const d=addDays(today,1), all=agendaDay(d), A=all.filter(e=>!e.allDay&&!e.cancelled), first=A[0]||null; let wake=null;
   if(first){ const remote=!!first.link||/zoom|distanciel/i.test(first.loc||''); const mm=Math.max(0,hm2m(first.start)-(remote?45:90)); wake=Math.floor(mm/60)+'h'+z(mm%60); }
-  return {d,first,A,ad:all.filter(e=>e.allDay),wake,dls:Object.values(S.deadlines).filter(x=>x.date===d),trs:Object.values(S.trips||{}).filter(t=>t.date===d),rems:Object.values(S.reminders||{}).filter(r=>!r.done&&String(r.at).slice(0,10)===d).sort((a,b)=>a.at.localeCompare(b.at))}; }
+  return {d,first,A,ad:all.filter(e=>e.allDay),wake,dls:Object.values(S.deadlines).filter(x=>x.date===d),trs:Object.values(S.trips||{}).filter(t=>t.date===d),rems:realRems().map(([,r])=>r).filter(r=>r.at.slice(0,10)===d).sort((a,b)=>a.at.localeCompare(b.at))}; }
 function tmrwWx(){ const H=(S.weather||{}).hours||{}, d=addDays(today,1), h=H[d+'T08']||H[d+'T09']; if(!h) return ''; return (WX_TXT[wxKind(h.c)]||['🌤️'])[0]+' '+Math.round(h.t)+'° le matin'; }
 function tmrwCard(){ const T=tmrwInfo(); if(!liveOn() && !T.dls.length && !T.trs.length && !T.rems.length && !T.A.length) return ''; const w=tmrwWx();
   return '<div class="tm-c"><div class="tm-h">🌅 Demain, '+new Date(T.d+'T12:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric'})+(w?' · '+w:'')+'</div>'+
@@ -5924,6 +5894,23 @@ function calSyncDl(id){ calEnqueue(async()=>{ const d=S.deadlines[id]; if(!d||d.
   let calId; try{ calId=await calUpsert(d.calId||null,body,'Ajouté depuis Le QG'); }catch(e){ return calFail(e); }
   const cur=S.deadlines[id]; if(!cur) return; silently(()=>putDl(id,{...cur,calSynced:true,calId:calId||null})); calOk(true); }); }
 function calDelEvt(calId){ if(!calId||!calPushOn()) return; calEnqueue(async()=>{ try{ await MCP.callTool('Google Calendar','delete_event',{eventId:calId,notificationLevel:'NONE'}); }catch(e){} }); }
+/* Seulement si Google est déjà connecté (aucune fenêtre), et sans doublon : on cherche d'abord l'événement. */
+let remSweepOn=false;
+async function remCalSweep(){
+  if(remSweepOn || document.hidden || !loaded.reminders || fromCache || netOff || !calPushOn()) return;
+  let tok=null; try{ tok=JSON.parse(localStorage.getItem('qg.gtok')||'null'); }catch(e){} if(!tok || !(tok.exp>Date.now()+60e3)) return;
+  remSweepOn=true;
+  try{ for(const [id,r0] of realRems().filter(([,r])=>r.calSynced===false && remAt(r).getTime()>Date.now()+60e3)){
+    let calId=r0.calId||null;
+    if(!calId){ const l=await MCP.callTool('Google Calendar','list_events',{calendarId:'primary',startTime:r0.at.slice(0,10)+'T00:00:00',endTime:addDays(r0.at.slice(0,10),1)+'T00:00:00',pageSize:50,orderBy:'startTime'});
+      const e=((l&&l.payload&&l.payload.events)||[]).find(e=>decodeEnt(e.summary||'')==='🔔 '+r0.text); calId=e?e.id:null; }
+    const r=S.reminders[id]; if(!r || r.done || r.calSynced || r.at!==r0.at || r.text!==r0.text) continue;
+    calId=await calUpsert(calId,{summary:'🔔 '+r.text,startTime:r.at+':00',endTime:plusMin(r.at,15),overrideReminders:remPopups(r)},'Rappel du QG');
+    const cur=S.reminders[id]; if(cur && cur.at===r.at && cur.text===r.text) silently(()=>putRem(id,{...cur,calSynced:true,calId:calId||null}));
+  } }catch(e){ console.warn('rappels agenda',e); }
+  remSweepOn=false;
+}
+setTimeout(remCalSweep,20000); setInterval(remCalSweep,5*60e3);
 { const _putRem=putRem; putRem=function(id,r){ const prev=S.reminders[id]; const out=_putRem.apply(this,arguments);
     try{ if(r && calPushOn() && gesture()){ if(r.done){ if(prev&&!prev.done&&r.calId&&remAt(r).getTime()>Date.now()) calDelEvt(r.calId); } else if(r.calSynced===false) calSyncRem(id); } }catch(e){} return out; }; }
 { const _delRem=delRem; delRem=function(id){ const r=S.reminders[id]; const out=_delRem.apply(this,arguments); try{ if(r&&r.calId&&!r.done&&calPushOn()&&remAt(r).getTime()>Date.now()) calDelEvt(r.calId); }catch(e){} return out; }; }
@@ -6238,6 +6225,9 @@ function renderParked(){
 const ALERTS=[[0,'À l\'heure'],[5,'5 min avant'],[30,'30 min avant'],[60,'1 h avant'],[-1,'La veille à 21 h']];
 const remAt = r => new Date(r.at);
 function alertTime(r,a){ const d=remAt(r); if(a===-1){ const v=new Date(d); v.setDate(v.getDate()-1); v.setHours(21,0,0,0); return v; } return new Date(d.getTime()-a*60000); }
+/* Tâche en sommeil qui revient (💤, 🔓) : le QG la ressort le jour venu par la cloche, mais ce n'est pas un rappel. */
+function remIsTask(r){ return !!r.wake || /^(🔓\s*C'est possible maintenant|💤\s*De retour)\s*:/.test(String(r.text||'')); }
+function realRems(){ return Object.entries(S.reminders||{}).filter(([,r])=>!r.done && r.at && !remIsTask(r)); }
 function putRem(id,r){ rec('reminders',id,S.reminders[id]); S.reminders[id]=r; render(); write('reminders/'+id,r); }
 function delRem(id){ if(S.reminders[id] && S.reminders[id].auto) putSettings({autoGone:[...(S.settings.autoGone||[]), id]}); rec('reminders',id,S.reminders[id]); delete S.reminders[id]; render(); del('reminders/'+id); }
 const pad2=n=>String(n).padStart(2,'0'), localISO=d=>d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())+'T'+pad2(d.getHours())+':'+pad2(d.getMinutes());
@@ -6295,7 +6285,7 @@ function renderReminders(){
 function checkReminders(){
   if(!loaded.reminders) return; const now=Date.now();
   for(const [id,r] of Object.entries(S.reminders||{})){
-    if(r.done) continue;
+    if(r.done || remIsTask(r)) continue;
     for(const a of [...(r.alerts||[]), ...(r.alerts||[]).includes(0)?[]:[0]]){
       const key=String(a), t=alertTime(r,a).getTime();
       if(now>=t && now-t<6*3600e3 && !(r.fired||{})[key]){
@@ -6373,7 +6363,7 @@ setInterval(()=>{ try{ remDueAsk(); }catch(e){} }, 15000);
 
 
 
-function renderHub(){ renderLevel(); renderChallenges(); renderGrades(); renderPaths(); renderRelances(); renderQuickActs(); renderParked(); renderReminders(); }
+function renderHub(){ renderLevel(); renderChallenges(); renderGrades(); renderPaths(); renderQuickActs(); renderParked(); renderReminders(); }
 
 function render(){ if(rq) return; rq=true; requestAnimationFrame(()=>{ rq=false; renderToday(); renderPlanCta(); try{ renderShutCta(); }catch(e){} renderDeadlines(); autoFreeze(); renderBoard(); renderTower(); try{ mount3D(); sync3D(); }catch(e){ console.warn(e); } renderTri(); renderHub(); try{ renderColNav(); renderHud(); renderVisios(); }catch(e){ console.warn(e); } try{ renderPlace(); renderTripBar(); renderDatesBar(); staleNudge(); }catch(e){ console.warn(e); } try{ renderChestBtn(); belleChestCheck(); }catch(e){ console.warn(e); } try{ quartiersCheck(); renderWx(); renderNet(); saveCacheSoon(); }catch(e){ console.warn(e); } try{ liveTick(); renderBrief(); }catch(e){ console.warn(e); } }); }
 
@@ -6536,7 +6526,7 @@ function openTaskMenu(id, anchor){
 /* après chaque rendu : petits ajustements d'affichage */
 function render(){ if(rq) return; rq=true; requestAnimationFrame(()=>{ rq=false; renderToday(); renderPlanCta(); try{ renderShutCta(); }catch(e){} renderDeadlines(); autoFreeze(); renderBoard(); renderTower(); try{ mount3D(); sync3D(); }catch(e){ console.warn(e); } renderTri(); renderHub(); try{ renderColNav(); renderHud(); renderVisios(); }catch(e){ console.warn(e); } try{ renderPlace(); renderTripBar(); renderDatesBar(); staleNudge(); }catch(e){ console.warn(e); } try{ renderChestBtn(); belleChestCheck(); }catch(e){ console.warn(e); } try{ quartiersCheck(); renderWx(); renderNet(); saveCacheSoon(); }catch(e){ console.warn(e); } try{ liveTick(); renderBrief(); }catch(e){ console.warn(e); } try{ spAfterRender(); }catch(e){ console.warn(e); } }); }
 function spAfterRender(){
-  const rb=$('#remindersBox'); if(rb){ const n=Object.values(S.reminders||{}).filter(r=>!r.done).length; rb.classList.toggle('sp-empty',!n); }
+  const rb=$('#remindersBox'); if(rb){ const n=realRems().length; rb.classList.toggle('sp-empty',!n); }
   const note=document.querySelector('#todayPane .note'); if(note && !note._sp){ note._sp=1; const h=note.querySelector('.sec-h'); if(h){ h.setAttribute('role','button'); h.tabIndex=0; const tg=()=>{ note.classList.toggle('open'); if(note.classList.contains('open')){ const t=$('#noteText'); t&&t.focus(); } }; h.onclick=tg; h.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); tg(); } }; } }
   if(note){ const t=$('#noteText'); note.classList.toggle('has', !!(t&&t.value.trim())); }
   // compteur discret sur l'onglet Aujourd'hui (téléphone)
@@ -6661,10 +6651,8 @@ function qgLayout(){
   ['#placeChip','#briefRow'].forEach(s=>{ const e=$(s); if(e && e.parentNode!==chips) chips.appendChild(e); });
   ['#visioBar','#tripBar','#datesBar','#planCta','#shutCta'].forEach(s=>{ const e=$(s); if(e && e.parentNode!==alerts) alerts.appendChild(e); });
   // compteurs des onglets internes
-  const rem=Object.values(S.reminders||{}).filter(r=>!r.done).length;
+  const rem=realRems().length;
   const rn=$('#segRemN'); if(rn){ rn.textContent=rem||''; rn.hidden=!rem; }
-  const relN=($('#relances')||{querySelectorAll:()=>[]}).querySelectorAll('.rl-row,.rel-row,[data-rel],.rel-i').length;
-  const ln=$('#segRelN'); if(ln){ ln.textContent=relN||''; ln.hidden=!relN; }
   const open=Object.values(S.tasks).filter(t=>!t.done&&!t.cancelled&&!t.day).length;
   const sn=$('#segStockN'); if(sn){ sn.textContent=open||''; sn.hidden=!open; }
   const dls=Object.entries(S.deadlines||{}).filter(([,d])=>d.date&&d.date>=today).sort((a,b)=>a[1].date.localeCompare(b[1].date));
@@ -6768,7 +6756,7 @@ function applyPrefs(){
 
 /* rendu : on range après chaque passe */
 function spAfterRender(){
-  const rb=$('#remindersBox'); if(rb){ const n=Object.values(S.reminders||{}).filter(r=>!r.done).length; rb.classList.toggle('sp-empty',!n); }
+  const rb=$('#remindersBox'); if(rb){ const n=realRems().length; rb.classList.toggle('sp-empty',!n); }
   const note=document.querySelector('#todayPane .note'); if(note){ const t=$('#noteText'); note.classList.toggle('has', !!(t&&t.value.trim())); }
   const left=Object.values(S.tasks).filter(t=>t.day===today&&!t.done&&!t.cancelled).length;
   document.querySelectorAll('[data-sp="jour"]').forEach(b=>{ let i=b.querySelector('.sp-n'); if(!i){ i=document.createElement('i'); i.className='sp-n'; b.appendChild(i); } i.textContent=left||''; i.hidden=!left; });
@@ -7832,9 +7820,8 @@ function v8Nav(){
 /* on range : rappels + relances dans Échéances, note du soir dans Passé */
 function v8Move(){
   const dl=document.querySelector('#spTaches .pane[data-pane="dl"]'), past=document.querySelector('#spTaches .pane[data-pane="edt"]');
-  const rem=$('#remindersBox'), rel=$('#relances'), note=document.querySelector('#todayPane .note');
+  const rem=$('#remindersBox'), note=document.querySelector('#todayPane .note');
   if(dl && rem && !dl.contains(rem)){ const w=document.createElement('section'); w.className='v8-rem'; w.appendChild(rem); dl.prepend(w); }
-  if(dl && rel && !dl.contains(rel)){ const w=document.createElement('section'); w.className='v8-box v8-rel'; w.innerHTML='<div class="sec-h"><h2>Relances</h2><span class="meta">les trucs en attente de quelqu\'un</span></div>'; w.appendChild(rel); dl.appendChild(w); }
   if(note) note.classList.add('v8hide');
   const pb=$('#pastBox'); if(past && pb && !past.querySelector('.v8past')){ const d=document.createElement('details'); d.className='v8past clay'; d.innerHTML='<summary><b>Passé</b><span id="v8PastN"></span></summary>'; d.appendChild(pb); past.appendChild(d); }
 }
@@ -9581,7 +9568,7 @@ v95SpG=function(k,x,y,size,attrs,sky){ const d=V95_SP[k]; if(!d) return '';
    ===================================================================== */
 renderReminders=function(){
   const el=$('#remindersBox'); if(!el) return;
-  const now=Date.now(), list=Object.entries(S.reminders||{}).filter(([,r])=>!r.done && r.at).sort((a,b)=>a[1].at.localeCompare(b[1].at));
+  const now=Date.now(), list=realRems().sort((a,b)=>a[1].at.localeCompare(b[1].at));
   const grp={late:[],tod:[],tom:[],later:[]};
   list.forEach(e=>{ const d=remAt(e[1]), dd=dayDiff(today, ymd(d)); if(d.getTime()<=now) grp.late.push(e); else if(dd===0) grp.tod.push(e); else if(dd===1) grp.tom.push(e); else grp.later.push(e); });
   const hm=d=>pad2(d.getHours())+':'+pad2(d.getMinutes());
@@ -9604,24 +9591,6 @@ renderReminders=function(){
   el.querySelectorAll('[data-sz]').forEach(b=>b.onclick=()=>{ const r=S.reminders[b.dataset.sz]; putRem(b.dataset.sz,{...r, at:localISO(new Date(Date.now()+10*60e3)), alerts:[0], fired:{}, askedAt:null, calSynced:false}); toast('Je te le redis dans 10 min'); });
   el.querySelectorAll('[data-sm]').forEach(b=>b.onclick=()=>{ const r=S.reminders[b.dataset.sm]; const d=new Date(); d.setDate(d.getDate()+1); d.setHours(8,0,0,0); putRem(b.dataset.sm,{...r, at:localISO(d), alerts:[0], fired:{}, askedAt:null, calSynced:false}); toast('Reporté à demain 8 h'); });
 };
-renderRelances=function(){
-  const el=$('#relances'); if(!el) return;
-  const all=Object.entries(S.tasks).filter(([,t])=>t.wait && !t.done && !t.cancelled).sort((a,b)=>waitDays(b[1])-waitDays(a[1]));
-  const due=all.filter(([,t])=>waitDays(t)>=7), wait=all.filter(([,t])=>waitDays(t)<7);
-  if(!all.length){ el.innerHTML=''; return; }
-  const row=([id,t],isDue)=>{ const n=waitDays(t);
-    return '<div class="v98r-row'+(isDue?' late':'')+'"><span class="v98r-ic">'+(isDue?'📮':'⏳')+'</span><div class="v98r-txt" data-op="'+id+'"><div class="v98r-t">'+esc(t.title)+'</div>'+
-      '<div class="v98r-m">'+(t.wait.who?'Attend : <b>'+esc(t.wait.who)+'</b> · ':'')+(isDue?'pas de réponse':'en attente')+(t.wait.n?' · déjà relancé '+t.wait.n+'×':'')+(isDue?'':' · relance dans '+(7-n)+' j')+'</div>'+
-      (isDue?'<div class="v98r-act"><button class="puff" data-rl="'+id+'">J\'ai relancé</button><button class="puff" data-ok="'+id+'">Réglé ✓</button></div>':'')+'</div>'+
-      '<span class="v98r-pill'+(isDue?' late':'')+'">'+n+' j</span></div>'; };
-  el.innerHTML='<div class="v98r"><div class="v98r-h"><b>📮 Relances</b><span>'+due.length+'</span><em>les trucs où tu attends une réponse</em></div>'+
-    (due.length?'<div class="v98r-g late">À relancer maintenant<i>'+due.length+'</i></div>'+due.map(e=>row(e,true)).join(''):'<div class="v98r-empty">Rien à relancer aujourd\'hui.</div>')+
-    (wait.length?'<div class="v98r-g">En attente (moins de 7 jours)<i>'+wait.length+'</i></div>'+wait.map(e=>row(e,false)).join(''):'')+'</div>';
-  el.querySelectorAll('[data-op]').forEach(b=>b.onclick=e=>{ if(e.target.closest('button')) return; try{ openDetail(b.dataset.op); }catch(x){} });
-  el.querySelectorAll('[data-rl]').forEach(b=>b.onclick=()=>{ const t=S.tasks[b.dataset.rl]; patchTask(b.dataset.rl,{wait:{...t.wait, since:today, n:(t.wait.n||0)+1}}); toast('Relance notée : je te redis dans 7 jours'); });
-  el.querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>{ const id=b.dataset.ok; patchTask(id,{wait:null},{keepTouched:true}); toggleDone(id,null,true); });
-};
-
 /* =====================================================================
    v98.1 — Ne plus perdre l'agenda quand une fenêtre surgit (Louis, 17/11)
    1) Une fenêtre automatique (rappel, coffre…) n'écrase plus la fiche d'un événement en cours d'édition :
@@ -9739,6 +9708,7 @@ function remGroups(){
     if(!g.text || t>=g.last) g.text=remNorm(r.text)||r.text; G.set(tk,g); });
   return [...G.values()].sort((a,b)=>b.last-a.last);
 }
+const remAllTasks=G=>G.every(g=>g.ids.every(id=>!S.reminders[id]||remIsTask(S.reminders[id])));
 const remFresh=g=>Date.now()-g.last<REM_FRESH && (!g.asked || Date.now()-g.asked>30*60e3);
 function remBusy(){ if($('#modalRoot').innerHTML) return true; if(T) return true;
   const a=document.activeElement; if(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && !a.closest('#modalRoot')) return true; return false; }
@@ -9747,9 +9717,9 @@ function remBusy(){ if($('#modalRoot').innerHTML) return true; if(T) return true
 function remBell(){
   let b=$('#remBell'); const tools=document.querySelector('#topbar .tools');
   if(!b && tools){ b=document.createElement('button'); b.id='remBell'; b.type='button'; b.className='icon-btn puff rem-bell'; b.title='Rappels en attente'; b.onclick=()=>openBellSort(); tools.prepend(b); }
-  if(!b) return; const n=remGroups().length; b.hidden=!n; b.innerHTML='🔔<b>'+n+'</b>'; b.classList.toggle('many', n>=5);
-  const mb=$('#remBellM'); if(mb){ mb.hidden=!n; mb.querySelector('b').textContent=n; }
-  else if(n){ const x=document.createElement('button'); x.id='remBellM'; x.type='button'; x.className='rem-bell-m puff'; x.innerHTML='🔔 <b>'+n+'</b> rappel'+(n>1?'s':''); x.onclick=()=>openBellSort(); document.body.appendChild(x); }
+  if(!b) return; const G=remGroups(), n=G.length, lab=(remAllTasks(G)?'de retour':'rappel'+(n>1?'s':'')); b.title=remAllTasks(G)?'Tâches de retour':'Rappels en attente'; b.hidden=!n; b.innerHTML='🔔<b>'+n+'</b>'; b.classList.toggle('many', n>=5);
+  const mb=$('#remBellM'); if(mb){ mb.hidden=!n; mb.innerHTML='🔔 <b>'+n+'</b> '+lab; }
+  else if(n){ const x=document.createElement('button'); x.id='remBellM'; x.type='button'; x.className='rem-bell-m puff'; x.innerHTML='🔔 <b>'+n+'</b> '+lab; x.onclick=()=>openBellSort(); document.body.appendChild(x); }
 }
 
 /* --- la fenêtre : openBellSort(), le tri rapide (plus bas). C'est la seule, qu'on touche la cloche ou qu'un rappel sonne --- */
@@ -9789,10 +9759,9 @@ function pfRun(name, f, ctx, args){
 { const o=renderDeadlines; PF_SEL.renderDeadlines='#deadlines';   renderDeadlines=function(){ return pfRun('renderDeadlines', o, this, arguments); }; }
 { const o=renderBoard;     PF_SEL.renderBoard='#board';           renderBoard=function(){ return pfRun('renderBoard', o, this, arguments); }; }
 { const o=renderReminders; PF_SEL.renderReminders='#remindersBox';renderReminders=function(){ return pfRun('renderReminders', o, this, arguments); }; }
-{ const o=renderRelances;  PF_SEL.renderRelances='#relances';     renderRelances=function(){ return pfRun('renderRelances', o, this, arguments); }; }
 { const o=renderQuickActs; PF_SEL.renderQuickActs='#quickActs';   renderQuickActs=function(){ return pfRun('renderQuickActs', o, this, arguments); }; }
 const PF_FN={renderTower:()=>renderTower(), renderWx:()=>renderWx(), renderGrades:()=>renderGrades(), renderPaths:()=>renderPaths(), renderDeadlines:()=>renderDeadlines(),
-  renderBoard:()=>renderBoard(), renderReminders:()=>renderReminders(), renderRelances:()=>renderRelances(), renderQuickActs:()=>renderQuickActs()};
+  renderBoard:()=>renderBoard(), renderReminders:()=>renderReminders(), renderQuickActs:()=>renderQuickActs()};
 /* en ouvrant un onglet : on met à jour tout de suite ce qui y est en retard, avant l'affichage */
 function pfCatchUp(){ if(!PF_DIRTY.size) return; let any=false;
   [...PF_DIRTY].forEach(n=>{ if(pfShown(document.querySelector(PF_SEL[n]))){ any=true; try{ PF_FN[n](); }catch(e){ console.warn('pf',n,e); } } });
@@ -10198,8 +10167,8 @@ function openBellSort(keys){
     if(rest) html = '<div class="tz-end"><h3>✅ C\'est bon pour ceux-là</h3><p class="sub">Il en reste ' + rest + ' dans la 🔔.</p><button class="btn-accent puff" id="tzRest" style="width:100%">Les trier maintenant</button><button class="link-btn" id="tzClose" style="margin-top:8px">Plus tard</button>' + (hist.length ? '<button class="link-btn" id="tzUndo" style="margin-top:8px">↶ Annuler la dernière</button>' : '') + '</div>';
     else if(i >= queue.length) html = '<div class="tz-end"><div class="tz-big">🔔</div><h3>Tout est trié</h3><p class="sub">' + total + ' rappel' + (total > 1 ? 's' : '') + ' passé' + (total > 1 ? 's' : '') + ' en revue.</p><button class="btn-accent puff" id="tzClose" style="width:100%">Fermer</button>' + (hist.length ? '<button class="link-btn" id="tzUndo" style="margin-top:8px">↶ Annuler la dernière</button>' : '') + '</div>';
     else { const g = queue[i], t = taskOf(g), r = S.reminders[liveIds(g)[0]], txt = remNorm(r.text) || r.text, title = t ? t.title : txt, col = t ? COL[t.col] || COL.inbox : null;
-      html = '<div class="tz-top"><b>🔔 Rappels</b><span>' + (i + 1) + ' / ' + total + '</span></div><div class="tz-bar"><s style="width:' + Math.round(i / total * 100) + '%"></s></div>'
-        + '<div class="tz-card" style="--c:' + (col && col.c || '#5B9BF8') + '"><small>' + (col ? esc(col.name) + ' · ' : '') + 'rappel de ' + esc(whenLabel(remAt(r)).replace(/^./, c => c.toLowerCase())) + '</small><div class="tz-t">' + esc(title) + '</div>' + (t && !r.wake && v8norm(txt) !== v8norm(title) ? '<small>⏰ ' + esc(txt) + '</small>' : '') + '</div>'
+      html = '<div class="tz-top"><b>' + (remAllTasks([g]) ? '💤 De retour' : '🔔 Rappel') + '</b><span>' + (i + 1) + ' / ' + total + '</span></div><div class="tz-bar"><s style="width:' + Math.round(i / total * 100) + '%"></s></div>'
+        + '<div class="tz-card" style="--c:' + (col && col.c || '#5B9BF8') + '"><small>' + (col ? esc(col.name) + ' · ' : '') + (remIsTask(r) ? 'de retour ' : 'rappel de ') + esc(whenLabel(remAt(r)).replace(/^./, c => c.toLowerCase())) + '</small><div class="tz-t">' + esc(title) + '</div>' + (t && !r.wake && v8norm(txt) !== v8norm(title) ? '<small>⏰ ' + esc(txt) + '</small>' : '') + '</div>'
         + TZ_BTNS + '<div class="tz-foot">' + (hist.length ? '<button class="link-btn" id="tzUndo">↶ Annuler</button>' : '<span></span>') + '<button class="link-btn" id="tzSkip">Passer</button><button class="link-btn" id="tzClose">Fermer</button></div>'; }
     const box = $('#modalRoot #tbBody'); if(box) box.innerHTML = html; else { openModal('<div id="tbBody">' + html + '</div>'); onModalClose = onClose; }
     wire();
