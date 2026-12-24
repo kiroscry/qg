@@ -186,13 +186,13 @@ function askTime(t, cb){
   const opts=[10,15,20,25,30,45,60,90];
   let est=t.est||null, imp=t.imp??null;
   openModal('<h3>Difficulté et temps</h3><p class="sub">'+esc(t.title)+'</p>'+
-    '<div class="field"><span class="flabel">Difficulté sur 10</span><div id="aImp">'+scaleHTML(10,imp||0)+'</div><div class="scale-legend"><span>facile</span><span>moyen</span><span>costaud</span></div></div><span class="flabel">Temps max</span>'+
-    '<div class="chiprow" style="margin-top:6px">'+opts.map(o=>'<button class="puff'+(o===est?' on':'')+'" data-v="'+o+'">'+fmtMin(o)+'</button>').join('')+'</div>'+
+    '<div class="field"><span class="flabel">Difficulté sur 10</span><div id="aImp">'+scaleHTML(10,imp||0)+'</div><div class="scale-legend"><span>facile</span><span>moyen</span><span>costaud</span></div></div><span class="flabel">Temps max (facultatif)</span>'+
+    '<div class="chiprow" style="margin-top:6px"><button class="puff'+(est?'':' on')+'" data-v="0">Sans durée</button>'+opts.map(o=>'<button class="puff'+(o===est?' on':'')+'" data-v="'+o+'">'+fmtMin(o)+'</button>').join('')+'</div>'+
     '<div class="field" style="margin-top:16px"><label for="customMin">Autre durée (min)</label><input id="customMin" class="inp" type="number" min="5" step="5" placeholder="ex. 35"></div>'+
     '<div class="mfoot"><button class="puff" data-x>Annuler</button><button class="btn-accent puff" data-ok>Valider</button></div>', m=>{
     const custom=m.querySelector('#customMin');
-    const go=()=>{ const v=+custom.value; if(v>0) est=v; if(!est){ custom.focus(); return; } if(imp==null){ toast('Choisis la difficulté'); return; } closeModal(); cb(est, imp); };
-    m.querySelectorAll('.chiprow button').forEach(b=>b.onclick=()=>{ est=+b.dataset.v; custom.value=''; m.querySelectorAll('.chiprow button').forEach(x=>x.classList.toggle('on',x===b)); });
+    const go=()=>{ const v=+custom.value; if(v>0) est=v; if(imp==null){ toast('Choisis la difficulté'); return; } closeModal(); cb(est, imp); };
+    m.querySelectorAll('.chiprow button').forEach(b=>b.onclick=()=>{ est=+b.dataset.v||null; custom.value=''; m.querySelectorAll('.chiprow button').forEach(x=>x.classList.toggle('on',x===b)); });
     m.querySelectorAll('#aImp button').forEach(b=>b.onclick=()=>{ imp=+b.dataset.v; m.querySelectorAll('#aImp button').forEach(x=>x.classList.toggle('on',x===b)); });
     m.querySelector('[data-x]').onclick=closeModal;
     m.querySelector('[data-ok]').onclick=go;
@@ -459,7 +459,7 @@ function openDetail(id){
     '<div class="row"><div class="field"><label for="dCol">Colonne</label><select id="dCol" class="inp">'+COLS.map(c=>'<option value="'+c.id+'"'+(c.id===t.col?' selected':'')+'>'+c.name+'</option>').join('')+'</select></div>'+
     '<div class="field"><label for="dDl">Liée à</label><select id="dDl" class="inp"><option value="">Aucune échéance</option>'+dls.map(([did,d])=>'<option value="'+did+'"'+(did===t.deadlineId?' selected':'')+'>'+esc(d.title)+'</option>').join('')+'</select></div></div>'+
     (!t.day && !t.done?'<div class="field"><label for="dPlan">Prévue le (elle arrivera toute seule dans « Au programme » ce jour-là)</label><input id="dPlan" class="inp" type="date" min="'+today+'" value="'+(t.planned||'')+'"></div>':'')+
-    (t.day===today?'<div class="field"><label for="dEst">Temps max (min)</label><input id="dEst" class="inp" type="number" min="5" step="5" value="'+(t.est||'')+'"></div>':'')+
+    (t.day===today?'<div class="field"><label for="dEst">Temps max (min, facultatif)</label><input id="dEst" class="inp" type="number" min="5" step="5" placeholder="Sans durée" value="'+(t.est||'')+'"></div>':'')+
     (!t.done?'<div class="field cb-f" id="dCalBox" data-tid="'+id+'">'+calBlockHTML(t)+'</div>':'')+
     (!t.done?'<div class="field wait-f"><label class="wait-ck"><input type="checkbox" id="dWait"'+(t.wait?' checked':'')+'> J\'attends une réponse (relance auto au bout de 7 jours)</label>'+
       '<input id="dWho" class="inp" placeholder="De qui ? ex. Lovoego, scolarité, CROUS" value="'+esc((t.wait||{}).who||'')+'"'+(t.wait?'':' hidden')+'>'+(t.wait?'<small class="wait-s">Depuis le '+new Date(t.wait.since+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long'})+(t.wait.n?' · relancé '+t.wait.n+'×':'')+'</small>':'')+'</div>':'')+
@@ -488,7 +488,7 @@ function openDetail(id){
     if(wk){ wk.onchange=()=>{ who.hidden=!wk.checked; patchTask(id, {wait: wk.checked ? {since:today, who:who.value.trim(), n:0} : null}, {keepTouched:true}); toast(wk.checked?'En attente : je te dis de relancer dans 7 jours':'Plus en attente'); };
       who.onchange=()=>{ if(cur().wait) patchTask(id,{wait:{...cur().wait, who:who.value.trim()}},{keepTouched:true}); }; }
     const lk=m.querySelector('#dLight'); if(lk) lk.onchange=()=>{ patchTask(id,{light:lk.checked},{keepTouched:true}); toast(lk.checked?'Petite tâche : peu de points':'Tâche normale'); };
-    const est=m.querySelector('#dEst'); if(est) est.onchange=()=>{ const v=+est.value; if(v>0) patchTask(id,{est:v}); };
+    const est=m.querySelector('#dEst'); if(est) est.onchange=()=>{ const v=+est.value; patchTask(id,{est:v>0?v:null}); };
     const du2=m.querySelector('#dUrl'); if(du2) du2.onchange=()=>{ const v=du2.value.trim(); patchTask(id,{url:v||null},{keepTouched:true}); toast(v?'Lien ajouté':'Lien retiré'); };
     const pl=m.querySelector('#dPlan'); if(pl) pl.onchange=()=>{ const v=pl.value||null; patchTask(id,{planned:v}); if(v && v<=today) runRecurring(); toast(v?'Prévue le '+new Date(v+'T12:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}):'Date retirée'); };
     const dm=m.querySelector('#dMemo'); if(dm) dm.onchange=()=>{ const v=dm.value.replace(/\s+$/,''); if(v!==(cur().memo||'')) patchTask(id,{memo:v||null},{keepTouched:true}); };
@@ -895,7 +895,7 @@ function drawFocus(){
     $('#fSwAdd').onclick=()=>{ const pk=$('#fPick'); if(!pk.hidden){ pk.hidden=true; return; }
       const cand=Object.entries(S.tasks).filter(([i,x])=>x.day===today && !x.done && !x.cancelled && i!==T.id && !PARK[i]);
       pk.innerHTML='<div class="sw-pick-h">Pendant que tu fais ça, '+esc((S.tasks[T.id]||{}).title||'')+' se met en attente (ni chrono, ni pause).</div>'+(cand.length?cand.map(([i,x])=>'<button class="puff" data-pk="'+i+'"><span style="--c:'+(COL[x.col]||COL.inbox).c+'"></span>'+esc(x.title)+(x.est?' <small>'+fmtMin(x.est)+'</small>':'')+'</button>').join(''):'<div class="empty">Rien d\'autre dans ta journée. Ajoute une tâche à « Au programme » d\'abord.</div>');
-      pk.hidden=false; pk.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{ const i=b.dataset.pk, x=S.tasks[i]; if(!x.est || x.imp==null){ parkT(); $('#focusRoot').innerHTML=''; askTime(x,(e,im)=>{ patchTask(i,{est:e,imp:im}); startFocus(i); }); } else startFocus(i); }); };
+      pk.hidden=false; pk.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{ const i=b.dataset.pk, x=S.tasks[i]; if(x.imp==null){ parkT(); $('#focusRoot').innerHTML=''; askTime(x,(e,im)=>{ patchTask(i,{est:e,imp:im}); startFocus(i); }); } else startFocus(i); }); };
   }; drawSw();
   { const nb=$('#fNoteOk'); if(nb) nb.onclick=()=>{ patchTask(T.id,{resumeNote:null,resumeAt:null},{keepTouched:true}); nb.parentElement.remove(); }; }
   $('#fStop').onclick=()=>{ const id=T.id; stopFocus(false); askResumeNote(id); };
@@ -1120,9 +1120,8 @@ function buildBoard(){
   COLS.forEach(c=>{
     const col=document.createElement('section'); col.className='col clay'; col.style.setProperty('--c',c.c); col.dataset.col=c.id;
     col.innerHTML='<div class="col-h"><span class="col-badge"></span><h3>'+c.name+'</h3><span class="n"></span>'+(c.id==='quotidien'?'<button class="mini puff" title="Tâches récurrentes" aria-label="Tâches récurrentes">↻</button>':'')+'<button class="mini puff fold" title="Replier ou déplier la colonne" aria-label="Replier ou déplier '+c.name+'">▾</button></div><div class="list"></div>'+
-      '<form class="col-add"><input aria-label="Ajouter dans '+c.name+'" placeholder="+ Ajouter"></form>';
-    const f=col.querySelector('form'), inp=f.querySelector('input');
-    f.onsubmit=e=>{ e.preventDefault(); const v=inp.value.trim(); if(!v) return; inp.value=''; createTask(v,c.id,null,null); };
+      '<div class="col-add"><button type="button" class="col-addb" aria-label="Nouvelle tâche dans '+c.name+'">+ Ajouter</button></div>';
+    col.querySelector('.col-addb').onclick=()=>openComposer('',{col:c.id});
     const rb=col.querySelector('.mini:not(.fold)'); if(rb) rb.onclick=openRecurring;
     col.querySelector('.fold').onclick=()=>{ folded.has(c.id)?folded.delete(c.id):folded.add(c.id); ls.set('qg.folded',[...folded]); render(); };
     col.querySelector('h3').onclick=()=>{ if(!triMode){ if(SUBJ_COLS.includes(c.id)) openSubject(c.id); return; } const ids=Object.entries(S.tasks).filter(([,t])=>t.col===c.id && !t.day && !t.done && !t.cancelled).map(([id])=>id); const all=ids.length && ids.every(id=>sel.has(id)); ids.forEach(id=>all?sel.delete(id):sel.add(id)); render(); };
@@ -3498,7 +3497,7 @@ function cpColIds(sel, all){
   const L=top.slice(0,7); if(sel && !L.includes(sel)) L.unshift(sel); return L; }
 function openComposer(pre, opt){
   if(cpOpen) return; cpOpen=true;
-  const st={col:null, colAuto:true, date:undefined, est:null, imp:null, at:null, dl:null, subs:[], added:0, lines:[], place:undefined};
+  const st={col:null, colAuto:true, date:undefined, est:null, imp:null, at:null, dl:null, subs:[], added:0, lines:[], place:undefined, nd:null};
   if(opt && opt.date!==undefined) st.date=opt.date;
   if(opt && opt.at) st.at=opt.at; if(opt && opt.url) st.url=opt.url; if(opt && opt.col){ st.col=opt.col; st.colAuto=false; }
   const root=document.createElement('div'); root.className='cp';
@@ -3525,7 +3524,8 @@ function openComposer(pre, opt){
     const E=eff(), c=COL[E.col]||COL.inbox; root.style.setProperty('--cc', c.c);
     root.querySelector('#cpN').textContent = st.added ? st.added+' ajoutée'+(st.added>1?'s':'')+' ✓' : '';
     const dk = E.date===null ? 'none' : E.date===today ? 'today' : E.date===dateOf('tomorrow') ? 'tomorrow' : E.date===dateOf('we') ? 'we' : E.date===dateOf('week') ? 'week' : 'custom';
-    const dls=dlOpts().filter(([,d])=>d.col===E.col);
+    let dls=dlOpts().filter(([,d])=>d.col===E.col).slice(0,4);
+    if(st.dl && S.deadlines[st.dl] && !dls.some(([id])=>id===st.dl)) dls=[[st.dl,S.deadlines[st.dl]],...dls.slice(0,3)];
     const QK=!inp.value.trim()?cpFrequent():[];
     root.querySelector('#cpRows').innerHTML=
       (QK.length?'<div class="cp-row"><span class="cp-l">Idées</span><div class="cp-chips cp-qk">'+QK.map((q,k)=>'<button class="cp-c" data-qk="'+k+'" style="--c:'+(COL[q.col]||COL.inbox).c+'">'+(q.tag?'🎯 ':'')+esc(q.title.length>34?q.title.slice(0,33)+'…':q.title)+(q.tag?' <small>'+q.tag+'</small>':'')+'</button>').join('')+'</div></div>':'')+
@@ -3538,8 +3538,11 @@ function openComposer(pre, opt){
       '<div class="cp-row"><span class="cp-l">Durée</span><div class="cp-chips">'+(colAvgMin(E.col)?'<span class="cp-avg" title="Calculé sur ton chrono">tes tâches '+esc(c.name)+' ≈ '+fmtMin(colAvgMin(E.col))+'</span>':'')+[5,15,30,45,60,90,120].map(v=>'<button class="cp-c'+(E.est===v?' on':'')+'" data-est="'+v+'">'+fmtMin(v)+'</button>').join('')+(E.est&&![5,15,30,45,60,90,120].includes(E.est)?'<button class="cp-c on">'+fmtMin(E.est)+'</button>':'')+'</div></div>'+
       '<div class="cp-row"><span class="cp-l">Importance</span><div class="cp-chips">'+[[3,'😌 Tranquille'],[5,'🙂 Normal'],[7,'💪 Important'],[9,'🔥 Crucial']].map(([v,l])=>'<button class="cp-c'+(E.imp!=null&&[3,5,7,9].reduce((a,b)=>Math.abs(b-E.imp)<Math.abs(a-E.imp)?b:a)===v?' on':'')+'" data-imp="'+v+'">'+l+'</button>').join('')+'</div></div>'+
       (window.QG_P?'':'<div class="cp-row"><span class="cp-l">Où</span><div class="cp-chips">'+[['','🌍 Partout'],['bdx','🏙️ Bordeaux'],['cca','🏰 Carcassonne']].map(([k,l])=>'<button class="cp-c'+((E.place||'')===k?' on':'')+'" data-pl="'+k+'">'+l+'</button>').join('')+'</div></div>')+
-      (dls.length?'<div class="cp-row"><span class="cp-l">Pour</span><div class="cp-chips">'+dls.slice(0,4).map(([id,d])=>'<button class="cp-c'+(st.dl===id?' on':'')+'" data-dl="'+id+'">🎯 '+esc(d.title.split(/\s[:·(]/)[0].slice(0,30))+' · J-'+dlDays(d)+'</button>').join('')+'</div></div>':'')+
+      '<div class="cp-row"><span class="cp-l">Pour</span><div class="cp-chips">'+dls.map(([id,d])=>'<button class="cp-c'+(st.dl===id?' on':'')+'" data-dl="'+id+'">🎯 '+esc(d.title.split(/\s[:·(]/)[0].slice(0,30))+' · J-'+dlDays(d)+'</button>').join('')+
+        '<button type="button" class="cp-c cp-ndb" data-nd aria-expanded="'+!!st.nd+'" aria-label="Ajouter une échéance" title="Ajouter une échéance">'+(st.nd?'×':'+'+(dls.length?'':' Échéance'))+'</button>'+
+        (st.nd?'<div class="cp-nd"><input id="cpNdT" placeholder="'+(window.QG_P?'ex. Contrôle de maths':'ex. Partiel de macro')+'" aria-label="Nom de l\'échéance" value="'+esc(st.nd.t)+'"><div class="cp-nd2"><input type="date" id="cpNdD" aria-label="Date de l\'échéance" min="'+today+'" value="'+st.nd.d+'"><select id="cpNdK" aria-label="Type d\'échéance">'+[['eval','Éval'],['rendu','Rendu'],['autre','Autre']].map(([v,l])=>'<option value="'+v+'"'+(v===st.nd.k?' selected':'')+'>'+l+'</option>').join('')+'</select><button type="button" class="cp-ndok" id="cpNdOk">Créer</button></div></div>':'')+'</div></div>'+
       '<div class="cp-row"><span class="cp-l">Étapes</span><div class="cp-subs">'+st.subs.map((x,k)=>'<span class="cp-sub">'+esc(x)+'<button data-rs="'+k+'">×</button></span>').join('')+'<input id="cpSub" placeholder="+ sous-étape (Entrée)"></div></div>';
+    { const R=[...root.querySelectorAll('#cpRows .cp-row')], by=l=>R.find(r=>r.querySelector('.cp-l').textContent===l), id_=by('Idées'); by('Matière').after(by('Pour')); if(id_) by('Pour').after(id_); }
     root.querySelectorAll('[data-qk]').forEach(b=>b.onclick=()=>{ const q=QK[+b.dataset.qk]; inp.value=q.title; st.col=q.col; st.colAuto=false; if(q.est) st.est=q.est; if(q.dl) st.dl=q.dl; sfx('tap'); fit(); draw(); inp.focus(); });
     root.querySelectorAll('[data-col]').forEach(b=>b.onclick=()=>{ st.col=b.dataset.col; st.colAuto=false; st.dl=null; sfx('tap'); draw(); });
     root.querySelectorAll('[data-allc]').forEach(b=>b.onclick=()=>{ st.allc=!st.allc; sfx('tap'); draw(); });
@@ -3547,6 +3550,13 @@ function openComposer(pre, opt){
     root.querySelectorAll('[data-est]').forEach(b=>b.onclick=()=>{ st.est = st.est===+b.dataset.est?null:+b.dataset.est; sfx('tap'); draw(); });
     root.querySelectorAll('[data-imp]').forEach(b=>b.onclick=()=>{ st.imp = st.imp===+b.dataset.imp?null:+b.dataset.imp; sfx('tap'); draw(); });
     root.querySelectorAll('[data-dl]').forEach(b=>b.onclick=()=>{ st.dl = st.dl===b.dataset.dl?null:b.dataset.dl; sfx('tap'); draw(); });
+    root.querySelector('[data-nd]').onclick=()=>{ st.nd=st.nd?null:{t:'',d:'',k:'eval'}; sfx('tap'); draw(); if(st.nd) root.querySelector('#cpNdT').focus(); };
+    if(st.nd){ const nT=root.querySelector('#cpNdT'), nD=root.querySelector('#cpNdD'), nK=root.querySelector('#cpNdK');
+      nT.oninput=()=>{ st.nd.t=nT.value; }; nD.onchange=nD.oninput=()=>{ st.nd.d=nD.value; }; nK.onchange=()=>{ st.nd.k=nK.value; };
+      const mk=()=>{ const title=nT.value.trim(), date=nD.value; if(!title){ nT.focus(); return; } if(!date){ toast('Choisis la date de l\'échéance'); nD.focus(); return; } if(date<today){ toast('Cette date est déjà passée'); nD.focus(); return; }
+        const id=uid('d'), col=E.col; putDl(id,{title, col:SUBJECTS.includes(col)?col:'admin', date, time:null, dur:null, kind:nK.value, diff:3, imp:8, calSynced:false});
+        st.dl=id; st.col=col; st.colAuto=false; st.nd=null; sfx('done'); toast('Échéance ajoutée'); draw(); inp.focus(); };
+      root.querySelector('#cpNdOk').onclick=mk; [nT,nD].forEach(x=>x.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); mk(); } else if(e.key==='Escape'){ e.stopPropagation(); st.nd=null; draw(); inp.focus(); } }); }
     root.querySelectorAll('[data-pl]').forEach(b=>b.onclick=()=>{ st.place=b.dataset.pl||null; sfx('tap'); draw(); });
     root.querySelectorAll('[data-rs]').forEach(b=>b.onclick=()=>{ st.subs.splice(+b.dataset.rs,1); draw(); });
     const dI=root.querySelector('#cpDate'); dI.onchange=()=>{ if(dI.value){ st.date=dI.value; draw(); } };
@@ -3561,7 +3571,7 @@ function openComposer(pre, opt){
     E.P.forEach((p,k)=>{
       const col = E.P.length>1 && st.colAuto ? (p.col||detectCol(p.title)) : E.col;
       const date = st.date!==undefined ? st.date : (p.date ?? E.date);
-      const est = st.est ?? p.est ?? (date===today||play ? 30 : null), imp = st.imp ?? p.imp ?? (date===today||play ? 5 : null);
+      const est = st.est ?? p.est ?? null, imp = st.imp ?? p.imp ?? (date===today||play ? 5 : null);
       const at = st.at ?? p.at ?? null;
       const place = st.place!==undefined ? st.place : (p.place||null);
       const t=newTask({title:p.title, col, imp, est, subs:k===0?st.subs.map(x=>({t:x,d:false})):[], deadlineId:k===0?st.dl:null, ...(play&&k===0?{day:today}:date===today?{day:today}:date?{planned:date}:{}), ...(at?{at}:{}), ...(place?{place}:{}), ...(k===0&&st.url?{url:st.url}:{})});
@@ -3570,7 +3580,7 @@ function openComposer(pre, opt){
     st.added+=E.P.length; sfx('done'); buzz(12);
     const card=root.querySelector('.cp-card'); card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop');
     const fly=document.createElement('div'); fly.className='cp-fly'; fly.textContent=E.P.length>1?E.P.length+' tâches':E.P[0].title; fly.style.setProperty('--c',(COL[E.col]||COL.inbox).c); document.body.appendChild(fly); setTimeout(()=>fly.remove(),900);
-    inp.value=''; st.subs=[]; st.dl=null; st.at=null; st.url=null; fit(); draw(); inp.focus();
+    inp.value=''; st.subs=[]; st.dl=null; st.nd=null; st.at=null; st.url=null; fit(); draw(); inp.focus();
     if(play){ close(); setTimeout(()=>startFocus(firstId),250); }
   };
   const close=()=>{ cpOpen=false; root.classList.add('out'); setTimeout(()=>root.remove(),250); qgDictStop(); if(st.added) toast(st.added+' tâche'+(st.added>1?'s':'')+' ajoutée'+(st.added>1?'s':'')); };
@@ -3634,7 +3644,7 @@ function openWeek(){
         dls.map(x=>'<div class="wk-ev" style="--c:'+(COL[x.col]||COL.inbox).c+'">🎯 '+esc(x.title)+'</div>').join('')+les.map(()=>'<div class="wk-ev" style="--c:#22B07A">🇬🇧 Cours d\'anglais</div>').join('')+
         L.map(([id,t])=>'<div class="wk-t" style="--c:'+(COL[t.col]||COL.inbox).c+'"><span>'+esc(t.title)+'</span><small>'+(t.est?fmtMin(t.est):'')+'</small><span class="wk-a"><button data-mv="'+id+'" data-dir="-1" title="Jour d\'avant">‹</button><button data-mv="'+id+'" data-dir="1" title="Jour d\'après">›</button><button data-un="'+id+'" title="Retirer">×</button></span></div>').join('')+'</div>'; }).join('');
     m.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{ pick=pick===b.dataset.pick?null:b.dataset.pick; sfx('tap'); draw(m); });
-    m.querySelectorAll('[data-day]').forEach(b=>b.onclick=e=>{ if(e.target.closest('button')||!pick) return; const d=b.dataset.day; if(d===today) patchTask(pick,{day:today,planned:null,est:S.tasks[pick].est||30,imp:S.tasks[pick].imp??5}); else patchTask(pick,{planned:d,day:null}); pick=null; sfx('tap'); draw(m); });
+    m.querySelectorAll('[data-day]').forEach(b=>b.onclick=e=>{ if(e.target.closest('button')||!pick) return; const d=b.dataset.day; if(d===today) patchTask(pick,{day:today,planned:null,est:S.tasks[pick].est||null,imp:S.tasks[pick].imp??5}); else patchTask(pick,{planned:d,day:null}); pick=null; sfx('tap'); draw(m); });
     m.querySelectorAll('[data-mv]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const id=b.dataset.mv, t=S.tasks[id]; const cur=t.day===today?today:(t.planned||today); const nd=addDays(cur,+b.dataset.dir); if(nd<today) return; snooze(id,nd); draw(m); });
     m.querySelectorAll('[data-un]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const id=b.dataset.un; if(dayDoc().frog===id) putDay({frog:null}); patchTask(id,{day:null,planned:null,at:null}); draw(m); });
   };
@@ -3863,7 +3873,7 @@ function openTriage(){
     let col=g!=='inbox'?g:null;
     m.querySelectorAll('[data-col]').forEach(b=>b.onclick=()=>{ col=b.dataset.col; m.querySelectorAll('[data-col]').forEach(x=>x.classList.toggle('on',x===b)); sfx('tap'); });
     m.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{ const w=b.dataset.w; const c=col||'perso'; learn(t.title,c);
-      const p={col:c}; if(w==='today'){ p.day=today; p.est=t.est||30; p.imp=t.imp??5; } else if(w==='1') p.planned=addDays(today,1); else if(w==='we') p.planned=nextWd(6); else if(w==='7') p.planned=nextWd(1);
+      const p={col:c}; if(w==='today'){ p.day=today; p.est=t.est||null; p.imp=t.imp??5; } else if(w==='1') p.planned=addDays(today,1); else if(w==='we') p.planned=nextWd(6); else if(w==='7') p.planned=nextWd(1);
       patchTask(id,p); sfx('done'); setTimeout(()=>draw(m),80); });
     m.querySelector('#trDel').onclick=()=>{ archiveTasks([id]); setTimeout(()=>draw(m),80); };
     m.querySelector('#trSkip').onclick=()=>{ patchTask(id,{col:col||'perso'}); setTimeout(()=>draw(m),80); };
@@ -6502,17 +6512,17 @@ function spAfterRender(){
 /* un scroll vers un élément d'un autre espace y emmène d'abord */
 (function(){ const siv=Element.prototype.scrollIntoView; Element.prototype.scrollIntoView=function(){ try{ const sp=this.closest&&this.closest('.space'); if(sp && !sp.classList.contains('on')){ const k=sp.dataset.space; if(!(spWide()&&k==='jour')) setSpace(k,{instant:true,silent:true,keepScroll:true}); } }catch(e){} return siv.apply(this,arguments); }; })();
 
-/* fenêtre « Nouvelle tâche » : l'essentiel d'abord (titre, matière, quand), le reste sous « Plus de détails » */
+/* fenêtre « Nouvelle tâche » : l'essentiel d'abord (titre, matière, pour), le reste sous « Plus de détails » */
 function cpEnhance(root){
   const rows=root.querySelector('#cpRows'); if(!rows||rows._sp) return; rows._sp=1;
-  let more=false; try{ more=!!ls.get('qg.cpMore'); }catch(e){}
+  let more=false; try{ more=!!ls.get('qg.cpMore2'); }catch(e){}
   const tog=document.createElement('button'); tog.type='button'; tog.className='cp-moreb'; rows.after(tog);
-  const tag=()=>{ const ex=[]; rows.querySelectorAll('.cp-row').forEach(r=>{ const l=((r.querySelector('.cp-l')||{}).textContent||'').trim(); const extra=!/^(Idées|Matière|Quand)$/i.test(l); r.classList.toggle('cp-extra',extra);
-      if(extra){ r.querySelectorAll('.cp-c.on').forEach(on=>{ const t=on.textContent.trim(); if(t && !/^(🌍\s*)?Partout$/.test(t)) ex.push(t); }); } });
+  const tag=()=>{ const ex=[]; rows.querySelectorAll('.cp-row').forEach(r=>{ const l=((r.querySelector('.cp-l')||{}).textContent||'').trim(); const extra=!/^(Matière|Pour)$/i.test(l); r.classList.toggle('cp-extra',extra);
+      if(extra){ r.querySelectorAll('.cp-c.on').forEach(on=>{ const di=on.querySelector('input'), t=di?(!di.value?'':di.type==='date'?'📅 '+new Date(di.value+'T12:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'}):'🕘 '+di.value.replace(':','h')):on.textContent.trim(); if(t && !/(Partout|Sans date)$/.test(t)) ex.push(t); }); } });
     root.classList.toggle('cp-showmore',more);
     const cols=rows.querySelector('.cp-cols'), on=cols&&cols.querySelector('.cp-c.on'); if(cols&&on&&cols.scrollWidth>cols.clientWidth){ const x=on.offsetLeft-cols.clientWidth/2+on.offsetWidth/2; if(on.offsetLeft<cols.scrollLeft||on.offsetLeft+on.offsetWidth>cols.scrollLeft+cols.clientWidth) cols.scrollLeft=Math.max(0,x); }
     tog.innerHTML='<span>'+(more?'Moins de détails':'Plus de détails')+'</span>'+(ex.length&&!more?'<small>'+esc(ex.slice(0,3).join(' · '))+'</small>':'')+'<i aria-hidden="true">'+(more?'▴':'▾')+'</i>'; };
-  tog.onclick=()=>{ more=!more; try{ ls.set('qg.cpMore',more); }catch(e){} tag(); };
+  tog.onclick=()=>{ more=!more; try{ ls.set('qg.cpMore2',more); }catch(e){} tag(); };
   new MutationObserver(tag).observe(rows,{childList:true}); tag();
 }
 new MutationObserver(ms=>{ ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType===1 && n.classList && n.classList.contains('cp')) cpEnhance(n); })); }).observe(document.body,{childList:true});
