@@ -1900,7 +1900,7 @@ function raceForm(d){
 function raceOpen(){
   if(!getRace() || document.getElementById('qgRace')) return;
   const d = document.createElement('div'); d.id = 'qgRace';
-  d.innerHTML = '<div class="rc-h"><h2>🏁 La course<small id="rcT"></small></h2><button class="ct-b" data-home title="Revenir à l\'accueil du QG">🏠 Accueil</button><button class="ct-b" id="rcX">Réduire</button></div><div class="rc-in"><div class="rc-track"><div id="rcL"></div></div><div class="rc-ban" id="rcB"></div><div id="rcC"></div>'
+  d.innerHTML = '<div class="rc-h"><h2>La course<small id="rcT"></small></h2><button class="ct-b" data-home title="Revenir à l\'accueil du QG">Accueil</button><button class="ct-b" id="rcX">Réduire</button></div><div class="rc-in"><div class="rc-track"><div id="rcL"></div></div><div class="rc-ban" id="rcB"></div><div id="rcC"></div>'
     + '<div class="rc-act"><button id="rcP"></button><button id="rcQ">Quitter la course</button></div>'
     + RC_FORM
     + '<label class="rc-tk"><input type="checkbox" id="rcK"' + (lsGet('qg.showTask', true) ? ' checked' : '') + '> Montrer ce que je fais (sinon, juste que je bosse)</label></div>';
@@ -1912,21 +1912,24 @@ function raceOpen(){
   RC.html = {}; raceTick();
 }
 addEventListener('keydown', e => { if(e.key === 'Escape' && document.getElementById('qgRace')){ e.stopImmediatePropagation(); raceClose(); raceTick(); } }, true);
+/* la ligne de crête du coureur k : x de 0 à 100, y en % de la hauteur du couloir */
+const crete = (x, k) => 56 + 13 * Math.sin(x * .052 + k * 2.1 + .6) + 4.5 * Math.sin(x * .121 + k * 3.3);
+const creteD = k => { let p = ''; for(let x = 0; x <= 100; x += 2) p += (x ? 'L' : 'M') + x + ' ' + crete(x, k).toFixed(1); return p; };
 function raceDraw(d, race, L, i){
   const q = s => d.querySelector(s), now = Date.now(), put = (k, v) => { if(RC.html[k] !== v && q(k)){ RC.html[k] = v; q(k).innerHTML = v; } };
   put('#rcT', 'Partie il y a ' + clk((now - race.t0) / 1000));
   const by = L.slice().sort((a, b) => a.r.owner < b.r.owner ? -1 : 1), top = L.length ? L[0].d : 0, span = Math.max(300, top - (L.length ? L[L.length - 1].d : 0));
   // les couloirs gardent leur place : on ne les recrée que si les coureurs changent
-  put('#rcL', by.map((x, k) => '<div class="rc-lane" data-k="' + k + '" style="--c:' + x.v.col + '"><span class="rc-nm">' + escH(x.r.name) + (x.mine ? ' (toi)' : '') + '</span><div class="rc-bub"></div><div class="rc-run"><div class="rc-av">' + avOf(x.r) + '<span class="rc-fx"></span></div></div></div>').join(''));
-  by.forEach((x, k) => { const el = q('[data-k="' + k + '"]'), go = x.v.st === 'run', m = msgOf(x.r, race), fx = go ? '💨' : x.v.st === 'stop' ? '🏁' : x.v.st === 'off' ? '📵' : '💤', bub = m && now - m.at < 5 * 60e3 ? m.x : '';
-    el.classList.toggle('stop', !go); el.querySelector('.rc-run').style.left = (84 - 70 * (top - x.d) / span).toFixed(1) + '%';
+  put('#rcL', by.map((x, k) => '<div class="rc-lane" data-k="' + k + '" style="--c:' + x.v.col + ';--k:' + k + ';--n:' + by.length + '"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="rl-f" d="' + creteD(k) + 'V260H0z"/><path class="rl-l" d="' + creteD(k) + '"/></svg><div class="rc-tr"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="' + creteD(k) + '"/></svg></div><span class="rc-nm">' + escH(x.r.name) + (x.mine ? ' (toi)' : '') + '</span><div class="rc-bub"></div><div class="rc-run"><div class="rc-av">' + avOf(x.r) + '<span class="rc-fx"></span></div></div></div>').join(''));
+  by.forEach((x, k) => { const el = q('[data-k="' + k + '"]'), go = x.v.st === 'run', m = msgOf(x.r, race), fx = go ? clk(x.d) : x.v.st === 'stop' ? 'Arrêté' : x.v.st === 'off' ? 'Hors ligne' : 'En pause', px = 84 - 70 * (top - x.d) / span, bub = m && now - m.at < 5 * 60e3 ? m.x : '';
+    el.classList.toggle('stop', !go); el.style.setProperty('--p', px.toFixed(1) + '%'); el.style.setProperty('--y', crete(px, k).toFixed(1) + '%'); el.classList.toggle('av', px > 50);
     const f = el.querySelector('.rc-fx'), b = el.querySelector('.rc-bub'); if(f.textContent !== fx) f.textContent = fx; if(b.textContent !== bub) b.textContent = bub; });
   q('.rc-track').classList.toggle('go', L.some(x => x.v.st === 'run'));
   const host = LG.rows.find(r => r.owner === race.h), old = host && host.owner !== LG.me.owner && !(host.ville && host.ville.b);
   const ban = RC.ban && now - RC.ban.at < 8000 ? RC.ban.x : old ? host.name + ' a encore l\'ancienne version du QG : recharger la page suffit' : L.length < 2 ? 'Personne d\'autre dans la course pour l\'instant' : gapTxt(L, i); put('#rcB', escH(ban));
   put('#rcC', L.map((x, k) => { const m = msgOf(x.r, race), st = x.v.st, lab = st === 'run' ? 'Bosse' : st === 'pause' ? 'En pause depuis ' + sinceTxt(x.v.since) : st === 'stop' ? 'A arrêté' : 'Plus de nouvelles depuis ' + sinceTxt(x.v.at || new Date(x.r.updated_at).getTime());
-    return '<div class="rc-c' + (x.mine ? ' me' : '') + '"><i>' + (['🥇', '🥈', '🥉'][k] || k + 1) + '</i><div><b>' + escH(x.r.name) + (x.mine ? ' (toi)' : '') + '</b><span class="rc-st ' + st + '">' + lab + '</span>' + (st === 'stop' || x.v.hid ? '' : '<p>' + what(x.v) + '</p>') + (m ? '<p>💬 ' + escH(m.x) + ' <small>' + ago(m.at) + '</small></p>' : '') + '</div><em>' + clk(x.d) + (k ? '<small>à ' + clk(top - x.d) + '</small>' : '') + '</em></div>'; }).join(''));
-  const R = QG_run(); put('#rcP', !R ? 'Relancer un chrono' : R.st === 'run' ? '⏸ Me mettre en pause' : '▶ Reprendre');
+    return '<div class="rc-c' + (x.mine ? ' me' : '') + '"><i>' + (k + 1) + '</i><div><b>' + escH(x.r.name) + (x.mine ? ' (toi)' : '') + '</b><span class="rc-st ' + st + '">' + lab + '</span>' + (st === 'stop' || x.v.hid ? '' : '<p>' + what(x.v) + '</p>') + (m ? '<p class="rc-say">' + escH(m.x) + ' <small>' + ago(m.at) + '</small></p>' : '') + '</div><em>' + clk(x.d) + (k ? '<small>à ' + clk(top - x.d) + '</small>' : '') + '</em></div>'; }).join(''));
+  const R = QG_run(); put('#rcP', !R ? 'Relancer un chrono' : R.st === 'run' ? 'Me mettre en pause' : 'Reprendre');
   const m = myMsg(), left = m ? RACE_MSG_GAP - (now - m.at) : 0, inp = q('#rcI'), btn = q('#rcS'), ph = left > 0 ? 'Prochain message dans ' + Math.ceil(left / 60e3) + ' min' : 'Un message (1 toutes les 30 min)';
   inp.disabled = btn.disabled = left > 0; if(inp.placeholder !== ph) inp.placeholder = ph;
 }
@@ -2010,7 +2013,7 @@ function hubDraw(){
     + '<button class="hb-t" data-go="fil"><span class="hb-i"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l9 5V5L7 10zM19 9.5a4 4 0 0 1 0 5M8 14.5V19h3v-3"/></svg></span><b>Fil</b><small>' + (nf ? nf + ' nouveau' + (nf > 1 ? 'x' : '') : 'Ce que font tes potes') + '</small>' + (nf ? '<em class="hb-dot">' + nf + '</em>' : '') + '</button>'
     + '<button class="hb-t" data-go="live"><span class="hb-i"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/><path d="M7.5 7.5a6.4 6.4 0 0 0 0 9M16.5 7.5a6.4 6.4 0 0 1 0 9M4.8 4.8a10.2 10.2 0 0 0 0 14.4M19.2 4.8a10.2 10.2 0 0 1 0 14.4"/></svg></span><b>En live</b><small>' + (lives.length ? lives.slice(0, 2).map(r => escH(r.name)).join(', ') + (lives.length > 2 ? '…' : '') + ' bosse' + (lives.length > 1 ? 'nt' : '') : 'Personne pour l\'instant') + '</small></button>'
     + '<button class="hb-t hb-wide" data-go="week"><span class="hb-i"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/></svg></span><b>Ma semaine</b><small>' + fhL(ws) + (g ? ' / ' + g + ' h' : '') + ' · série 🔥 ' + streak + ' j</small>' + (g ? '<i class="hb-bar"><s style="width:' + pct + '%"></s></i>' : '<small class="hb-hint">Touche pour fixer ton objectif</small>') + '</button>'
-    + '<button class="hb-t hb-wide" data-go="colors"><span class="hb-i"><svg viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.6 0 2-1 1.6-2.2-.5-1.5.4-2.8 2-2.8h1.9a3 3 0 0 0 3-3C20.5 7.2 16.7 3.5 12 3.5zM8 10.5v.01M12 8v.01M16 10.5v.01"/></svg></span><b>Fond et couleurs</b><small>13 fonds, et tes propres couleurs</small></button>'
+    + '<button class="hb-t hb-wide" data-go="colors"><span class="hb-i"><svg viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.6 0 2-1 1.6-2.2-.5-1.5.4-2.8 2-2.8h1.9a3 3 0 0 0 3-3C20.5 7.2 16.7 3.5 12 3.5zM8 10.5v.01M12 8v.01M16 10.5v.01"/></svg></span><b>Fond et couleurs</b><small>15 fonds, et tes propres couleurs</small></button>'
     + '<button class="hb-t" data-go="notes"><span class="hb-i"><svg viewBox="0 0 24 24"><path d="M4 20h16M7 20v-7M12 20V5M17 20v-10"/></svg></span><b>Notes</b><small>' + (notesOn ? 'Tes moyennes' : 'Bientôt : tes notes et coefs') + '</small></button>'
     + '<button class="hb-t" data-go="villes"><span class="hb-i"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 20V9h6v11M11 20V4h8v16M8 12.5v.01M8 16v.01M14 8h2M14 12h2M14 16h2"/></svg></span><b>Les villes</b><small>' + (TR.filter(t => me && t.b === me.owner && t.status === 'pending').length ? '📦 Troc reçu !' : 'Visite et troque') + '</small>' + (TR.filter(t => me && t.b === me.owner && t.status === 'pending').length ? '<em class="hb-dot">!</em>' : '') + '</button>'
     + (() => { const ex = examsNext()[0]; return '<button class="hb-t" data-go="exams"><span class="hb-i"><svg viewBox="0 0 24 24"><path d="M6 4h12M6 20h12M7.5 4c0 5 9 6 9 16M16.5 4c0 5-9 6-9 16"/></svg></span><b>' + (ex ? jTxt(jOf(ex.date)) : 'Compte à rebours') + '</b><small>' + (ex ? escH(ex.title) : 'Tes prochains exams') + '</small></button>'; })()
