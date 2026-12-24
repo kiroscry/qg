@@ -237,8 +237,8 @@ html.rail-min .rail-home{margin:0;padding:5px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
-<script>window.QG_CONFIG={"supabaseUrl": "https://zcijdygisimucuouphfh.supabase.co", "supabaseKey": "sb_publishable_FwcLpvQilewtD9wxncsjig_0lKZoKLG", "googleClientId": "887873741732-4fr7ia0ikr3vn5uj3n7mjet7ic08cso0.apps.googleusercontent.com", "v": 1798110000};</script>
-<script src="qg-shim.js?v=1798110000"></script>
+<script>window.QG_CONFIG={"supabaseUrl": "https://zcijdygisimucuouphfh.supabase.co", "supabaseKey": "sb_publishable_FwcLpvQilewtD9wxncsjig_0lKZoKLG", "googleClientId": "887873741732-4fr7ia0ikr3vn5uj3n7mjet7ic08cso0.apps.googleusercontent.com", "v": 1798112000};</script>
+<script src="qg-shim.js?v=1798112000"></script>
 <meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Le QG</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -5467,11 +5467,6 @@ html.qt-on .bb-smart button:not(.on){background:var(--v8-glass) !important;borde
 /* v112 — fonds marins animés (motif « mer ») : voir qtSea dans app.js */
 #qtSea{position:absolute;inset:0;overflow:hidden;contain:strict}
 #qtSea i{position:absolute;display:block;will-change:transform}
-.qt-surf{position:absolute;left:0;right:0;top:0;height:46%;overflow:hidden;perspective:260px;perspective-origin:50% 100%;-webkit-mask-image:linear-gradient(#000 0,rgba(0,0,0,.55) 35%,transparent 92%);mask-image:linear-gradient(#000 0,rgba(0,0,0,.55) 35%,transparent 92%)}
-.qt-surf i{left:-60%;right:-60%;top:0;height:900px;transform-origin:50% 0;background:var(--cau) 0 0/360px 360px;opacity:.75;animation:qtSf1 26s linear infinite}
-.qt-surf i+i{background-size:520px 520px;opacity:.5;animation:qtSf2 34s linear infinite}
-@keyframes qtSf1{from{transform:rotateX(-64deg) translate3d(-360px,-360px,0)}to{transform:rotateX(-64deg) translate3d(0,0,0)}}
-@keyframes qtSf2{from{transform:rotateX(-64deg) translate3d(0,-520px,0)}to{transform:rotateX(-64deg) translate3d(-520px,0,0)}}
 .qt-rays{position:absolute;inset:0}
 .qt-rays i{top:-12%;height:105%;transform-origin:50% 0;opacity:.3;background:linear-gradient(var(--lit),transparent 88%);-webkit-mask-image:linear-gradient(90deg,transparent,#000 50%,transparent);mask-image:linear-gradient(90deg,transparent,#000 50%,transparent);will-change:transform,opacity;animation:qtRay 12s ease-in-out infinite alternate}
 @keyframes qtRay{from{transform:rotate(calc(var(--r) - 3deg)) scaleX(.8);opacity:.07}to{transform:rotate(calc(var(--r) + 4deg)) scaleX(1.15);opacity:.3}}
@@ -5487,15 +5482,17 @@ html.qt-mer body :is(#topbar,.v8tabs,.rail,.m-nav,.v8f-card,.bb-smart button){-w
 html.qt-mer:has(#focusRoot:not(.mini) .v8f) #qtBg{z-index:899}
 html.qt-mer #focusRoot .v8f{background:none !important}
 @media (prefers-reduced-motion:reduce){#qtSea i{animation:none !important}.qt-bub{display:none}}
-html.qt-mer body .m-nav{background:color-mix(in srgb,var(--rail) 40%,var(--bg)) !important;background-color:var(--bg) !important}
+html.qt-on .m-nav{--rail:color-mix(in srgb,var(--bg) 88%,#000)}
 html.qt-mer #focusRoot .v8f-top>*{background:var(--v8-glass) !important}
 html.qt-mer #focusRoot .v8f-mode button:not(.on){color:#fff !important;opacity:1 !important}
+/* surface ; .lite = sans carte graphique */
+.qt-lc{position:absolute;left:0;top:0;width:100%;height:42%}
+#qtSea.lite .qt-kelps i{animation:none;will-change:auto}
 @layer v2imp{
 html.qt-mer body :is(#topbar,.v8tabs,.rail,.m-nav,.v8f-card,.bb-smart button){-webkit-backdrop-filter:none !important;backdrop-filter:none !important}
 html.qt-mer #focusRoot .v8f{background:none !important}
 @media (prefers-reduced-motion:reduce){#qtSea i{animation:none !important}
 }
-html.qt-mer body .m-nav{background:color-mix(in srgb,var(--rail) 40%,var(--bg)) !important;background-color:var(--bg) !important}
 html.qt-mer #focusRoot .v8f-top>*{background:var(--v8-glass) !important}
 html.qt-mer #focusRoot .v8f-mode button:not(.on){color:#fff !important;opacity:1 !important}
 }
