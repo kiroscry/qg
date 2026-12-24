@@ -1921,7 +1921,7 @@ let creteOn = false, creteT = 0;
 function creteGo(){
   if(creteOn) return; creteOn = true; const calme = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const pas = n => { const L = document.querySelectorAll('.rc-lane'); if(!L.length){ creteOn = false; return; }
-    if(n - creteT >= 48){ creteT = n; const t = calme ? 0 : n / 1000; L.forEach(el => { const k = +el.dataset.k, d = creteD(k, t), s = el.querySelectorAll('path'); s[0].setAttribute('d', d + 'V260H0z'); s[1].setAttribute('d', d); s[2].setAttribute('d', d); if(el.dataset.px) el.style.setProperty('--y', crete(+el.dataset.px, k, t).toFixed(1) + '%'); }); }
+    const s0 = window.QG_tic ? QG_tic(n) : Math.floor(n / 52); if(s0 !== creteT){ creteT = s0; const t = calme ? 0 : n / 1000; L.forEach(el => { const k = +el.dataset.k, d = creteD(k, t), s = el.querySelectorAll('path'); s[0].setAttribute('d', d + 'V260H0z'); s[1].setAttribute('d', d); s[2].setAttribute('d', d); if(el.dataset.px){ const c = +el.dataset.px, x0 = el._x == null || calme ? c : el._x + (c - el._x) * .12, x = Math.abs(c - x0) < .06 ? c : x0; if(x !== el._x){ el._x = x; el.style.setProperty('--p', x.toFixed(2) + '%'); } el.style.setProperty('--y', crete(x, k, t).toFixed(1) + '%'); } }); }
     if(document.hidden || calme) setTimeout(() => requestAnimationFrame(pas), 1000); else requestAnimationFrame(pas); };
   requestAnimationFrame(pas);
 }
@@ -1932,7 +1932,7 @@ function raceDraw(d, race, L, i){
   // les couloirs gardent leur place : on ne les recrée que si les coureurs changent
   put('#rcL', by.map((x, k) => '<div class="rc-lane" data-k="' + k + '" style="--c:' + x.v.col + ';--k:' + k + ';--n:' + by.length + '"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="rl-f" d="' + creteD(k) + 'V260H0z"/><path class="rl-l" d="' + creteD(k) + '"/></svg><div class="rc-tr"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="' + creteD(k) + '"/></svg></div><span class="rc-nm">' + escH(x.r.name) + (x.mine ? ' (toi)' : '') + '</span><div class="rc-bub"></div><div class="rc-run"><div class="rc-av">' + avOf(x.r) + '<span class="rc-fx"></span></div></div></div>').join(''));
   by.forEach((x, k) => { const el = q('[data-k="' + k + '"]'), go = x.v.st === 'run', m = msgOf(x.r, race), fx = go ? clk(x.d) : x.v.st === 'stop' ? 'Arrêté' : x.v.st === 'off' ? 'Hors ligne' : 'En pause', px = 84 - 70 * (top - x.d) / span, bub = m && now - m.at < 5 * 60e3 ? m.x : '';
-    el.classList.toggle('stop', !go); el.style.setProperty('--p', px.toFixed(1) + '%'); el.dataset.px = px.toFixed(1); creteGo(); el.classList.toggle('av', px > 50);
+    el.classList.toggle('stop', !go); el.dataset.px = px.toFixed(1); creteGo(); el.classList.toggle('av', px > 50);
     const f = el.querySelector('.rc-fx'), b = el.querySelector('.rc-bub'); if(f.textContent !== fx) f.textContent = fx; if(b.textContent !== bub) b.textContent = bub; });
   q('.rc-track').classList.toggle('go', L.some(x => x.v.st === 'run'));
   const host = LG.rows.find(r => r.owner === race.h), old = host && host.owner !== LG.me.owner && !(host.ville && host.ville.b);

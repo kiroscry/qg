@@ -237,8 +237,8 @@ html.rail-min .rail-home{margin:0;padding:5px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
-<script>window.QG_CONFIG={"supabaseUrl": "https://zcijdygisimucuouphfh.supabase.co", "supabaseKey": "sb_publishable_FwcLpvQilewtD9wxncsjig_0lKZoKLG", "googleClientId": "887873741732-4fr7ia0ikr3vn5uj3n7mjet7ic08cso0.apps.googleusercontent.com", "v": 1798180000};</script>
-<script src="qg-shim.js?v=1798180000"></script>
+<script>window.QG_CONFIG={"supabaseUrl": "https://zcijdygisimucuouphfh.supabase.co", "supabaseKey": "sb_publishable_FwcLpvQilewtD9wxncsjig_0lKZoKLG", "googleClientId": "887873741732-4fr7ia0ikr3vn5uj3n7mjet7ic08cso0.apps.googleusercontent.com", "v": 1798190000};</script>
+<script src="qg-shim.js?v=1798190000"></script>
 <meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Le QG</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -5500,6 +5500,8 @@ html.qt-anim #focusRoot .v8f-mode button:not(.on){color:#fff !important;opacity:
 }
 </style>
 <style id="qtviv">
+/* ce qui est caché dessous ne tourne plus */
+body:has(#qgRace) :is(#boubou,#focusRoot) *,body:has(#focusRoot:not(.mini) .v8f) #boubou *{animation-play-state:paused}
 #qgRace #rcL{padding:6px 0 18px} #qgRace .rc-lane{height:132px}
 html.qt-on :is(#qgLogin,#qgOnb,#qgPw)#qgLogin,html.qt-on #qgOnb#qgOnb,html.qt-on #qgPw#qgPw{background:var(--qt-img) var(--qt-x,50%) bottom/cover no-repeat fixed,var(--bg)}
 :is(#qgLogin,#qgPw,#qgInst) .qgl-box,#qgOnb .qo-box{border:1px solid var(--line2)}
@@ -5516,13 +5518,13 @@ html.qt-on :is(#qgLogin,#qgOnb,#qgPw)#qgLogin,html.qt-on #qgOnb#qgOnb,html.qt-on
 .rc-lane,.rc-lane.stop{background:none;height:118px;container-type:inline-size;--rl:color-mix(in srgb,color-mix(in srgb,var(--qt-b,var(--s3)) 86%,#fff),color-mix(in srgb,var(--bg) 62%,#000) calc(18% + var(--k)*78%/max(1,var(--n) - 1)));filter:none;opacity:1}
 .rc-lane+.rc-lane{border:0;margin-top:-26px} .rc-lane::after{content:none}
 .rc-lane>svg{position:absolute;left:0;bottom:0;width:100%;height:100%;display:block} .rc-lane .rl-f{fill:var(--rl)} .rc-lane .rl-l{fill:none;stroke:color-mix(in srgb,var(--ink) 26%,transparent);stroke-width:2;vector-effect:non-scaling-stroke}
-.rc-tr{position:absolute;left:0;top:0;bottom:0;width:var(--p,8%);overflow:hidden;transition:width 1.2s ease} .rc-tr svg{position:absolute;left:0;top:0;width:100cqw;height:100%} .rc-tr path{fill:none;stroke:var(--c,var(--accent));stroke-width:5;stroke-linecap:round;vector-effect:non-scaling-stroke}
-.rc-run{left:var(--p,8%);bottom:auto;top:var(--y,40%);transform:translate(-50%,-50%);transition:left 1.2s ease}
+.rc-tr{position:absolute;left:0;top:0;bottom:0;width:var(--p,8%);overflow:hidden} .rc-tr svg{position:absolute;left:0;top:0;width:100cqw;height:100%} .rc-tr path{fill:none;stroke:var(--c,var(--accent));stroke-width:5;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.rc-run{left:var(--p,8%);bottom:auto;top:var(--y,40%);transform:translate(-50%,-50%);transition:none}
 .rc-av{width:46px;height:46px;font-size:21px;animation:none;background:var(--s2);color:var(--ink);box-shadow:0 0 0 3px var(--c,var(--accent)),0 0 0 6px color-mix(in srgb,var(--c,var(--accent)) 28%,transparent)} .rc-av .lg-emo{font-size:25px}
 .rc-lane.stop .rc-av{filter:grayscale(.8);opacity:.75;box-shadow:0 0 0 3px var(--ink4)} .rc-lane.stop .rc-tr path{stroke:var(--ink4)}
 .rc-fx,.rc-lane.stop .rc-fx{right:auto;left:auto;bottom:-22px;transform:none;font-size:11.5px;font-weight:700;white-space:nowrap;color:var(--ink);line-height:1.3;font-variant-numeric:tabular-nums;font-family:var(--f-body)}
 .rc-nm{left:auto;top:auto;position:absolute;right:14px;bottom:12px;background:none;padding:0;font-size:13px;font-weight:650;color:var(--ink)}
-.rc-bub{background:var(--ink);color:var(--bg);border-radius:10px;padding:5px 11px;transition:left 1.2s ease}
+.rc-bub{background:var(--ink);color:var(--bg);border-radius:10px;padding:5px 11px;transition:none}
 #rcC{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:10px}
 .rc-c{margin:0;padding:14px 16px;border-radius:14px;background:var(--v8-glass);border:1px solid var(--line2);align-items:flex-start;gap:14px} .rc-c.me{outline:0;border-color:var(--accent)}
 .rc-c>i{width:auto;font-size:26px;font-weight:750;line-height:1;color:var(--ink3);font-variant-numeric:tabular-nums;padding-top:2px} .rc-c:first-child>i{color:var(--accent)}
@@ -5540,7 +5542,7 @@ html.qt-on :is(#qgLogin,#qgOnb,#qgPw)#qgLogin,html.qt-on #qgOnb#qgOnb,html.qt-on
 @media (prefers-reduced-motion:reduce){.rc-run,.rc-tr,.rc-bub{transition:none}}
 /* le nom se met du côté libre, la bulle derrière le coureur */
 .rc-lane .rc-bub,#qgRaceMini .rc-lane .rc-bub{bottom:auto;top:var(--y,40%);left:calc(var(--p,8%) + 36px);right:auto;transform:translateY(-50%);max-width:44%}
-.rc-lane.av .rc-bub,#qgRaceMini .rc-lane.av .rc-bub{left:auto;right:calc(100% - var(--p,8%) + 36px);transition:right 1.2s ease}
+.rc-lane.av .rc-bub,#qgRaceMini .rc-lane.av .rc-bub{left:auto;right:calc(100% - var(--p,8%) + 36px)}
 #qgRaceMini .rc-lane .rc-bub{left:calc(var(--p,8%) + 20px)} #qgRaceMini .rc-lane.av .rc-bub{left:auto;right:calc(100% - var(--p,8%) + 20px)}
 .rc-lane.av .rc-nm{right:auto;left:14px} #qgRaceMini .rc-lane.av .rc-nm{right:auto;left:8px}
 .rc-c b{margin-right:9px} .rc-c .rc-st{margin-left:0;display:inline-block} .rc-c p.rc-say{margin-left:0} 

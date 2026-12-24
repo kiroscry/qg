@@ -10700,6 +10700,8 @@ function qtFlatArt(T,o){
 
 /* la version animée : un seul canvas, seulement la bande qui bouge. Sans carte graphique : 18 images/s et 1 point par pixel */
 let qtVivKey='', qtGwT=0;
+/* un seul rythme pour la mer et la course : elles se redessinent sur la même image, donc une fois au lieu de deux */
+window.QG_tic=t=>Math.floor(t/(qtLite()?(document.querySelector('.rc-lane')?72:52):32));
 function qtViv(T){
   const flat=!!QT_FLAT[T.m], root=document.documentElement, key=flat?[T.m,T.a,T.b,T.d].join():''; root.classList.toggle('qt-viv',flat); root.classList.toggle('qt-anim',flat||T.m==='mer'); if(key===qtVivKey) return; qtVivKey=key;
   const old=document.getElementById('qtViv'); if(old) old.remove(); if(!flat) return; root.style.setProperty('--qt-imgb','url("data:image/svg+xml,'+encodeURIComponent(qtFlatArt(T,{ciel:1})).replace(/'/g,'%27')+'")');
@@ -10707,7 +10709,7 @@ function qtViv(T){
   const taille=()=>{ w=innerWidth; h=bg.offsetHeight||innerHeight; const z=Math.max(w/1600,h/1000), r=lite?1:Math.min(2,devicePixelRatio||1), top=Math.round(h-1000*z*(1-ya)), H=Math.ceil(1000*z*(yb-ya)); k=z*r; x0=(1600-w/z)/2; y0=ya*1000; c.width=Math.round(w*r); c.height=Math.round(H*r); c.style.cssText='position:absolute;left:0;top:'+top+'px;width:'+w+'px;height:'+H+'px'; };
   const draw=t=>{ if(!c.isConnected) return; if(innerWidth!==w || (bg.offsetHeight||innerHeight)!==h) taille(); let q=(t-qtGwT)/15000; if(q>1){ qtGwT=t+30000+Math.random()*35000; q=0; }
     g.setTransform(k,0,0,k,-x0*k,-y0*k); g.clearRect(x0,y0,w/k*4,1000); for(const [p,f,op,tr] of qtFlat(T,t/1000,{mer:1,vague:calme?0:Math.max(0,q),vis:[x0,1600-x0]})){ const P=new Path2D(p); g.globalAlpha=op; if(f){ g.fillStyle=f; g.fill(P); } if(tr){ g.strokeStyle=tr[0]; g.lineWidth=tr[1]; g.lineJoin='round'; g.stroke(P); } } };
-  let last=0; const pas=t=>{ if(!c.isConnected) return; if(t-last>=(lite?52:30)){ last=t; draw(t); } if(calme) return; if(document.hidden) setTimeout(()=>requestAnimationFrame(pas),1000); else requestAnimationFrame(pas); }; taille(); draw(performance.now()); requestAnimationFrame(pas);
+  let last=0; const pas=t=>{ if(!c.isConnected) return; const s=QG_tic(t); if(s!==last){ last=s; draw(t); } if(calme) return; if(document.hidden) setTimeout(()=>requestAnimationFrame(pas),1000); else requestAnimationFrame(pas); }; taille(); draw(performance.now()); requestAnimationFrame(pas);
 }
 { const _a=qtArt; qtArt=function(T,W,H){ return QT_FLAT[T.m]?qtFlatArt(T,{ciel:1,mer:1,vague:T.v?.55:0}):_a.apply(this,arguments); }; }
 { const _q=qtApply; qtApply=function(T0){ _q.apply(this,arguments); const T=T0||qtGet(); try{ document.documentElement.style.setProperty('--qt-d',T.d); document.documentElement.style.setProperty('--qt-b',T.b); qtViv(T); const r=document.documentElement; ls.set('qg.gate',{c:r.style.cssText.replace(/--qt-imgb:\s*url\("[^"]*"\);?/,''),on:r.classList.contains('qt-on')}); }catch(e){ console.warn('vague',e); } }; }
