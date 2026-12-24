@@ -1914,8 +1914,17 @@ function raceOpen(){
 }
 addEventListener('keydown', e => { if(e.key === 'Escape' && document.getElementById('qgRace')){ e.stopImmediatePropagation(); raceClose(); raceTick(); } }, true);
 /* la ligne de crête du coureur k : x de 0 à 100, y en % de la hauteur du couloir */
-const crete = (x, k) => 56 + 13 * Math.sin(x * .052 + k * 2.1 + .6) + 4.5 * Math.sin(x * .121 + k * 3.3);
-const creteD = k => { let p = ''; for(let x = 0; x <= 100; x += 2) p += (x ? 'L' : 'M') + x + ' ' + crete(x, k).toFixed(1); return p; };
+const crete = (x, k, t = 0) => 49 + 18 * Math.sin(x * .11 + k * 2.1 + .6 - t * .55) + 7 * Math.sin(x * .21 + k * 3.3 + t * .4);
+const creteD = (k, t) => { let p = ''; for(let x = 0; x <= 100; x += 2) p += (x ? 'L' : 'M') + x + ' ' + crete(x, k, t).toFixed(1); return p; };
+/* les crêtes ondulent doucement et les coureurs montent et descendent avec : 20 images/s, rien quand la page est cachée */
+let creteOn = false, creteT = 0;
+function creteGo(){
+  if(creteOn) return; creteOn = true; const calme = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const pas = n => { const L = document.querySelectorAll('.rc-lane'); if(!L.length){ creteOn = false; return; }
+    if(n - creteT >= 48){ creteT = n; const t = calme ? 0 : n / 1000; L.forEach(el => { const k = +el.dataset.k, d = creteD(k, t), s = el.querySelectorAll('path'); s[0].setAttribute('d', d + 'V260H0z'); s[1].setAttribute('d', d); s[2].setAttribute('d', d); if(el.dataset.px) el.style.setProperty('--y', crete(+el.dataset.px, k, t).toFixed(1) + '%'); }); }
+    if(document.hidden || calme) setTimeout(() => requestAnimationFrame(pas), 1000); else requestAnimationFrame(pas); };
+  requestAnimationFrame(pas);
+}
 function raceDraw(d, race, L, i){
   const q = s => d.querySelector(s), now = Date.now(), put = (k, v) => { if(RC.html[k] !== v && q(k)){ RC.html[k] = v; q(k).innerHTML = v; } };
   put('#rcT', 'Partie il y a ' + clk((now - race.t0) / 1000));
@@ -1923,7 +1932,7 @@ function raceDraw(d, race, L, i){
   // les couloirs gardent leur place : on ne les recrée que si les coureurs changent
   put('#rcL', by.map((x, k) => '<div class="rc-lane" data-k="' + k + '" style="--c:' + x.v.col + ';--k:' + k + ';--n:' + by.length + '"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="rl-f" d="' + creteD(k) + 'V260H0z"/><path class="rl-l" d="' + creteD(k) + '"/></svg><div class="rc-tr"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="' + creteD(k) + '"/></svg></div><span class="rc-nm">' + escH(x.r.name) + (x.mine ? ' (toi)' : '') + '</span><div class="rc-bub"></div><div class="rc-run"><div class="rc-av">' + avOf(x.r) + '<span class="rc-fx"></span></div></div></div>').join(''));
   by.forEach((x, k) => { const el = q('[data-k="' + k + '"]'), go = x.v.st === 'run', m = msgOf(x.r, race), fx = go ? clk(x.d) : x.v.st === 'stop' ? 'Arrêté' : x.v.st === 'off' ? 'Hors ligne' : 'En pause', px = 84 - 70 * (top - x.d) / span, bub = m && now - m.at < 5 * 60e3 ? m.x : '';
-    el.classList.toggle('stop', !go); el.style.setProperty('--p', px.toFixed(1) + '%'); el.style.setProperty('--y', crete(px, k).toFixed(1) + '%'); el.classList.toggle('av', px > 50);
+    el.classList.toggle('stop', !go); el.style.setProperty('--p', px.toFixed(1) + '%'); el.dataset.px = px.toFixed(1); creteGo(); el.classList.toggle('av', px > 50);
     const f = el.querySelector('.rc-fx'), b = el.querySelector('.rc-bub'); if(f.textContent !== fx) f.textContent = fx; if(b.textContent !== bub) b.textContent = bub; });
   q('.rc-track').classList.toggle('go', L.some(x => x.v.st === 'run'));
   const host = LG.rows.find(r => r.owner === race.h), old = host && host.owner !== LG.me.owner && !(host.ville && host.ville.b);
