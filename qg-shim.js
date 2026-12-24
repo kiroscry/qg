@@ -1727,6 +1727,7 @@ function lgBtn(){
   b.innerHTML = '🏆 <b>' + (r || '–') + '<sup>' + (r === 1 ? 'er' : 'e') + '</sup></b><small>sur ' + L.length + '</small>' + (n ? '<em class="lg-dot">' + n + '</em>' : '');
   b.style.setProperty('--lg', D[2]);
   try{ lgCard(); }catch(e){}
+  hubLive();
 }
 function seasonLeft(){ const d = new Date(), end = new Date(d); end.setDate(d.getDate() + (7 - (d.getDay() + 6) % 7)); end.setHours(0, 0, 0, 0); const ms = end - d, h = Math.floor(ms / 3600e3); return h >= 24 ? Math.floor(h / 24) + ' j ' + (h % 24) + ' h' : h + ' h ' + Math.floor(ms % 3600e3 / 60e3) + ' min'; }
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -2092,7 +2093,7 @@ function routeHash(){
   else if(h === '#vocaux') setTimeout(() => voOpen(), 800); else return;
   history.replaceState(null, '', location.pathname + '#jour');
 }
-/* ---------- ACCUEIL : la porte d'entrée (QG, classement, défis, fil, live, semaine, notes, trophées) ---------- */
+/* ---------- ACCUEIL : la porte d'entrée (allégé par Louis le 24/12 ; le reste est dans « Toutes les actions ») ---------- */
 const TROPH = [['night','🦉','Couche-tard','Bosser après minuit'],['early','🐓','Lève-tôt','Bosser avant 7 h'],['mar','🏃','Marathon','4 h d\'affilée'],['b6','🦍','Monstre','6 h dans la journée'],['b10','🤖','Machine','10 h dans la journée'],['w30','🚀','Semaine de fou','30 h dans la semaine'],['sun','😱','Panique du dimanche','Bosser dimanche après 21 h'],['fri','🍻','Vendredi studieux','Bosser vendredi après 20 h'],['sat','🥐','Samedi matin','Bosser samedi avant 10 h'],['cb','🧟','Revenant','Revenir après 3 jours sans rien'],['hol','🎄','Jour de fête','Bosser un jour férié de fin d\'année'],['tk10','🧹','Nettoyeur','10 tâches finies en un jour']];
 function trophCount(){ const got = lsGet('qg.troph', {}), n = {}; Object.keys(got).forEach(k => { const c = k.split(':')[0]; n[c] = (n[c] || 0) + 1; }); return n; }
 function trophSheet(){ const n = trophCount();
@@ -2101,49 +2102,40 @@ function liveSheet(){ const me = LG.me, L = LG.rows.filter(r => (!me || r.owner 
   sheet('<h3>🔴 En live</h3>' + (L.length ? '<p>Touche quelqu\'un pour bosser avec.</p>' + L.map(r => '<button class="lg-opt" data-o="' + r.owner + '">' + avOf(r) + ' ' + escH(r.name) + '<small>' + doing(r) + '</small></button>').join('') : '<p>Personne ne bosse en ce moment. Lance ton chrono : tes potes seront prévenus 😈</p>') + '<button class="lg-cancel">Fermer</button>',
     d => { d.querySelector('.lg-cancel').onclick = () => d.remove(); d.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { d.remove(); hubClose(); joinSheet(b.dataset.o); }); }); }
 function hubClose(){ const h = document.getElementById('qgHub'); if(h){ h.classList.add('out'); setTimeout(() => h.remove(), 220); } }
+const liveKey = () => LG.rows.filter(r => (!LG.me || r.owner !== LG.me.owner) && isOn(r)).map(r => r.owner).sort().join();
 function hubDraw(){
   const h = document.getElementById('qgHub'); if(!h) return;
   const me = LG.me, L = allRows(), i = me ? L.findIndex(r => r.owner === me.owner) : -1, D = me ? DIVS[me.division] || DIVS[0] : DIVS[0];
-  const lives = LG.rows.filter(r => (!me || r.owner !== me.owner) && isOn(r)), pin = pendingIn(), act = me ? LG.chs.filter(c => c.status === 'active' && (c.a === me.owner || c.b === me.owner)).length : 0, nf = unseen();
+  hubLive.k = liveKey(); const lives = LG.rows.filter(r => (!me || r.owner !== me.owner) && isOn(r));
   const W = window.QG_weekWork && QG_weekWork(), ws = me ? weekOf(me) : (W ? W.tot : 0), g = me && me.goal_h || 0, pct = g ? Math.min(100, Math.round(ws / (g * 3600) * 100)) : 0;
   const days = (window.QG_dayWork && QG_dayWork(60)) || {}; let streak = 0; for(let k = 0; k < 60; k++){ const d = new Date(); d.setDate(d.getDate() - k); const v = days[ymdL(d)] || 0; if(v >= 7200) streak++; else if(k > 0) break; }
-  const tc = trophCount(), tn = TROPH.filter(t => tc[t[0]]).length, notesOn = !window.QG_P || (QG_P.modules && QG_P.modules.notes2);
+  const tc = trophCount(), tn = TROPH.filter(t => tc[t[0]]).length;
   const nm = (window.QG_P && QG_P.name) || LG.myName || 'toi', hr = new Date().getHours();
   h.innerHTML = '<div class="hb-in"><div class="hb-top"><div class="hb-hi"><button class="hb-av" id="hbAv" aria-label="Changer mon avatar">' + avMine() + '<u><svg viewBox="0 0 24 24"><path d="M4 20l1-4.5L16.5 4l3.5 3.5L8.5 19z"/></svg></u></button><div><small>' + (hr < 6 ? 'Encore debout' : hr < 12 ? 'Bonjour' : hr < 18 ? 'Salut' : 'Bonsoir') + '</small><h1>' + escH(nm) + '</h1></div></div><button class="hb-x" id="hbX" aria-label="Fermer">✕</button></div>'
     + '<button class="hb-qg" data-go="qg"><span class="hb-i"><svg viewBox="0 0 24 24"><path d="M3.5 10.5 12 4l8.5 6.5V20h-6v-6h-5v6h-6z"/></svg></span><div><b>Mon QG</b><small>Ta journée, tes tâches, ton chrono</small></div><em>›</em></button>'
     + '<div class="hb-grid">'
-    + '<button class="hb-t" data-go="lg" style="--t:' + D[2] + '"><span class="hb-i"><svg viewBox="0 0 24 24"><path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H4v1.5A3.5 3.5 0 0 0 7.3 11M17 6h3v1.5a3.5 3.5 0 0 1-3.3 3.5M12 15v4M8 20h8"/></svg></span><b>Classement</b><small>' + (i >= 0 ? (i + 1) + (i ? 'e' : 'er') + ' sur ' + L.length : 'Lance un chrono pour entrer') + '</small></button>'
-    + '<button class="hb-t" data-go="defis"><span class="hb-i"><svg viewBox="0 0 24 24"><path d="M4 4l11 11M20 4 9 15M13 17l4-4M7 13l4 4M16 16l4 4M8 16l-4 4"/></svg></span><b>Défis</b><small>' + (pin ? pin + ' en attente !' : act ? act + ' en cours' : 'Défie un pote') + '</small>' + (pin ? '<em class="hb-dot">' + pin + '</em>' : '') + '</button>'
-    + '<button class="hb-t" data-go="fil"><span class="hb-i"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l9 5V5L7 10zM19 9.5a4 4 0 0 1 0 5M8 14.5V19h3v-3"/></svg></span><b>Fil</b><small>' + (nf ? nf + ' nouveau' + (nf > 1 ? 'x' : '') : 'Ce que font tes potes') + '</small>' + (nf ? '<em class="hb-dot">' + nf + '</em>' : '') + '</button>'
-    + '<button class="hb-t" data-go="live"><span class="hb-i"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/><path d="M7.5 7.5a6.4 6.4 0 0 0 0 9M16.5 7.5a6.4 6.4 0 0 1 0 9M4.8 4.8a10.2 10.2 0 0 0 0 14.4M19.2 4.8a10.2 10.2 0 0 1 0 14.4"/></svg></span><b>En live</b><small>' + (lives.length ? lives.slice(0, 2).map(r => escH(r.name)).join(', ') + (lives.length > 2 ? '…' : '') + ' bosse' + (lives.length > 1 ? 'nt' : '') : 'Personne pour l\'instant') + '</small></button>'
+    + '<button class="hb-t' + (lives.length ? '' : ' hb-wide') + '" data-go="lg" style="--t:' + D[2] + '"><span class="hb-i"><svg viewBox="0 0 24 24"><path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H4v1.5A3.5 3.5 0 0 0 7.3 11M17 6h3v1.5a3.5 3.5 0 0 1-3.3 3.5M12 15v4M8 20h8"/></svg></span><b>Classement</b><small>' + (i >= 0 ? (i + 1) + (i ? 'e' : 'er') + ' sur ' + L.length : 'Lance un chrono pour entrer') + '</small></button>'
+    + (lives.length ? '<button class="hb-t" data-go="live"><span class="hb-i"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/><path d="M7.5 7.5a6.4 6.4 0 0 0 0 9M16.5 7.5a6.4 6.4 0 0 1 0 9M4.8 4.8a10.2 10.2 0 0 0 0 14.4M19.2 4.8a10.2 10.2 0 0 1 0 14.4"/></svg></span><b>En live</b><small>' + lives.slice(0, 2).map(r => escH(r.name)).join(', ') + (lives.length > 2 ? '…' : '') + ' bosse' + (lives.length > 1 ? 'nt' : '') + '</small></button>' : '')
     + '<button class="hb-t hb-wide" data-go="week"><span class="hb-i"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/></svg></span><b>Ma semaine</b><small>' + fhL(ws) + (g ? ' / ' + g + ' h' : '') + ' · série 🔥 ' + streak + ' j</small>' + (g ? '<i class="hb-bar"><s style="width:' + pct + '%"></s></i>' : '<small class="hb-hint">Touche pour fixer ton objectif</small>') + '</button>'
     + '<button class="hb-t hb-wide" data-go="colors"><span class="hb-i"><svg viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.6 0 2-1 1.6-2.2-.5-1.5.4-2.8 2-2.8h1.9a3 3 0 0 0 3-3C20.5 7.2 16.7 3.5 12 3.5zM8 10.5v.01M12 8v.01M16 10.5v.01"/></svg></span><b>Fond et couleurs</b><small>15 fonds, et tes propres couleurs</small></button>'
-    + '<button class="hb-t" data-go="notes"><span class="hb-i"><svg viewBox="0 0 24 24"><path d="M4 20h16M7 20v-7M12 20V5M17 20v-10"/></svg></span><b>Notes</b><small>' + (notesOn ? 'Tes moyennes' : 'Bientôt : tes notes et coefs') + '</small></button>'
     + '<button class="hb-t" data-go="villes"><span class="hb-i"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 20V9h6v11M11 20V4h8v16M8 12.5v.01M8 16v.01M14 8h2M14 12h2M14 16h2"/></svg></span><b>Les villes</b><small>' + (TR.filter(t => me && t.b === me.owner && t.status === 'pending').length ? '📦 Troc reçu !' : 'Visite et troque') + '</small>' + (TR.filter(t => me && t.b === me.owner && t.status === 'pending').length ? '<em class="hb-dot">!</em>' : '') + '</button>'
-    + (() => { const ex = examsNext()[0]; return '<button class="hb-t" data-go="exams"><span class="hb-i"><svg viewBox="0 0 24 24"><path d="M6 4h12M6 20h12M7.5 4c0 5 9 6 9 16M16.5 4c0 5-9 6-9 16"/></svg></span><b>' + (ex ? jTxt(jOf(ex.date)) : 'Compte à rebours') + '</b><small>' + (ex ? escH(ex.title) : 'Tes prochains exams') + '</small></button>'; })()
-    + '<button class="hb-t" data-go="voices"><span class="hb-i"><svg viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 12a6.5 6.5 0 0 0 13 0M12 18.5V21"/></svg></span><b>Vocaux</b><small>' + (voUnheard() ? voUnheard() + ' à écouter' : 'Chambre en audio') + '</small>' + (voUnheard() ? '<em class="hb-dot">' + voUnheard() + '</em>' : '') + '</button>'
     + '<button class="hb-t" data-go="records"><span class="hb-i"><svg viewBox="0 0 24 24"><circle cx="12" cy="15" r="5.5"/><path d="M8.5 10.5 6 3.5h12l-2.5 7M12 13v4"/></svg></span><b>Mes records</b><small>' + (avTier(me) ? avTier(me)[1] + ' ' + avTier(me)[2] : 'Journée, semaine, série') + '</small></button>'
     + '<button class="hb-t" data-go="widget"><span class="hb-i"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></svg></span><b>Widget</b><small>Ton chrono sur l\'écran d\'accueil</small></button>'
-    + '<button class="hb-t" data-go="classe"><span class="hb-i"><svg viewBox="0 0 24 24"><path d="M2.5 9.5 12 5l9.5 4.5L12 14zM6.5 11.5V16c3 2.5 8 2.5 11 0v-4.5M21 10v5"/></svg></span><b>Ma classe</b><small>' + (me && me.classe ? escH(me.classe) : 'Compare tes moyennes') + '</small></button>'
     + '<button class="hb-t" data-go="troph"><span class="hb-i"><svg viewBox="0 0 24 24"><circle cx="12" cy="15" r="5.5"/><path d="M8.5 10.5 6 3.5h12l-2.5 7M12 13v4"/></svg></span><b>Trophées</b><small>' + tn + ' / ' + TROPH.length + ' débloqués</small></button>'
     + '<button class="hb-t hb-wide" data-go="claude"><span class="hb-i"><svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M15 7l5 5-5 5"/></svg></span><b>Relier mon Claude</b><small>Ajoute tes tâches et pose tes questions au QG directement depuis Claude</small></button>'
     + '</div></div>';
   h.querySelector('#hbX').onclick = hubClose; h.querySelector('#hbAv').onclick = () => avatarOpen();
   h.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const k = b.dataset.go;
     if(k === 'qg') return hubClose();
-    if(k === 'lg' || k === 'defis' || k === 'fil'){ hubClose(); return lgOpen(k === 'lg' ? 'all' : k); }
+    if(k === 'lg'){ hubClose(); return lgOpen('all'); }
     if(k === 'colors'){ hubClose(); return window.QG_colors && QG_colors(); }
     if(k === 'live') return liveSheet();
     if(k === 'week') return goalSet();
     if(k === 'troph') return trophSheet();
     if(k === 'claude') return claudeLink();
     if(k === 'villes'){ hubClose(); return villesOpen(); }
-    if(k === 'classe') return classeOpen();
-    if(k === 'exams') return examsOpen();
-    if(k === 'voices') return voOpen();
     if(k === 'records') return recordsOpen();
     if(k === 'widget') return widgetOpen();
-    if(k === 'notes'){ if(window.QG_P){ hubClose(); return notesOpen(); } hubClose(); const s = [...document.querySelectorAll('nav button, .tabbar button, button')].find(x => /^\s*Stats\s*$/.test(x.textContent || '')); if(s) s.click(); }
   });
 }
 function hubOpen(){
@@ -2151,6 +2143,8 @@ function hubOpen(){
   const h = document.createElement('div'); h.id = 'qgHub'; document.body.appendChild(h); hubDraw();
 }
 window.QG_hub = hubOpen;
+/* la case « En live » apparaît et disparaît toute seule quand quelqu'un commence ou s'arrête */
+function hubLive(){ if(!document.getElementById('qgHub')) return; const s = liveKey(); if(s !== hubLive.k) hubDraw(); }
 /* 🏠 : retour à l'accueil depuis n'importe quel écran, sans recharger ; le chrono et la course continuent */
 function homeGo(){ raceClose(); if(LG.open) lgClose(); document.querySelectorAll('#qgCity,#qgNotes,.lg-sheet').forEach(e => e.remove()); if(window.QG_mini) QG_mini(); hubOpen(); }
 addEventListener('click', e => { if(e.target.closest && e.target.closest('[data-home]')) homeGo(); });
@@ -2258,7 +2252,7 @@ function lgStart(name){
   setInterval(raceTick, 1000);
   setTimeout(() => { go(); routeHash(); }, 4000);
   const hashGo = /^#(lg|fil|defis|defi=|live=)/.test(location.hash);
-  if(!hashGo){ let n = 0; const t = setInterval(() => { if(++n > 20){ clearInterval(t); return; } if(document.querySelector('#qgOnb,#qgTour,#qgCoach,#qgInst,#qgLogin,#qgPw,#qgGG') || (window.QG_P && !lsGet('qg.tour', false))) return; clearInterval(t); hubOpen(); }, 700); } setInterval(go, 60000); setInterval(() => wgPush().catch(() => {}), 20000); setInterval(() => { try{ lgCard(); }catch(e){} }, 30000);
+  if(!hashGo){ let n = 0; const t = setInterval(() => { if(++n > 20){ clearInterval(t); return; } if(document.querySelector('#qgOnb,#qgTour,#qgCoach,#qgInst,#qgLogin,#qgPw,#qgGG') || (window.QG_P && !lsGet('qg.tour', false))) return; clearInterval(t); hubOpen(); }, 700); } setInterval(go, 60000); setInterval(() => wgPush().catch(() => {}), 20000); setInterval(() => { try{ lgCard(); hubLive(); }catch(e){} }, 30000);
   addEventListener('hashchange', routeHash);
   setTimeout(pitchLoop, 9000);
 }
