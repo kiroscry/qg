@@ -10710,7 +10710,7 @@ function qtViv(T){
   let last=0; const pas=t=>{ if(!c.isConnected) return; if(t-last>=(lite?52:30)){ last=t; draw(t); } if(calme) return; if(document.hidden) setTimeout(()=>requestAnimationFrame(pas),1000); else requestAnimationFrame(pas); }; taille(); draw(performance.now()); requestAnimationFrame(pas);
 }
 { const _a=qtArt; qtArt=function(T,W,H){ return QT_FLAT[T.m]?qtFlatArt(T,{ciel:1,mer:1,vague:T.v?.55:0}):_a.apply(this,arguments); }; }
-{ const _q=qtApply; qtApply=function(T0){ _q.apply(this,arguments); const T=T0||qtGet(); try{ document.documentElement.style.setProperty('--qt-d',T.d); document.documentElement.style.setProperty('--qt-b',T.b); qtViv(T); }catch(e){ console.warn('vague',e); } }; }
+{ const _q=qtApply; qtApply=function(T0){ _q.apply(this,arguments); const T=T0||qtGet(); try{ document.documentElement.style.setProperty('--qt-d',T.d); document.documentElement.style.setProperty('--qt-b',T.b); qtViv(T); const r=document.documentElement; ls.set('qg.gate',{c:r.style.cssText.replace(/--qt-imgb:\s*url\("[^"]*"\);?/,''),on:r.classList.contains('qt-on')}); }catch(e){ console.warn('vague',e); } }; }
 QT_MOTIFS.splice(4,0,['houle','Grande vague'],['abysse','Sous la mer']); QT_MOTIFS.find(m=>m[0]==='mer')[1]='Poissons';
 QT_PRESETS.splice(13,0,['houle','Grande vague',{a:'#0A1836',b:'#2F5F93',d:'#F6E3BD',c:'#F4C978',m:'houle',k:78}],['abysse','Sous la mer',{a:'#0A2E5C',b:'#0A1A3C',d:'#8FD8F2',c:'#86D3F0',m:'abysse',k:78}]);
 qtSig=''; try{ qtApply(); }catch(e){}

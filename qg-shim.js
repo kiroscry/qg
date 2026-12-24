@@ -33,6 +33,7 @@ function monA(){ const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getD
 function enter(s){ if(entered) return; entered = true; try{ sessionStorage.setItem('qg.entered', '1'); }catch(e){} const l = document.getElementById('qgLogin'); if(l) l.remove(); sessionReady(s); }
 async function landing(){
   if(document.getElementById('qgLogin')) return;
+  const g = lsGet('qg.gate', null), H = document.documentElement; if(g && g.c && !H.classList.contains('qt-on')){ H.style.cssText = g.c; H.classList.toggle('qt-on', !!g.on); }
   const d = document.createElement('div'); d.id = 'qgLogin'; document.body.appendChild(d);
   let rows = [];
   try{ const r = await sb.from('qg_league').select('owner,name,division,week,secs,avatar'); rows = r.data || []; }catch(e){}
