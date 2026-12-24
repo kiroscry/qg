@@ -43,7 +43,7 @@ async function landing(){
   if(me) people.sort((a, b) => (b.owner === me.id) - (a.owner === me.id));
   const rank = rows.map(r => ({ ...r, s: r.week === w ? r.secs : 0 })).sort((a, b) => b.s - a.s || a.name.localeCompare(b.name));
   d.innerHTML = '<div class="qgl-box qgl-wide"><h1>Le QG</h1><p>Qui es-tu ?</p><div class="qgl-profs">'
-    + people.map((p, i) => '<button class="qgl-prof' + (me && p.owner === me.id ? ' qgl-me' : '') + '" data-i="' + i + '"><span>' + (((rows.find(r => r.owner === p.owner) || {}).avatar) ? escH(rows.find(r => r.owner === p.owner).avatar) : escH((p.name || '?')[0].toUpperCase())) + '</span>' + escH(p.name || p.email) + (me && p.owner === me.id ? '<em>▶ Entrer</em>' : '') + '</button>').join('')
+    + people.map((p, i) => '<button class="qgl-prof' + (me && p.owner === me.id ? ' qgl-me' : '') + '" data-i="' + i + '"><span>' + (phOf(p.owner) ? phImg(p.owner) : ((rows.find(r => r.owner === p.owner) || {}).avatar) ? escH(rows.find(r => r.owner === p.owner).avatar) : escH((p.name || '?')[0].toUpperCase())) + '</span>' + escH(p.name || p.email) + (me && p.owner === me.id ? '<em>▶ Entrer</em>' : '') + '</button>').join('')
     + '<button class="qgl-prof qgl-new" id="qglNew"><span>+</span>Nouveau profil</button></div>'
     + '<div id="qglForm" hidden></div>'
     + (rank.length ? '<div class="qgl-rank"><h3>🏆 Classement de la semaine</h3>' + '<div class="qgl-podwrap">' + podium(rank, me && me.id) + '</div>' + rank.map((r, i) => '<div class="qgl-rr' + (me && r.owner === me.id ? ' me' : '') + '"><b>' + (i + 1) + '</b><span>' + escH(r.name) + ' <small>' + (DIVS0[r.division] || DIVS0[0])[1] + '</small></span><em>' + fhA(r.s) + '</em></div>').join('') + '</div>' : '')
@@ -939,6 +939,89 @@ async function classeOpen(){
 window.QG_classe = classeOpen;
 async function moyPush(tree){ try{ if(!LG.me || !LG.me.share_moy) return; const v = nVal(tree); await sb.from('qg_league').update({ moy: v == null ? null : Math.round(v * 100) / 100 }).eq('owner', await uid()); }catch(e){} }
 
+/* ---------- AVATAR : emoji ou photo ---------- */
+/* les photos sont dans qg_photos (lisible seulement connecté) ; chaque appareil garde une copie et ne retélécharge que celles qui ont changé */
+const PH_K = 'u:photos', PH_RE = /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/;
+let phC = lsGet(PH_K, {}) || {}, phBusy = null;
+const phOf = o => { const p = o && phC[o]; return p && PH_RE.test(p.img || '') ? p.img : ''; };
+const phV = o => (phC[o] || {}).v || 0;
+const phImg = o => { const s = phOf(o); return s ? '<img class="av-ph" src="' + s + '" alt="" draggable="false">' : ''; };
+const phSave = () => { lsSet(PH_K, phC); };
+function phLoad(){
+  return phBusy = phBusy || (async () => { try{
+    const r = await sb.from('qg_photos').select('owner,v'); if(r.error || !r.data) return;
+    const want = r.data.filter(x => phV(x.owner) !== +x.v).map(x => x.owner), gone = Object.keys(phC).filter(o => !r.data.some(x => x.owner === o));
+    if(!want.length && !gone.length) return;
+    if(want.length){ const q = await sb.from('qg_photos').select('owner,v,img').in('owner', want); if(q.error || !q.data) return; q.data.forEach(x => { phC[x.owner] = { v: +x.v, img: x.img }; }); }
+    gone.forEach(o => delete phC[o]); phSave(); avRedraw();
+  }catch(e){ console.warn('photos', e.message || e); } finally{ phBusy = null; } })();
+}
+function avRedraw(){ try{ lgBtn(); if(LG.open) lgDraw(); hubDraw(); lgCard(); }catch(e){ console.warn('avatar', e.message || e); } }
+const avId = () => (LG.me && LG.me.owner) || (curSession && curSession.user && curSession.user.id) || '';
+const avEmo = () => (LG.me && LG.me.avatar) || (window.QG_P && QG_P.avatar) || '';
+const avMine = () => phImg(avId()) || (avEmo() ? '<span class="lg-emo">' + escH(avEmo()) + '</span>' : escH(((window.QG_P && QG_P.name) || LG.myName || '?')[0].toUpperCase()));
+async function avSetPhoto(img){
+  const u = await uid();
+  if(img){ const v = Date.now(), { error } = await sb.from('qg_photos').upsert({ owner: u, v, img }); if(error) throw error; phC[u] = { v, img }; }
+  else { const { error } = await sb.from('qg_photos').delete().eq('owner', u); if(error) throw error; delete phC[u]; }
+  phSave();
+}
+async function avSetEmoji(e){
+  const u = await uid(); if(!LG.me) await lgSync();
+  const { error } = await sb.from('qg_league').update({ avatar: e }).eq('owner', u); if(error) throw error;
+  if(LG.me) LG.me.avatar = e; const r = LG.rows.find(x => x.owner === u); if(r) r.avatar = e;
+  if(phOf(u)) await avSetPhoto('');
+  if(window.QG_P && QG_P.raw){ QG_P.avatar = e; QG_P.raw.avatar = e; await setDoc('meta/profile', QG_P.raw); }
+}
+const avOne = t => { t = String(t || '').trim(); if(!t) return ''; const L = window.Intl && Intl.Segmenter ? [...new Intl.Segmenter('fr', { granularity: 'grapheme' }).segment(t)].map(x => x.segment) : [...t]; return L.reverse().find(x => /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(x)) || ''; };
+function avatarOpen(after){
+  const fail = e => lgToast(navigator.onLine === false ? 'Pas de connexion : ton avatar n\'a pas changé' : 'Pas enregistré : ' + (e && e.message || 'réessaie'));
+  const ok = t => { lgToast(t); avRedraw(); if(after) after(); };
+  sheet('<h3>Ton avatar</h3><p>C\'est ce que tes potes voient dans le classement, la course et les villes.</p><div class="av-now">' + avMine() + '</div>'
+    + '<input type="file" accept="image/*" id="avF" hidden><button class="lg-opt av-pick" id="avP">' + (phOf(avId()) ? 'Changer la photo' : 'Choisir une photo') + '</button>'
+    + (phOf(avId()) ? '<button class="lg-opt av-pick" id="avX">Enlever la photo</button>' : '')
+    + '<p class="av-or">ou un emoji</p><div class="qo-av">' + AVATARS.map(a => '<button data-e="' + a + '"' + (!phOf(avId()) && avEmo() === a ? ' class="on"' : '') + '>' + a + '</button>').join('') + '</div>'
+    + '<input class="av-in" id="avI" placeholder="Un autre emoji : tape-le ici" aria-label="Un autre emoji" autocomplete="off"><button class="lg-cancel">Fermer</button>', d => {
+    const q = s => d.querySelector(s), run = async (f, t) => { if(d.dataset.busy) return; d.dataset.busy = '1'; try{ await f(); d.remove(); ok(t); }catch(e){ delete d.dataset.busy; fail(e); } };
+    q('.lg-cancel').onclick = () => d.remove();
+    q('#avP').onclick = () => q('#avF').click();
+    q('#avF').onchange = e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if(f) avCrop(f, img => run(() => avSetPhoto(img), 'Photo enregistrée')); };
+    if(q('#avX')) q('#avX').onclick = () => run(() => avSetPhoto(''), 'Photo enlevée');
+    d.querySelectorAll('[data-e]').forEach(b => b.onclick = () => run(() => avSetEmoji(b.dataset.e), 'Avatar enregistré'));
+    q('#avI').oninput = e => { const x = avOne(e.target.value); if(x && !e.isComposing) run(() => avSetEmoji(x), 'Avatar enregistré'); };
+  });
+}
+window.QG_avatar = avatarOpen;
+/* recadrage : on glisse la photo, on zoome (curseur, molette ou deux doigts) */
+function avCrop(file, done){
+  const url = URL.createObjectURL(file), im = new Image();
+  im.onerror = () => { URL.revokeObjectURL(url); lgToast('Cette image ne s\'ouvre pas ici. Essaie en JPG ou PNG.'); };
+  im.onload = () => {
+    const W = im.naturalWidth, H = im.naturalHeight, S = 260; if(!W || !H) return im.onerror();
+    const base = S / Math.min(W, H); let z = 1, x = (S - W * base) / 2, y = (S - H * base) / 2;
+    sheet('<h3>Cadre ta photo</h3><p>Glisse pour la placer, zoome si besoin.</p><div class="av-crop"><canvas width="' + S * 2 + '" height="' + S * 2 + '"></canvas></div><input type="range" class="av-z" min="1" max="4" step="0.01" value="1" aria-label="Zoom"><button class="lg-opt av-pick av-ok">Enregistrer</button><button class="lg-cancel">Annuler</button>', d => {
+      const cv = d.querySelector('canvas'), c = cv.getContext('2d'), rg = d.querySelector('.av-z'), P = new Map(); let gap = 0;
+      const paint = (ctx, k) => { ctx.imageSmoothingQuality = 'high'; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, S * k, S * k); ctx.drawImage(im, x * k, y * k, W * base * z * k, H * base * z * k); };
+      const fix = () => { x = Math.min(0, Math.max(S - W * base * z, x)); y = Math.min(0, Math.max(S - H * base * z, y)); paint(c, 2); };
+      const zoom = (n, cx = S / 2, cy = S / 2) => { n = Math.min(4, Math.max(1, n)); x = cx - (cx - x) * n / z; y = cy - (cy - y) * n / z; z = n; rg.value = z; fix(); };
+      const at = e => { const r = cv.getBoundingClientRect(), k = S / r.width; return [(e.clientX - r.left) * k, (e.clientY - r.top) * k]; };
+      const dist = () => { const [a, b] = [...P.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+      cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); P.set(e.pointerId, at(e)); if(P.size === 2) gap = dist(); };
+      cv.onpointermove = e => { const o = P.get(e.pointerId); if(!o) return; const n = at(e); P.set(e.pointerId, n);
+        if(P.size === 1){ x += n[0] - o[0]; y += n[1] - o[1]; fix(); }
+        else if(P.size === 2){ const g = dist(), [a, b] = [...P.values()]; if(gap) zoom(z * g / gap, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); gap = g; } };
+      cv.onpointerup = cv.onpointercancel = e => { P.delete(e.pointerId); gap = 0; };
+      cv.addEventListener('wheel', e => { e.preventDefault(); const p = at(e); zoom(z * Math.exp(-e.deltaY / 300), p[0], p[1]); }, { passive: false });
+      rg.oninput = () => zoom(+rg.value);
+      const bye = () => { d.remove(); URL.revokeObjectURL(url); };
+      d.onclick = e => { if(e.target === d) bye(); };
+      d.querySelector('.lg-cancel').onclick = bye;
+      d.querySelector('.av-ok').onclick = () => { const o = document.createElement('canvas'); o.width = o.height = 192; paint(o.getContext('2d'), 192 / S); const img = o.toDataURL('image/jpeg', .84); bye(); done(img); };
+      fix();
+    });
+  };
+  im.src = url;
+}
 /* ---------- EXTRAS : paris, mois, pires, records, compte à rebours, widget, avatar, vocaux ---------- */
 const mondayOf = (d = new Date()) => { const x = new Date(d); x.setHours(12, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return ymdL(x); };
 const addD = (ymd, n) => { const x = new Date(ymd + 'T12:00:00'); x.setDate(x.getDate() + n); return ymdL(x); };
@@ -1229,7 +1312,7 @@ function onboarding(prev, done, only){
   const card = (key, val, ic, t, sub, on) => '<button class="qo-card' + (on ? ' on' : '') + '" data-' + key + '="' + val + '"><span class="qo-ic">' + ic + '</span><span><b>' + t + '</b><small>' + sub + '</small></span></button>';
   const S = {
     hello: () => '<div class="qo-big">👋</div><h2>Bienvenue sur le QG !</h2><p>Ton espace pour t\'organiser et bosser, rien qu\'à toi.</p><ul class="qo-list"><li>✅ Tes tâches et ta journée au même endroit</li><li>⏱️ Un chrono pour voir combien tu bosses vraiment</li><li>🏆 Une ligue avec tes potes pour te motiver</li></ul><p class="qo-hint">On le règle ensemble en 2 minutes. Tu pourras tout changer après.</p>',
-    name: () => '<h2>Comment tu t\'appelles ?</h2><p>C\'est ce que verront les autres dans le classement.</p><input id="qoName" placeholder="Ton prénom" value="' + escH(st.name) + '" autocomplete="given-name"><p class="qo-sub">T\'es…</p><div class="qo-chips qo-sx">' + SEXES.map(([k, t]) => '<button class="qo-c' + (st.sexe === k ? ' on' : '') + '" data-sx="' + k + '">' + t + '</button>').join('') + '</div><p class="qo-hint" style="margin-top:4px">Pour que les notifs te chambrent au bon genre.</p><p class="qo-sub">Choisis ton avatar</p><div class="qo-av">' + AVATARS.map(a => '<button class="' + (st.avatar === a ? 'on' : '') + '" data-av="' + a + '">' + a + '</button>').join('') + '</div>',
+    name: () => '<h2>Comment tu t\'appelles ?</h2><p>C\'est ce que verront les autres dans le classement.</p><input id="qoName" placeholder="Ton prénom" value="' + escH(st.name) + '" autocomplete="given-name"><p class="qo-sub">T\'es…</p><div class="qo-chips qo-sx">' + SEXES.map(([k, t]) => '<button class="qo-c' + (st.sexe === k ? ' on' : '') + '" data-sx="' + k + '">' + t + '</button>').join('') + '</div><p class="qo-hint" style="margin-top:4px">Pour que les notifs te chambrent au bon genre.</p>' + (prev ? '<button class="qo-c" id="qoAv">Changer mon avatar</button>' : '<p class="qo-sub">Choisis ton avatar</p><div class="qo-av">' + AVATARS.map(a => '<button class="' + (st.avatar === a ? 'on' : '') + '" data-av="' + a + '">' + a + '</button>').join('') + '</div>' + '<p class="qo-hint">Tu pourras mettre une photo juste après, en touchant ton avatar sur l\'accueil.</p>'),
     kind: () => '<h2>Tu fais quoi en ce moment' + (st.name ? ', ' + escH(st.name) : '') + ' ?</h2><p>Touche la case qui te correspond.</p><div class="qo-cards">'
       + card('k','etudes','🎓','Études sup','Fac, école, BTS, prépa…', st.kind === 'etudes') + card('k','lycee','🏫','Lycée','Seconde, première, terminale', st.kind === 'lycee')
       + card('k','travail','💼','Je travaille','Boulot, alternance, freelance', st.kind === 'travail') + card('k','autre','🌱','Autre','Projet perso, recherche d\'emploi…', st.kind === 'autre') + '</div>',
@@ -1281,6 +1364,7 @@ function onboarding(prev, done, only){
       + '<button class="qo-next" id="qoNext">' + (k === 'hello' ? 'C\'est parti →' : last ? (prev ? 'Enregistrer' : 'Entrer dans mon QG ✨') : 'Suivant →') + '</button></div></div>';
     const $q = x => d.querySelector(x), err = t => { $q('#qoErr').textContent = t; };
     d.querySelectorAll('[data-sx]').forEach(b => b.onclick = () => { collect(); st.sexe = b.dataset.sx; draw(); });
+    if($q('#qoAv')) $q('#qoAv').onclick = () => { collect(); avatarOpen(() => { st.avatar = avEmo() || st.avatar; }); };
     d.querySelectorAll('[data-av]').forEach(b => b.onclick = () => { collect(); st.avatar = b.dataset.av; draw(); });
     d.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { st.kind = b.dataset.k; si++; if(ORDER[si] === 'fil' && !FILIERES[st.kind]) si++; draw(); });
     d.querySelectorAll('[data-fil]').forEach(b => b.onclick = () => { st.fil = b.dataset.fil; const F = (FILIERES[st.kind] || []).find(f => f[0] === st.fil); st.dom = F && F[4].length === 1 ? F[4][0] : ''; draw(); });
@@ -1488,6 +1572,7 @@ function startApp(p, session){
   document.title = 'Le QG de ' + name;
   const b = document.body; if(P){ b.classList.add('qgp'); if(!P.modules.ville) b.classList.add('qgp-noville'); if(!P.modules.notes) b.classList.add('qgp-nonotes'); }
   window.QG_EXTRA_ACTIONS = window.QG_EXTRA_ACTIONS || [];
+  QG_EXTRA_ACTIONS.push(['Réglages','📷','Mon avatar (photo ou emoji)', () => avatarOpen()]);
   if(P){ QG_EXTRA_ACTIONS.push(['Réglages','👤','Mon profil (matières, options)', () => onboarding(P.raw, saveProfile)]);
     QG_EXTRA_ACTIONS.push(['Réglages','🎨','Fond et couleurs', () => window.QG_colors()]);
     QG_EXTRA_ACTIONS.push(['Réglages','📅','Mon agenda (Google, Apple)', () => window.QG_calSetup()]);
@@ -1531,7 +1616,7 @@ async function lgLoad(){
   const u = await uid();
   const [r1, r2, r3] = await Promise.all([ sb.from('qg_league').select('*'), sb.from('qg_feed').select('*').order('at', { ascending:false }).limit(60), sb.from('qg_challenges').select('*').order('created_at', { ascending:false }).limit(40) ]);
   if(r1.data){ LG.rows = r1.data; LG.me = r1.data.find(r => r.owner === u) || LG.me; }
-  if(r2.data) LG.feed = r2.data; if(r3.data) LG.chs = r3.data;
+  if(r2.data) LG.feed = r2.data; if(r3.data) LG.chs = r3.data; phLoad();
 }
 /* trophées détectés ici, annoncés à toute la ligue par le serveur */
 function trophies(W, days, sess){
@@ -1571,7 +1656,9 @@ async function lgSync(){
     sess.day = ymdL(new Date()); sess.dayW = todayW; lsSet('qg.sess', sess); }
   const liveSince = W.running && sess ? new Date(sess.start).toISOString() : null;
   const before = allRows(), mineBefore = LG.last;
-  const row = { owner: u, name: LG.myName, week, secs, days, live_since: liveSince, live_subj: W.running && lsGet('qg.showTask', true) ? subj : null, avatar: (window.QG_P && QG_P.avatar) || null };
+  const row = { owner: u, name: LG.myName, week, secs, days, live_since: liveSince, live_subj: W.running && lsGet('qg.showTask', true) ? subj : null };
+  // l'avatar se change dans avatarOpen : ici on ne l'envoie que s'il n'y en a pas encore
+  if(window.QG_P && QG_P.avatar && !(LG.me && LG.me.avatar)) row.avatar = QG_P.avatar;
   if(window.QG_P && QG_P.sexe) row.sexe = QG_P.sexe;
   const vsnap = villeRow(); if(vsnap) row.ville = vsnap;
   if(!W.running) row.live_with = null;
@@ -1637,7 +1724,7 @@ function lgBtn(){
 function seasonLeft(){ const d = new Date(), end = new Date(d); end.setDate(d.getDate() + (7 - (d.getDay() + 6) % 7)); end.setHours(0, 0, 0, 0); const ms = end - d, h = Math.floor(ms / 3600e3); return h >= 24 ? Math.floor(h / 24) + ' j ' + (h % 24) + ' h' : h + ' h ' + Math.floor(ms % 3600e3 / 60e3) + ' min'; }
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 function pushState(){ if(!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) return isIOS && !standalone ? 'ios' : 'no'; return Notification.permission; }
-const avOf = r => (r && r.avatar ? '<span class="lg-emo">' + escH(r.avatar) + '</span>' : escH(((r && r.name) || '?')[0].toUpperCase())) + (typeof avTier === 'function' && avTier(r) ? '<b class="av-lv" title="' + avTier(r)[2] + '">' + avTier(r)[1] + '</b>' : '');
+const avOf = r => (r && phOf(r.owner) ? phImg(r.owner) : r && r.avatar ? '<span class="lg-emo">' + escH(r.avatar) + '</span>' : escH(((r && r.name) || '?')[0].toUpperCase())) + (typeof avTier === 'function' && avTier(r) ? '<b class="av-lv" title="' + avTier(r)[2] + '">' + avTier(r)[1] + '</b>' : '');
 const nameOf = id => (LG.rows.find(r => r.owner === id) || {}).name || '?';
 const ago = t => { const m = Math.round((Date.now() - new Date(t).getTime()) / 60e3); return m < 1 ? 'à l\'instant' : m < 60 ? 'il y a ' + m + ' min' : m < 1440 ? 'il y a ' + Math.floor(m / 60) + ' h' : 'il y a ' + Math.floor(m / 1440) + ' j'; };
 function podium(L, meId){
@@ -1955,7 +2042,7 @@ function lgCard(){
   const lives = LG.rows.filter(r => r.owner !== me.owner && isOn(r)), pin = pendingIn(), act = LG.chs.filter(x => x.status === 'active' && (x.a === me.owner || x.b === me.owner)).length;
   const line = L.length < 2 ? 'Invite tes potes : plus on est, plus c\'est drôle 😈' : i > 0 ? '⚔️ <b>' + fhL(L[i - 1].s - L[i].s + 60) + '</b> pour passer devant <b>' + escH(L[i - 1].name) + '</b>' : '👑 Tu mènes ! <b>' + escH(L[1].name) + '</b> à ' + fhL(L[0].s - L[1].s);
   const g = me.goal_h || 0, ws = weekOf(me), pct = g ? Math.min(100, Math.round(ws / (g * 3600) * 100)) : 0;
-  const sig = JSON.stringify([pushState(), me.division, L.map(r => [r.owner, Math.round(r.s / 60), r.avatar]), lives.map(r => [r.owner, doing(r)]), pin, act, g, Math.round(ws / 60)]);
+  const sig = JSON.stringify([pushState(), me.division, L.map(r => [r.owner, Math.round(r.s / 60), r.avatar, phV(r.owner)]), lives.map(r => [r.owner, doing(r)]), pin, act, g, Math.round(ws / 60)]);
   if(c.dataset.sig === sig) return; c.dataset.sig = sig;
   c.style.setProperty('--lg', D[2]);
   c.innerHTML = '<button class="dl-main" id="dlMain"><div class="dl-l"><span class="dl-div">🏆 Classement</span><span class="dl-rank">' + (i + 1) + '<sup>' + (i === 0 ? 'er' : 'e') + '</sup><small>/' + L.length + '</small></span></div>'
@@ -2015,7 +2102,7 @@ function hubDraw(){
   const days = (window.QG_dayWork && QG_dayWork(60)) || {}; let streak = 0; for(let k = 0; k < 60; k++){ const d = new Date(); d.setDate(d.getDate() - k); const v = days[ymdL(d)] || 0; if(v >= 7200) streak++; else if(k > 0) break; }
   const tc = trophCount(), tn = TROPH.filter(t => tc[t[0]]).length, notesOn = !window.QG_P || (QG_P.modules && QG_P.modules.notes2);
   const nm = (window.QG_P && QG_P.name) || LG.myName || 'toi', hr = new Date().getHours();
-  h.innerHTML = '<div class="hb-in"><div class="hb-top"><div><small>' + (hr < 6 ? 'Encore debout' : hr < 12 ? 'Bonjour' : hr < 18 ? 'Salut' : 'Bonsoir') + '</small><h1>' + escH(nm) + ' ' + ((window.QG_P && QG_P.avatar) || '👋') + '</h1></div><button class="hb-x" id="hbX" aria-label="Fermer">✕</button></div>'
+  h.innerHTML = '<div class="hb-in"><div class="hb-top"><div class="hb-hi"><button class="hb-av" id="hbAv" aria-label="Changer mon avatar">' + avMine() + '<u><svg viewBox="0 0 24 24"><path d="M4 20l1-4.5L16.5 4l3.5 3.5L8.5 19z"/></svg></u></button><div><small>' + (hr < 6 ? 'Encore debout' : hr < 12 ? 'Bonjour' : hr < 18 ? 'Salut' : 'Bonsoir') + '</small><h1>' + escH(nm) + '</h1></div></div><button class="hb-x" id="hbX" aria-label="Fermer">✕</button></div>'
     + '<button class="hb-qg" data-go="qg"><span class="hb-i"><svg viewBox="0 0 24 24"><path d="M3.5 10.5 12 4l8.5 6.5V20h-6v-6h-5v6h-6z"/></svg></span><div><b>Mon QG</b><small>Ta journée, tes tâches, ton chrono</small></div><em>›</em></button>'
     + '<div class="hb-grid">'
     + '<button class="hb-t" data-go="lg" style="--t:' + D[2] + '"><span class="hb-i"><svg viewBox="0 0 24 24"><path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H4v1.5A3.5 3.5 0 0 0 7.3 11M17 6h3v1.5a3.5 3.5 0 0 1-3.3 3.5M12 15v4M8 20h8"/></svg></span><b>Classement</b><small>' + (i >= 0 ? (i + 1) + (i ? 'e' : 'er') + ' sur ' + L.length : 'Lance un chrono pour entrer') + '</small></button>'
@@ -2034,7 +2121,7 @@ function hubDraw(){
     + '<button class="hb-t" data-go="troph"><span class="hb-i"><svg viewBox="0 0 24 24"><circle cx="12" cy="15" r="5.5"/><path d="M8.5 10.5 6 3.5h12l-2.5 7M12 13v4"/></svg></span><b>Trophées</b><small>' + tn + ' / ' + TROPH.length + ' débloqués</small></button>'
     + '<button class="hb-t hb-wide" data-go="claude"><span class="hb-i"><svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M15 7l5 5-5 5"/></svg></span><b>Relier mon Claude</b><small>Ajoute tes tâches et pose tes questions au QG directement depuis Claude</small></button>'
     + '</div></div>';
-  h.querySelector('#hbX').onclick = hubClose;
+  h.querySelector('#hbX').onclick = hubClose; h.querySelector('#hbAv').onclick = () => avatarOpen();
   h.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const k = b.dataset.go;
     if(k === 'qg') return hubClose();
     if(k === 'lg' || k === 'defis' || k === 'fil'){ hubClose(); return lgOpen(k === 'lg' ? 'all' : k); }
