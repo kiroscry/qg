@@ -5897,7 +5897,7 @@ function calDelEvt(calId){ if(!calId||!calPushOn()) return; calEnqueue(async()=>
 /* Seulement si Google est déjà connecté (aucune fenêtre), et sans doublon : on cherche d'abord l'événement. */
 let remSweepOn=false;
 async function remCalSweep(){
-  if(remSweepOn || document.hidden || !loaded.reminders || fromCache || netOff || !calPushOn()) return;
+  if(remSweepOn || document.hidden || !fresh.reminders || netOff || !calPushOn()) return;
   let tok=null; try{ tok=JSON.parse(localStorage.getItem('qg.gtok')||'null'); }catch(e){} if(!tok || !(tok.exp>Date.now()+60e3)) return;
   remSweepOn=true;
   try{ for(const [id,r0] of realRems().filter(([,r])=>r.calSynced===false && remAt(r).getTime()>Date.now()+60e3)){
