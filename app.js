@@ -21,8 +21,9 @@ const COLS_ALL = [
   {id:'achats',name:'Achats',c:'#38B8B5'},
   {id:'sport',name:'Sport',c:'#FF6B6B'},
 ];
-const COLS = (window.QG_P&&QG_P.cols)||COLS_ALL;
-const COL = window.QG_P ? new Proxy(Object.fromEntries(COLS.map(c=>[c.id,c])),{get:(o,k)=>(k in o)?o[k]:(typeof k==='string'?COLS_ALL.find(c=>c.id===k):undefined)}) : Object.fromEntries(COLS.map(c=>[c.id,c]));
+const COLS = ((window.QG_P&&QG_P.cols)||COLS_ALL).filter(c=>c.id!=='achats'); /* les achats ont leur liste à part */
+const COL = window.QG_P ? new Proxy(Object.fromEntries(COLS.map(c=>[c.id,c])),{get:(o,k)=>(k in o)?o[k]:(typeof k==='string'?COLS_ALL.find(c=>c.id===k):undefined)}) : Object.fromEntries(COLS_ALL.map(c=>[c.id,c]));
+const COLS_MV = COLS.concat([COLS_ALL.find(c=>c.id==='achats')]);
 const SUBJECTS = (window.QG_P&&QG_P.subjects)||['micro','macro','maths','info','droit','anglais','toeic','finpub','edenvi','fac','tagemage','orientation','admin','perso'];
 const KW = (window.QG_P&&QG_P.kw)||{
   fac:['ppe','ppe2','pppe'],
@@ -38,7 +39,7 @@ const KW = (window.QG_P&&QG_P.kw)||{
   tagemage:['tage','mage'],
   orientation:['orientation','stage','alternance','cv','motivation','candidature','tse','master','skema'],
   admin:['izly','caf','crous','absence','dossier','remboursement','inscription','imprimer','mail','lovoego'],
-  achats:['acheter','coque','strap','commander','courses','amazon','airpods'],
+  achats:['coque','strap','airpods'],
   quotidien:['anki','menage','lessive','vaisselle'],
   sport:['sport','rugby','judo','muscu','course','entrainement','footing','seance'],
   perso:['permis','rdv','maman','appeler','rappel','synchro','disque'],
@@ -56,7 +57,7 @@ const fmtMin = m => { if(m>0 && m<1) return '< 1 min'; m=Math.round(m||0); if(m<
 const ls = { get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}, del(k){try{localStorage.removeItem(k)}catch(e){}} };
 
 /* ---------- store ---------- */
-const S = {tasks:{}, deadlines:{}, recurring:{}, days:{}, settings:{}, lessons:{}, build:{}, paths:{}, grades:{}, reminders:{}, subjects:{}, annales:{}, agenda:{}, trips:{}, dates:{}, weather:{}};
+const S = {tasks:{}, deadlines:{}, recurring:{}, days:{}, settings:{}, lessons:{}, build:{}, paths:{}, grades:{}, reminders:{}, subjects:{}, annales:{}, agenda:{}, trips:{}, dates:{}, weather:{}, achats:{}};
 const loaded = {tasks:false, deadlines:false, recurring:false, days:false, settings:false, lessons:false, reminders:false};
 const fresh = {tasks:false, recurring:false, settings:false, lessons:false};
 let db = null, today = ymd();
@@ -131,15 +132,33 @@ const aimOn=t=>!!(t && t.aim && t.aim.until && t.aim.until>=today && !t.done && 
 const aimSoon=t=>aimOn(t) && dayDiff(today,t.aim.until)<=2;
 function staleDays(t){ if(t.done || t.day || t.cancelled || t.recurId || t.wait || asleep(t) || aimOn(t) || (t.planned && t.planned>=today)) return 0; const d = Math.floor((Date.now() - (t.touched||t.created||Date.now()))/864e5); return d>=LINGER ? d : 0; }
 const KW_WORDS = new Set([...Object.values(KW).flat(), ...COLS.map(c=>norm(c.name)), ...COLS.map(c=>c.id)]);
+/* « Acheter … », « il faut commander … » : ça va dans Achats */
+const ACH_RX=/^(?:(?:pense[rs]? a|ne pas oublier (?:d'|de )|il (?:me )?faut|faut(?: que j')?|je (?:dois|veux|vais)|aller|ajouter)\s*)?(?:(?:m'|l'|en |r)?acheter|acheter|racheter|achete|commander|achats?)(?:\s*:|\s|$)/;
+const achIs=s=>ACH_RX.test(norm(s).replace(/’/g,"'").trim());
+function achParse(raw, plain){
+  let s=' '+String(raw||'').replace(/’/g,"'")+' ', url=null, date=null;
+  s=s.replace(/https?:\/\/\S+/i,u=>{ url=u; return ' '; }).replace(/#(achats?|courses?)(?=\s)/ig,' ').trim();
+  const strip=x=>x.replace(/^(?:(?:pense[rs]? [àa]|ne pas oublier (?:d'|de )|il (?:me )?faut|faut(?: que j')?|je (?:dois|veux|vais)|aller|ajouter)\s*)?(?:(?:m'|l'|en |r)?acheter|achète|achete|commander|achats?)(?:\s*:\s*|\s+|$)/i,'');
+  s=strip(s); let P=!url && /,\s/.test(s) ? s.split(/\s*,\s+/) : [s];
+  if(P.length>1){ const l=P.pop().replace(/^et\s+/i,'').split(/\s+et\s+/i); P=P.concat(l); }
+  const L=P.map(x=>{ let price=null;
+    x=x.replace(/(?:\s(?:à|a|pour|environ|~))?\s*(?<![\d.,])(\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+)(?:[.,](\d{1,2}))?\s?(?:€|euros?(?![a-zà-ÿ]))(\d{2})?/i,(_,n,c,c2)=>{ price=+(n.replace(/\D/g,'')+'.'+(c||c2||0)); return ' '; });
+    if(!plain){ const p=cpParse(x.trim()); x=p.title; if(p.date){ date=date||p.date; x=x.replace(/\s+(?:pour|avant|d'ici|le|à|de)$/i,''); } }
+    x=x.replace(/\s+/g,' ').trim().replace(/^(?:une?|des|du|de la|de l'|les?|la|l')(?:\s+|(?<='))(?=\S)/i,'');
+    return {title:x.replace(/^./,c=>c.toUpperCase()), price, url}; }).filter(p=>p.title || (p.url && (p.title=achHost(p.url))));
+  return L.map(p=>({...p,date}));
+}
 function detectCol(title){
+  if(achIs(title)) return 'achats';
   const words = norm(title).split(/[^a-z0-9]+/).filter(Boolean);
   const learned = S.settings.learned || {};
   for(const w of words){ const c=COLS.find(c=>c.id===w || norm(c.name)===w); if(c && c.id!=='inbox') return c.id; }
-  for(const w of words) if(!KW_WORDS.has(w) && learned[w] && COL[learned[w]]) return learned[w];
+  for(const w of words) if(!KW_WORDS.has(w) && learned[w] && learned[w]!=='achats' && COL[learned[w]]) return learned[w];
   for(const [col,list] of Object.entries(KW)) for(const k of list) if(words.some(w=>w===k || (k.length>4 && w.startsWith(k)))) return col;
   return 'inbox';
 }
 function learn(title, col){
+  if(col==='achats') return;
   const words = norm(title).split(/[^a-z0-9]+/).filter(w=>w.length>=4 && !KW_WORDS.has(w)).slice(0,3);
   if(!words.length) return; const learned = {...(S.settings.learned||{})};
   words.forEach(w=>learned[w]=col); putSettings({learned});
@@ -456,7 +475,7 @@ function openDetail(id){
     '<div class="field"><span class="flabel">Importance</span>'+scaleHTML(10,t.imp)+IMP_LEGEND+'</div>'+
     '<div class="field"><span class="flabel">Concentration demandée · points = temps × coef</span><div class="fk-row" id="dFk">'+FOCUSK_ORD.map(k=>'<button class="puff fk'+(focusK(t)===k?' on':'')+'" data-fk="'+k+'" title="'+FOCUSK[k].d+'">'+FOCUSK[k].ic+' '+FOCUSK[k].n+' <b>×'+FOCUSK[k].k+'</b></button>').join('')+'<button type="button" class="puff fk fk-add" data-fkadd="'+id+'">＋ Nouveau type</button></div>'+
     '<small class="fk-auto" id="dFkAuto">'+(t.focusK?'Choisi par toi':'Deviné d\'après le titre et la colonne : change-le si besoin')+'</small></div>'+
-    '<div class="row"><div class="field"><label for="dCol">Colonne</label><select id="dCol" class="inp">'+COLS.map(c=>'<option value="'+c.id+'"'+(c.id===t.col?' selected':'')+'>'+c.name+'</option>').join('')+'</select></div>'+
+    '<div class="row"><div class="field"><label for="dCol">Colonne</label><select id="dCol" class="inp">'+COLS_MV.map(c=>'<option value="'+c.id+'"'+(c.id===t.col?' selected':'')+'>'+c.name+'</option>').join('')+'</select></div>'+
     '<div class="field"><label for="dDl">Liée à</label><select id="dDl" class="inp"><option value="">Aucune échéance</option>'+dls.map(([did,d])=>'<option value="'+did+'"'+(did===t.deadlineId?' selected':'')+'>'+esc(d.title)+'</option>').join('')+'</select></div></div>'+
     (!t.day && !t.done?'<div class="field"><label for="dPlan">Prévue le (elle arrivera toute seule dans « Au programme » ce jour-là)</label><input id="dPlan" class="inp" type="date" min="'+today+'" value="'+(t.planned||'')+'"></div>':'')+
     (t.day===today?'<div class="field"><label for="dEst">Temps max (min, facultatif)</label><input id="dEst" class="inp" type="number" min="5" step="5" placeholder="Sans durée" value="'+(t.est||'')+'"></div>':'')+
@@ -482,7 +501,7 @@ function openDetail(id){
     onModalClose=saveTitle; ti.select();
     m.querySelectorAll('.scale button').forEach(b=>b.onclick=()=>{ m.querySelectorAll('.scale button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); patchTask(id,{imp:+b.dataset.v}); });
     m.querySelectorAll('#dFk [data-fk]').forEach(b=>b.onclick=()=>{ const k=b.dataset.fk; patchTask(id,{focusK:k},{keepTouched:true}); m.querySelectorAll('#dFk [data-fk]').forEach(x=>x.classList.toggle('on',x===b)); const a=m.querySelector('#dFkAuto'); if(a) a.textContent='Choisi par toi'; toast(FOCUSK[k].ic+' '+FOCUSK[k].n+' : ×'+FOCUSK[k].k+' sur le temps passé'); });
-    m.querySelector('#dCol').onchange=e=>{ const col=e.target.value; patchTask(id,{col}); learn(cur().title,col); };
+    m.querySelector('#dCol').onchange=e=>{ const col=e.target.value; if(col==='achats' && !cur().done){ closeModal(); patchTask(id,{col}); toast('Passée dans Achats'); return; } patchTask(id,{col}); learn(cur().title,col); };
     m.querySelector('#dDl').onchange=e=>patchTask(id,{deadlineId:e.target.value||null});
     const wk=m.querySelector('#dWait'), who=m.querySelector('#dWho');
     if(wk){ wk.onchange=()=>{ who.hidden=!wk.checked; patchTask(id, {wait: wk.checked ? {since:today, who:who.value.trim(), n:0} : null}, {keepTouched:true}); toast(wk.checked?'En attente : je te dis de relancer dans 7 jours':'Plus en attente'); };
@@ -1189,7 +1208,7 @@ function renderTri(){
   if(!triMode || !sel.size){ root.innerHTML=''; return; }
   const anyToday=[...sel].some(id=>S.tasks[id].day===today);
   root.innerHTML='<div class="bulk clay" role="toolbar" aria-label="Actions sur la sélection"><span class="cnt">'+sel.size+' sélect.</span>'+
-    '<select id="bMove" aria-label="Déplacer vers"><option value="">Déplacer vers…</option>'+COLS.map(c=>'<option value="'+c.id+'">'+c.name+'</option>').join('')+'</select>'+
+    '<select id="bMove" aria-label="Déplacer vers"><option value="">Déplacer vers…</option>'+COLS_MV.map(c=>'<option value="'+c.id+'">'+c.name+'</option>').join('')+'</select>'+
     (sel.size===1?'<button class="puff" id="bRen">Renommer</button>':'')+'<button class="puff" id="bNote">Note → ?</button>'+(anyToday?'<button class="puff" id="bToday">Retirer du jour</button>':'')+
     '<button class="puff" id="bArch">Plus d\'actu</button><button class="puff danger" id="bDel">'+(delArmed?'Confirmer ('+sel.size+')':'Supprimer')+'</button><button class="puff" id="bNone" aria-label="Tout désélectionner">✕</button></div>';
   const ids=()=>[...sel];
@@ -2859,7 +2878,8 @@ function paletteItems(q){
   const subs=SUBJ_COLS.filter(c=>COL[c] && n && hit(COL[c].name)).map(c=>({ic:'📘', t:'Fiche '+COL[c].name, sub:'Matière', run:()=>openSubject(c)}));
   const dls=Object.entries(S.deadlines).filter(([,d])=>(!d.date||d.date>=today) && n && hit(d.title)).slice(0,5).map(([id,d])=>{ const p=prepProg(id); return {ic:'🎯', t:d.title, sub:'Échéance'+(d.date?' · '+new Date(d.date+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'}):'')+(p.n?' · '+p.pct+' % prêt':''), run:()=>openPrep(id)}; });
   const tks=Object.entries(S.tasks).filter(([,t])=>!t.done && !t.cancelled && n && hit(t.title+' '+((COL[t.col]||{}).name||''))).slice(0,8).map(([id,t])=>({ic:'▶', t:t.title, sub:((COL[t.col]||COL.inbox).name)+(t.day===today?' · aujourd\'hui':''), run:()=>openDetail(id), go:()=>{ if(t.day!==today) sendToToday(id); else startFocus(id); }}));
-  const out=[...acts,...subs,...dls,...tks];
+  const acs=Object.entries(S.achats||{}).filter(([,x])=>!x.done && n && hit(x.title)).slice(0,5).map(([id,x])=>({ic:'🛒', t:x.title, sub:'Achats', run:()=>{ v8Go('achats'); setTimeout(()=>achEdit(id),250); }}));
+  const out=[...acts,...subs,...dls,...tks,...acs];
   if(n) out.push({ic:'✚', t:'Créer la tâche « '+q.trim()+' »', sub:'Nouvelle tâche', run:()=>createTask(q.trim(), detectCol(q.trim()), null, null)});
   return out.slice(0,14);
 }
@@ -3482,7 +3502,7 @@ function cpParse(raw){
 let cpOpen=false;
 /* tâches que tu ajoutes souvent : un tap pour les remettre */
 function cpFrequent(){ const lim=Date.now()-75*864e5, G={};
-  Object.values(S.tasks).forEach(t=>{ if(t.recurId||t.by==='claude'||t.lessonId||!t.title||(t.created||0)<lim) return; const k=norm(t.title).replace(/[0-9]+/g,'#').replace(/[^a-z#]+/g,' ').trim().split(' ').slice(0,6).join(' '); if(k.length<4) return;
+  Object.values(S.tasks).forEach(t=>{ if(t.col==='achats'||t.recurId||t.by==='claude'||t.lessonId||!t.title||(t.created||0)<lim) return; const k=norm(t.title).replace(/[0-9]+/g,'#').replace(/[^a-z#]+/g,' ').trim().split(' ').slice(0,6).join(' '); if(k.length<4) return;
     const g=G[k]||(G[k]={n:0,title:t.title,col:t.col,mins:[],last:0}); g.n++; if((t.created||0)>g.last){ g.last=t.created||0; g.title=t.title; g.col=t.col; } if(t.done&&(t.spent||0)>=300) g.mins.push(t.spent/60); });
   const open=new Set(Object.values(S.tasks).filter(t=>!t.done&&!t.cancelled).map(t=>norm(t.title)));
   const freq=Object.values(G).filter(g=>g.n>=2 && !open.has(norm(g.title))).sort((a,b)=>b.n-a.n||b.last-a.last).slice(0,4).map(g=>({title:g.title,col:g.col,est:g.mins.length?Math.max(5,Math.round(g.mins.reduce((a,b)=>a+b,0)/g.mins.length/5)*5):null}));
@@ -3492,7 +3512,7 @@ function cpFrequent(){ const lim=Date.now()-75*864e5, G={};
   return dls.concat(freq).slice(0,6); }
 function cpColIds(sel, all){
   if(all) return COLS.map(c=>c.id);
-  const lim=Date.now()-60*864e5, n={}; Object.values(S.tasks).forEach(t=>{ if((t.created||0)>=lim && COL[t.col] && t.col!=='inbox') n[t.col]=(n[t.col]||0)+1; });
+  const lim=Date.now()-60*864e5, n={}; Object.values(S.tasks).forEach(t=>{ if((t.created||0)>=lim && COL[t.col] && t.col!=='inbox' && t.col!=='achats') n[t.col]=(n[t.col]||0)+1; });
   const top=Object.keys(n).sort((a,b)=>n[b]-n[a]); (window.QG_P?QG_P.study:['toeic','micro','macro','maths','info','fac']).forEach(c=>{ if(!top.includes(c)) top.push(c); });
   const L=top.slice(0,7); if(sel && !L.includes(sel)) L.unshift(sel); return L; }
 function openComposer(pre, opt){
@@ -3500,27 +3520,39 @@ function openComposer(pre, opt){
   const st={col:null, colAuto:true, date:undefined, est:null, imp:null, at:null, dl:null, subs:[], added:0, lines:[], place:undefined, nd:null};
   if(opt && opt.date!==undefined) st.date=opt.date;
   if(opt && opt.at) st.at=opt.at; if(opt && opt.url) st.url=opt.url; if(opt && opt.col){ st.col=opt.col; st.colAuto=false; }
+  st.ty=(opt&&opt.buy)||(!pre&&!opt&&spCur==='taches'&&v8Sub==='achats')?'a':null; st.nA=0; /* 'a' = achat, 't' = tâche, null = deviné */
   const root=document.createElement('div'); root.className='cp';
   const dlOpts=()=>Object.entries(S.deadlines).filter(([,d])=>d.date&&d.date>=today).sort((a,b)=>a[1].date.localeCompare(b[1].date));
   const dateChips=[['none','📥 Sans date'],['today','☀️ Aujourd\'hui'],['tomorrow','🌙 Demain'],['we','🏖 Ce week-end'],['week','📆 Semaine pro']];
   const dateOf=k=>{ const D=new Date(today+'T12:00'); if(k==='today') return today; if(k==='tomorrow'){ D.setDate(D.getDate()+1); return ymd(D); } if(k==='we'){ D.setDate(D.getDate()+((6-D.getDay()+7)%7||7)); return ymd(D); } if(k==='week'){ D.setDate(D.getDate()+((1-D.getDay()+7)%7||7)); return ymd(D); } return null; };
   root.innerHTML='<div class="cp-card" role="dialog" aria-label="Nouvelle tâche">'+
-    '<div class="cp-top"><div class="cp-type" role="tablist" aria-label="Type"><button class="on" type="button" data-ty="t">✓ Tâche</button><button type="button" data-ty="r" title="Transformer en rappel">🔔 Rappel</button><button type="button" data-ty="d" title="Transformer en échéance">🎯 Échéance</button></div><span class="cp-n" id="cpN"></span><button class="cp-x" aria-label="Fermer">×</button></div>'+
+    '<div class="cp-top"><div class="cp-type" role="tablist" aria-label="Type"><button class="on" type="button" data-ty="t">✓ Tâche</button><button type="button" data-ty="r" title="Transformer en rappel">🔔 Rappel</button><button type="button" data-ty="d" title="Transformer en échéance">🎯 Échéance</button><button type="button" data-ty="a" title="Dans ta liste d\'achats, pas dans les tâches">🛒 Achat</button></div><span class="cp-n" id="cpN"></span><button class="cp-x" aria-label="Fermer">×</button></div>'+
     '<div class="cp-in"><textarea id="cpIn" rows="1" placeholder="'+esc(CP_EX[Math.floor(Math.random()*CP_EX.length)])+'"></textarea><button class="cp-mic" id="cpMic" title="Dicter" aria-label="Dicter la tâche">🎙</button></div>'+
     '<div class="cp-hint">Écris naturellement : <b>demain</b>, <b>lundi</b>, <b>à 14h</b>, <b>45min</b>, <b>#'+(window.QG_P?(COL[QG_P.study[0]]||{name:'maths'}).name.toLowerCase():'micro')+'</b>, <b>!8</b>'+(window.QG_P?'':', <b>@carca</b>')+'. Plusieurs lignes = plusieurs tâches.</div>'+
     '<div class="cp-rows" id="cpRows"></div>'+
     '<div class="cp-foot"><button class="puff cp-play" id="cpPlay">▶ Ajouter et lancer</button><button class="btn-accent puff cp-go" id="cpGo">Ajouter <kbd>↵</kbd></button></div></div>';
   document.body.appendChild(root);
   const inp=root.querySelector('#cpIn');
-  root.querySelectorAll('[data-ty]').forEach(b=>b.onclick=()=>{ const ty=b.dataset.ty; if(ty==='t') return; const E=eff(), title=(E.p&&E.p.title)||inp.value.trim(); sfx('tap'); close();
+  root.querySelectorAll('[data-ty]').forEach(b=>b.onclick=()=>{ const ty=b.dataset.ty; if(ty==='t'||ty==='a'){ st.ty=ty; sfx('tap'); draw(); inp.focus(); return; } const E=eff(), title=(E.p&&E.p.title)||inp.value.trim(); sfx('tap'); close();
     if(ty==='r') setTimeout(()=>{ openReminder(null); setTimeout(()=>{ const t=$('#rmT'), dI=$('#rmD'), hI=$('#rmH'); if(t&&title) t.value=title; if(dI&&E.date) dI.value=E.date; if(hI&&E.at) hI.value=E.at; },40); },260);
     else setTimeout(()=>openDeadline(null,{title, col:SUBJECTS.includes(E.col)?E.col:'fac', date:E.date||'', time:E.at||'', kind:'eval'}),260); });
+  const cpLines=()=>inp.value.split('\n').map(x=>x.trim()).filter(Boolean), lineA=l=>st.ty?st.ty==='a':(p=>(p.col||detectCol(p.title))==='achats')(cpParse(l)), isA=()=>st.ty?st.ty==='a':!!cpLines().length&&cpLines().every(lineA);
   const parsed=()=>{ const lines=inp.value.split('\n').map(x=>x.trim()).filter(Boolean); return lines.map(cpParse); };
   const eff=()=>{ const P=parsed(); const p=P[0]||{title:''};
-    const col = st.colAuto ? (p.col || (p.title?detectCol(p.title):'inbox')) : st.col;
+    let col = st.colAuto ? (p.col || (p.title?detectCol(p.title):'inbox')) : st.col; if(col==='achats') col='inbox';
     const date = st.date!==undefined ? st.date : (p.date!==null && p.date!==undefined ? p.date : null);
     return {P, p, col, date, est: st.est ?? p.est, imp: st.imp ?? p.imp, at: st.at ?? p.at, place: st.place!==undefined ? st.place : (p.place||null)}; };
+  const hint0=root.querySelector('.cp-hint').innerHTML;
   const draw=()=>{
+    const A=isA(); root.classList.toggle('cp-buy',A); root.querySelectorAll('.cp-type [data-ty]').forEach(b=>b.classList.toggle('on',b.dataset.ty===(A?'a':'t')));
+    root.querySelector('.cp-hint').innerHTML=A?'Un prix (<b>25€</b>), un lien ou <b>samedi</b> se rangent tout seuls. Une virgule ou une ligne = un autre achat.':hint0;
+    if(A){ const L=cpLines().flatMap(l=>achParse(l)), d=st.date!==undefined?st.date:((L.find(x=>x.date)||{}).date||null), std=[null,today,dateOf('we')];
+      root.style.setProperty('--cc',COL.achats.c); root.querySelector('#cpN').textContent=st.nA?st.nA+' ajouté'+(st.nA>1?'s':'')+' ✓':'';
+      root.querySelector('#cpRows').innerHTML=(L.length?'<div class="cp-buys">'+L.map(x=>'<div><span>🛒 '+esc(x.title)+(x.url?' <small>'+esc(achHost(x.url))+'</small>':'')+'</span>'+(x.price?'<b>'+achPrice(x.price)+'</b>':'')+'</div>').join('')+'</div>':'')+
+        '<div class="cp-arow"><span class="cp-l">Pour quand</span><div class="cp-chips">'+[[null,'Pas pressé'],[today,'Aujourd\'hui'],[dateOf('we'),'Ce week-end']].map(([v,l])=>'<button type="button" class="cp-c'+(d===v?' on':'')+'" data-ad="'+(v||'')+'">'+l+'</button>').join('')+'<label class="cp-c cp-date'+(std.includes(d)?'':' on')+'">📅 <input type="date" id="cpADate" aria-label="Choisir une date" min="'+today+'" value="'+(std.includes(d)?'':d)+'"></label></div></div>';
+      root.querySelectorAll('[data-ad]').forEach(b=>b.onclick=()=>{ st.date=b.dataset.ad||null; sfx('tap'); draw(); });
+      const aD=root.querySelector('#cpADate'); aD.onchange=()=>{ if(aD.value){ st.date=aD.value; draw(); } };
+      return; }
     const E=eff(), c=COL[E.col]||COL.inbox; root.style.setProperty('--cc', c.c);
     root.querySelector('#cpN').textContent = st.added ? st.added+' ajoutée'+(st.added>1?'s':'')+' ✓' : '';
     const dk = E.date===null ? 'none' : E.date===today ? 'today' : E.date===dateOf('tomorrow') ? 'tomorrow' : E.date===dateOf('we') ? 'we' : E.date===dateOf('week') ? 'week' : 'custom';
@@ -3530,7 +3562,7 @@ function openComposer(pre, opt){
     root.querySelector('#cpRows').innerHTML=
       (QK.length?'<div class="cp-row"><span class="cp-l">Idées</span><div class="cp-chips cp-qk">'+QK.map((q,k)=>'<button class="cp-c" data-qk="'+k+'" style="--c:'+(COL[q.col]||COL.inbox).c+'">'+(q.tag?'🎯 ':'')+esc(q.title.length>34?q.title.slice(0,33)+'…':q.title)+(q.tag?' <small>'+q.tag+'</small>':'')+'</button>').join('')+'</div></div>':'')+
       (E.P.length===1&&E.p.title&&E.p.title!==inp.value.trim()?'<div class="cp-prev">Tâche : <b>'+esc(E.p.title)+'</b></div>':'')+
-      (E.P.length>1?'<div class="cp-multi">✨ '+E.P.length+' tâches vont être créées</div>':'')+
+      (E.P.length>1?'<div class="cp-multi">✨ '+(n=>(E.P.length-n)+' tâche'+(E.P.length-n>1?'s':'')+(n?' et '+n+' achat'+(n>1?'s':''):'')+' vont être créés')(cpLines().filter(lineA).length)+'</div>':'')+
       '<div class="cp-row"><span class="cp-l">Matière</span><div class="cp-chips cp-cols">'+cpColIds(E.col,st.allc).map(id=>{ const k=COL[id]; return '<button class="cp-c'+(k.id===E.col?' on':'')+'" data-col="'+k.id+'" style="--c:'+k.c+'">'+esc(k.name)+(k.id===E.col&&st.colAuto&&inp.value.trim()?' <small class="cp-auto">auto</small>':'')+'</button>'; }).join('')+'<button class="cp-c cp-more" data-allc>'+(st.allc?'Moins':'+ Autres')+'</button></div></div>'+
       '<div class="cp-row"><span class="cp-l">Quand</span><div class="cp-chips">'+dateChips.map(([k,l])=>'<button class="cp-c'+(k===dk?' on':'')+'" data-dt="'+k+'">'+l+'</button>').join('')+
         '<label class="cp-c cp-date'+(dk==='custom'?' on':'')+'">📅 <input type="date" id="cpDate" value="'+(dk==='custom'?E.date:'')+'" min="'+today+'"></label>'+
@@ -3544,7 +3576,7 @@ function openComposer(pre, opt){
       '<div class="cp-row"><span class="cp-l">Étapes</span><div class="cp-subs">'+st.subs.map((x,k)=>'<span class="cp-sub">'+esc(x)+'<button data-rs="'+k+'">×</button></span>').join('')+'<input id="cpSub" placeholder="+ sous-étape (Entrée)"></div></div>';
     { const R=[...root.querySelectorAll('#cpRows .cp-row')], by=l=>R.find(r=>r.querySelector('.cp-l').textContent===l), id_=by('Idées'); by('Matière').after(by('Pour')); if(id_) by('Pour').after(id_); }
     root.querySelectorAll('[data-qk]').forEach(b=>b.onclick=()=>{ const q=QK[+b.dataset.qk]; inp.value=q.title; st.col=q.col; st.colAuto=false; if(q.est) st.est=q.est; if(q.dl) st.dl=q.dl; sfx('tap'); fit(); draw(); inp.focus(); });
-    root.querySelectorAll('[data-col]').forEach(b=>b.onclick=()=>{ st.col=b.dataset.col; st.colAuto=false; st.dl=null; sfx('tap'); draw(); });
+    root.querySelectorAll('[data-col]').forEach(b=>b.onclick=()=>{ st.col=b.dataset.col; st.colAuto=false; st.dl=null; st.ty='t'; sfx('tap'); draw(); });
     root.querySelectorAll('[data-allc]').forEach(b=>b.onclick=()=>{ st.allc=!st.allc; sfx('tap'); draw(); });
     root.querySelectorAll('[data-dt]').forEach(b=>b.onclick=()=>{ st.date=dateOf(b.dataset.dt); sfx('tap'); draw(); });
     root.querySelectorAll('[data-est]').forEach(b=>b.onclick=()=>{ st.est = st.est===+b.dataset.est?null:+b.dataset.est; sfx('tap'); draw(); });
@@ -3566,10 +3598,14 @@ function openComposer(pre, opt){
   const fit=()=>{ inp.style.height='auto'; inp.style.height=Math.min(220,inp.scrollHeight)+'px'; };
   inp.addEventListener('input',()=>{ fit(); draw(); });
   const add=(play)=>{
+    if(!st.ty || st.ty==='a'){ const all=cpLines(), B=all.filter(lineA), its=B.flatMap(l=>achParse(l));
+      if(its.length){ st.nA+=achAdd(its,st.date); inp.value=all.filter(l=>!B.includes(l)).join('\n'); sfx('done'); buzz(12);
+        const fl=document.createElement('div'); fl.className='cp-fly'; fl.textContent=its.length>1?its.length+' achats':its[0].title; fl.style.setProperty('--c',COL.achats.c); document.body.appendChild(fl); setTimeout(()=>fl.remove(),900);
+        if(!inp.value){ st.date=opt&&opt.date!==undefined?opt.date:undefined; fit(); draw(); inp.focus(); return; } } }
     const E=eff(); if(!E.P.length || !E.P[0].title){ inp.focus(); root.querySelector('.cp-card').classList.add('shake'); setTimeout(()=>root.querySelector('.cp-card').classList.remove('shake'),400); return; }
     let firstId=null;
     E.P.forEach((p,k)=>{
-      const col = E.P.length>1 && st.colAuto ? (p.col||detectCol(p.title)) : E.col;
+      let col = E.P.length>1 && st.colAuto ? (p.col||detectCol(p.title)) : E.col; if(col==='achats') col='inbox';
       const date = st.date!==undefined ? st.date : (p.date ?? E.date);
       const est = st.est ?? p.est ?? null, imp = st.imp ?? p.imp ?? (date===today||play ? 5 : null);
       const at = st.at ?? p.at ?? null;
@@ -3583,7 +3619,7 @@ function openComposer(pre, opt){
     inp.value=''; st.subs=[]; st.dl=null; st.nd=null; st.at=null; st.url=null; fit(); draw(); inp.focus();
     if(play){ close(); setTimeout(()=>startFocus(firstId),250); }
   };
-  const close=()=>{ cpOpen=false; root.classList.add('out'); setTimeout(()=>root.remove(),250); qgDictStop(); if(st.added) toast(st.added+' tâche'+(st.added>1?'s':'')+' ajoutée'+(st.added>1?'s':'')); };
+  const close=()=>{ cpOpen=false; root.classList.add('out'); setTimeout(()=>root.remove(),250); qgDictStop(); const w=[]; if(st.added) w.push(st.added+' tâche'+(st.added>1?'s':'')+' ajoutée'+(st.added>1?'s':'')); if(st.nA) w.push(st.nA+(st.nA>1?' achats ajoutés':' achat ajouté')); if(w.length) toast(w.join(' · ')); };
   inp.addEventListener('keydown',e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); add(e.metaKey||e.ctrlKey); } if(e.key==='Escape'){ e.stopPropagation(); close(); } });
   root.addEventListener('keydown',e=>{ if(e.key==='Escape'){ e.stopPropagation(); close(); } });
   root.querySelector('#cpGo').onclick=()=>add(false); root.querySelector('#cpPlay').onclick=()=>add(true);
@@ -4464,7 +4500,7 @@ function swipeHint(){
 }
 function openMoveCol(id){
   const t=S.tasks[id]; if(!t) return;
-  openModal('<h3>Changer de matière</h3><p class="sub">'+esc(t.title)+'</p><div class="cp-chips">'+COLS.map(c=>'<button class="cp-c'+(c.id===t.col?' on':'')+'" data-mc="'+c.id+'" style="--c:'+c.c+'">'+esc(c.name)+'</button>').join('')+'</div><div class="mfoot"><button class="puff" data-x>Fermer</button></div>',
+  openModal('<h3>Changer de matière</h3><p class="sub">'+esc(t.title)+'</p><div class="cp-chips">'+COLS_MV.map(c=>'<button class="cp-c'+(c.id===t.col?' on':'')+'" data-mc="'+c.id+'" style="--c:'+c.c+'">'+esc(c.name)+'</button>').join('')+'</div><div class="mfoot"><button class="puff" data-x>Fermer</button></div>',
     m=>{ m.querySelector('[data-x]').onclick=closeModal; m.querySelectorAll('[data-mc]').forEach(b=>b.onclick=()=>{ const c=b.dataset.mc; if(c!==t.col){ learn(t.title,c); patchTask(id,{col:c}); toast('Rangée dans '+COL[c].name); } closeModal(); }); });
 }
 
@@ -5492,7 +5528,7 @@ function forestBonus(t){ const F=t&&t.forest; return F && !F.exits && F.min>=20 
    - tout ce que tu fais est gardé dans le téléphone et envoyé dès que le réseau revient
    - au démarrage, ta dernière version s'affiche tout de suite, même sans connexion
    ========================================================= */
-const QK='qg.queue', CK='qg.cache', CACHE_COLLS=['tasks','deadlines','recurring','days','settings','lessons','build','paths','grades','reminders','subjects','annales','agenda','trips','dates'];
+const QK='qg.queue', CK='qg.cache', CACHE_COLLS=['tasks','deadlines','recurring','days','settings','lessons','build','paths','grades','reminders','subjects','annales','agenda','trips','dates','achats'];
 let netOff=!navigator.onLine, fromCache=false, flushing=false, netFails=0;
 function qGet(){ return ls.get(QK)||{}; }
 function qPut(path,data){ const q=qGet(); q[path]={d:data,at:Date.now()}; ls.set(QK,q); renderNet(); }
@@ -7199,6 +7235,8 @@ function askTools(){
     {name:'add_task', description:'Ajoute une tâche au QG. Renvoie son id.', inputSchema:{type:'object',properties:{title:{type:'string'},col:{type:'string',enum:cols,description:'Matière / colonne'},today:{type:'boolean',description:'La mettre dans la journée d\'aujourd\'hui'},est:{type:'number',description:'Durée prévue en minutes'},imp:{type:'number',description:'Importance 1-10'}},required:['title']},
       execute:(i)=>{ const id='t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); const col=cols.includes(String(i.col))?String(i.col):'inbox';
         putTask(id,newTask({title:String(i.title).slice(0,200), col, day:i.today?today:null, est:i.est?Math.round(+i.est):null, imp:i.imp?Math.max(1,Math.min(10,Math.round(+i.imp))):5})); return {ok:true,id}; }},
+    {name:'add_achat', description:'Ajoute un truc à acheter dans la liste Achats (à part des tâches).', inputSchema:{type:'object',properties:{title:{type:'string',description:'Ce qu\'il faut acheter, sans le verbe'},price:{type:'number',description:'Prix en euros'},date:{type:'string',description:'Pour quand, AAAA-MM-JJ'}},required:['title']},
+      execute:(i)=>{ const id=uid('b'); putAch(id,{title:String(i.title).slice(0,200), price:+i.price>0?+i.price:null, url:null, note:null, date:/^\d{4}-\d\d-\d\d$/.test(i.date||'')?i.date:null, done:false, doneAt:null, created:Date.now()}); return {ok:true,id}; }},
     {name:'plan_today', description:'Met une tâche existante (par son id) dans la journée d\'aujourd\'hui.', inputSchema:{type:'object',properties:{id:{type:'string'}},required:['id']},
       execute:(i)=>{ const id=String(i.id); if(!S.tasks[id]) throw new Error('id inconnu'); patchTask(id,{day:today}); return {ok:true}; }}
   ];
@@ -7759,7 +7797,8 @@ function v8Hero(){
 }
 /* navigation : Aujourd'hui · Tâches · Échéances · Emploi du temps · Passé · [Nouvelle tâche] · Ville · Stats */
 const V8_SUB=[['dl','Échéances','<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/></svg>'],
-  ['edt','Emploi du temps','<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>']];
+  ['edt','Emploi du temps','<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>'],
+  ['achats','Achats','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 8h13l1 12h-15z"/><path d="M8.8 10.5V7a3.2 3.2 0 0 1 6.4 0v3.5"/></svg>']];
 let v8Sub=null;
 function v8Go(sub){ v8Sub=sub; setSpace('taches'); try{ segOpen('tk', sub||'stock'); }catch(e){} v8NavMark(); try{ scrollTo(0,0); }catch(e){} }
 function v8NavMark(){
@@ -8084,7 +8123,7 @@ setInterval(()=>{ try{ if(spCur==='taches' && v8Sub==='edt') renderEdt(); }catch
     if(name==='tasks' && T && S.tasks[T.id] && !$('#focusRoot').innerHTML) drawFocus();
     render(); rollover();
   }, err=>{ if(!err || !['revoked','not_granted','capability_disabled','capability_removed','invalid_argument'].includes(err.code)){ netOff=true; renderNet(); setTimeout(()=>coll(name),5000); } else toast('Synchro interrompue, recharge la page'); });
-  ['tasks','deadlines','recurring','days','lessons','build','paths','reminders','subjects','annales','trips','dates'].forEach(coll);
+  ['tasks','deadlines','recurring','days','lessons','build','paths','reminders','subjects','annales','trips','dates','achats'].forEach(coll);
   db.doc('meta/agenda').onSnapshot(s=>{ S.agenda = s.exists ? {...s.data()} : {}; render(); }, ()=>{});
   db.doc('meta/weather').onSnapshot(s=>{ S.weather = s.exists ? {...s.data()} : {}; try{ renderWx(); }catch(e){} }, ()=>{});
   db.doc('meta/grades').onSnapshot(s=>{ GMETA = s.exists ? {...s.data()} : {}; gradesCompose(); towerSig=null; render(); }, ()=>{});
@@ -10488,7 +10527,7 @@ v8ApplyBg=function(){ qtApply(); };
 try{ qtApply(); }catch(e){ console.warn('thème',e); }
 
 /* ---- réglages : modèles + couleurs libres ---- */
-const qtThumb=T=>qtUrl({...T,v:1});
+const qtThumb=T=>qtUrl(T);
 { const _os=openSettings; openSettings=function(){ _os.apply(this,arguments);
   const COLS=[['a','Haut du fond'],['b','Bas du fond'],['d','Dessin'],['c','Boutons']];
   const inject=()=>{ const body=$('#stBody'); if(!body) return; if(body.querySelector('.qt-sec')) return;
@@ -10601,78 +10640,73 @@ QT_MOTIFS.splice(QT_MOTIFS.length-1,0,['mer','Fonds marins']);
 QT_PRESETS.splice(12,0,['mer','Fonds marins',{a:'#0C7FA6',b:'#052B4F',d:'#7DEBF0',c:'#6FE3EA',m:'mer',k:72}]);
 qtSig=''; try{ qtApply(); }catch(e){}
 
-/* =====================================================================
-   v113 — DEUX FONDS EN APLATS, ANIMÉS (Louis, 24/12) : « Grande vague » (houle) et « Sous la mer » (abysse)
-   Une seule source : qtFlat(T,t,o) rend une liste [tracé, couleur, opacité, trait] dans un cadre 1600×1000.
-   Elle sert au SVG fixe (vignettes, accueil) et au canvas animé #qtSea.
-   ===================================================================== */
-const QT_FLAT={houle:1,abysse:1};
-const qtBez=(p,n)=>{ const r=[]; for(let s=0;s+3<p.length;s+=3) for(let i=s?1:0;i<=n;i++){ const t=i/n,u=1-t,a=u*u*u,b=3*u*u*t,c=3*u*t*t,d=t*t*t; r.push([a*p[s][0]+b*p[s+1][0]+c*p[s+2][0]+d*p[s+3][0],a*p[s][1]+b*p[s+1][1]+c*p[s+2][1]+d*p[s+3][1]]); } return r; };
-const qtPt=(l,z)=>{ let s=''; for(let i=0;i<l.length;i++) s+=(i?'L':'M')+l[i][0].toFixed(1)+' '+l[i][1].toFixed(1); return s+(z?'z':''); };
-/* la grande vague : deux profils (houle qui se lève, vague qui se recourbe) et on passe de l'un à l'autre */
-const QT_GW={ dos0:[[-1.5,0],[-1,.02],[-.7,.2],[-.2,.24],[.05,.26],[.3,.22],[.5,.16]], dos1:[[-1.7,0],[-1.02,.02],[-.86,.94],[-.14,1.02],[.2,1.06],[.56,.98],[.74,.6]], ventre0:[[1.5,0],[1.1,.01],[.9,.02],[.75,.06],[.68,.08],[.6,.12],[.5,.16]], ventre1:[[1.6,0],[.72,.0],[.12,.1],[.13,.45],[.14,.7],[.46,.86],[.74,.6]] };
-function qtGreat(L,x0,y0,S,p,t,C){
-  const m=(a,b)=>a.map((v,i)=>[v[0]+(b[i][0]-v[0])*p,v[1]+(b[i][1]-v[1])*p]), P=q=>[x0+q[0]*S,y0-q[1]*S], N=44, dos=qtBez(m(QT_GW.dos0,QT_GW.dos1),N).map(P), ven=qtBez(m(QT_GW.ventre0,QT_GW.ventre1),N).map(P), n=dos.length;
-  L.push([qtPt(dos.concat(ven.slice().reverse()),1),C.fonce,1]);
-  /* les veines, du ventre au dos */
-  const mix=k=>dos.map((d,i)=>[ven[i][0]+(d[0]-ven[i][0])*k,ven[i][1]+(d[1]-ven[i][1])*k]);
-  [[.0,.13,C.clair],[.24,.36,C.moyen],[.47,.6,C.clair],[.7,.82,C.moyen]].forEach(([a,b,c])=>{ const A=mix(a), B=mix(b).map((q,i)=>{ const w=Math.pow(Math.sin(Math.PI*Math.min(1,i/(n-1)*1.02)),.6), z=A[i]; return [z[0]+(q[0]-z[0])*w,z[1]+(q[1]-z[1])*w]; }); L.push([qtPt(A.concat(B.reverse()),1),c,1]); });
-  /* l'écume : une bande sur la crête, puis les griffes */
-  const g=Math.max(0,(p-.35)/.65); if(g<=0) return; const i0=Math.round(n*(.66-.2*g)), top=dos.slice(i0), bas=top.map((d,i)=>{ const k=i/(top.length-1), e=Math.sin(Math.PI*(k*.86+.07)), sc=1+.28*Math.sin(i*.55); const v=ven[i0+i]; const dx=v[0]-d[0], dy=v[1]-d[1], l=Math.hypot(dx,dy)||1, h=Math.min(l*.72,S*.115*g*e*sc); return [d[0]+dx/l*h,d[1]+dy/l*h]; });
-  const claws=[]; const claw=(x,y,a,l,d)=>{ /* un doigt d'écume : effilé, recourbé, avec de petits crochets sur le dessus */
-    const b=a+.95, w=l*.17, nx=-Math.sin(a), ny=Math.cos(a), mx=x+Math.cos(a)*l*.62, my=y+Math.sin(a)*l*.62, ex=mx+Math.cos(b)*l*.46, ey=my+Math.sin(b)*l*.46, f=v=>v.toFixed(1);
-    claws.push('M'+f(x-nx*w)+' '+f(y-ny*w)+'C'+f(x+Math.cos(a)*l*.4-nx*w*1.25)+' '+f(y+Math.sin(a)*l*.4-ny*w*1.25)+' '+f(mx+Math.cos(a)*l*.24-nx*w*.9)+' '+f(my+Math.sin(a)*l*.24-ny*w*.9)+' '+f(ex)+' '+f(ey)+'C'+f(mx+Math.cos(a)*l*.05+nx*w*.1)+' '+f(my+Math.sin(a)*l*.05+ny*w*.1)+' '+f(x+Math.cos(a)*l*.42+nx*w*.75)+' '+f(y+Math.sin(a)*l*.42+ny*w*.75)+' '+f(x+nx*w)+' '+f(y+ny*w)+'Q'+f(x-Math.cos(a)*w*2.4)+' '+f(y-Math.sin(a)*w*2.4)+' '+f(x-nx*w)+' '+f(y-ny*w)+'z');
-    if(d>0) [[.34,-.62,.46],[.62,-.3,.4]].forEach(([u,da,k])=>claw(x+Math.cos(a)*l*u-nx*w*.8,y+Math.sin(a)*l*u-ny*w*.8,a+da,l*k,d-1)); };
-  for(let k=0;k<7;k++){ const u=.26+k*.105, i=Math.min(top.length-1,Math.round(u*(top.length-1))), q=bas[i], c=top[i], f=.5+u*.6, sw=Math.sin(t*1.5+k*.9)*.07; claw(q[0]+(c[0]-q[0])*.25,q[1]+(c[1]-q[1])*.25,1.2-u*.55+sw,S*.17*g*f*(k%2?.78:1.06),1); }
-  { const q=dos[n-1], r=dos[n-7], s1=Math.sin(t*1.3)*.05; claw(r[0]-S*.02,r[1]+S*.01,.3+s1,S*.2*g,1); claw(q[0]-S*.05,q[1]-S*.05,.72+s1,S*.24*g,2); claw(q[0]-S*.075,q[1]-S*.075,1.3+s1,S*.19*g,1); }
-  { const k=claws.join(''); L.push([k,C.trait,1,[C.trait,S*.012]]); L.push([k,C.ecume,1]); } L.push([qtPt(top.concat(bas.slice().reverse()),1),C.ecume,1]);
-  /* les embruns */
-  let e=''; const R=k=>{ const x=Math.sin(k*127.1+31.7)*43758.5453; return x-Math.floor(x); }, tip=dos[n-1]; for(let k=0;k<34;k++){ const a=-1.9+R(k)*2.5, d=S*(.1+R(k+50)*.5)*g, dr=(t*.12+R(k+90))%1, x=tip[0]-S*.2+Math.cos(a)*d+dr*S*.1, y=tip[1]-S*.12+Math.sin(a)*d+dr*dr*S*.3, r=S*(.0045+R(k+20)*.008)*(1-dr*.6); e+='M'+(x-r).toFixed(1)+' '+y.toFixed(1)+'a'+r.toFixed(1)+' '+r.toFixed(1)+' 0 1 0 '+(2*r).toFixed(1)+' 0a'+r.toFixed(1)+' '+r.toFixed(1)+' 0 1 0 '+(-2*r).toFixed(1)+' 0'; } L.push([e,C.ecume,.9*g]);
+/* =========================================================
+   ACHATS (Louis, 24/12) : une liste à part, jamais mélangée aux tâches.
+   « Acheter une coque 25€ » écrit n'importe où arrive ici. Données : achats/<id> = {title, price, url, note, date, done, doneAt, created}
+   ========================================================= */
+/* une tâche rangée dans « achats » (ancienne tâche, menu, Claude, routine) passe dans la liste ; id fixe : deux appareils ne la créent pas deux fois */
+function achSweep(){
+  if(!fresh.tasks || !fresh.achats) return;
+  const go=()=>Object.entries(S.tasks).forEach(([id,t])=>{ if(!t || t.col!=='achats' || t.done || t.cancelled || (T&&T.id===id) || PARK[id]) return;
+    /* heure posée, habitude ou rappel : c'est un moment de ta journée, ça reste une tâche */
+    if(t.at || t.recurId || String(id).startsWith('rem-')){ patchTask(id,{col:COLS.some(c=>c.id==='quotidien')?'quotidien':'inbox'},{keepTouched:true}); return; }
+    const bid='b-'+id, p=achParse(t.title,true)[0]||{title:t.title};
+    if(!S.achats[bid] || S.achats[bid].done) putAch(bid,{title:p.title, price:p.price, url:t.url||p.url, note:[t.memo,(t.subs||[]).filter(s=>!s.d).map(s=>s.t).join(', ')].filter(Boolean).join('\n')||null, date:t.day||t.planned||null, done:false, doneAt:null, created:t.created||Date.now()});
+    if(dayDoc().frog===id) putDay({frog:null});
+    if(t.spent>0) patchTask(id,{cancelled:true,cancelledAt:Date.now(),day:null},{keepTouched:true}); /* le temps déjà compté reste dans tes stats */
+    else { rec('tasks',id,t); delete S.tasks[id]; del('tasks/'+id); render(); } });
+  curBatch ? go() : silently(go);
 }
-/* o : {ciel, mer, vague:0–1 (avancement), vis:[gauche,droite]} */
-function qtFlat(T,t,o){
-  const W=1600,H=1000, L=[], a=qtDark(T.a,.13), b=qtDark(T.b,.16), d=T.d, nuit=qtMix(a,'#000000',.3);
-  if(T.m==='houle'){
-    if(o.ciel){ const x=W*.63,y=H*.4; L.push([qtRond(x,y,H*.075),qtMix(d,'#ffffff',.25),.92]); /* le Fuji, tout au fond */
-      L.push(['M650 612Q742 590 806 532Q822 516 842 516Q858 517 872 532Q938 590 1040 612z',qtMix(b,a,.42),1]); L.push(['M783 552Q800 538 806 532Q822 516 842 516Q858 517 872 532Q880 540 896 553L880 549L868 560L854 548L840 562L826 548L812 559L800 549z',qtMix(d,b,.12),1]); }
-    if(o.mer){ const n=7, col=i=>qtMix(qtMix(b,d,.2-i*.03),nuit,i/(n-.4)), v=o.vis||[0,W], vw=v[1]-v[0];
-      for(let i=0;i<n;i++){ const y=.585+i*.062+(i*i)*.0016, am=9+i*5.6, k1=.0118-i*.0011, k2=.0047-i*.0003, sp=(.34+i*.05)*(i%2?1:-1), f=x=>H*y-Math.pow(.5+.5*Math.sin(x*k1+t*sp+i*1.9),1.7)*am*1.5-Math.sin(x*k2-t*sp*.6+i*2.7)*am*.9, l=[], x0=Math.max(0,v[0]-24), x1=Math.min(W,v[1]+24), st=16;
-        if(i===4 && o.vague>0){ const S=Math.min(430,Math.max(250,vw*.36)), q=o.vague, up=q<.4?q/.4:1, dn=q>.72?(q-.72)/.28:0, es=u=>u*u*(3-2*u), p=es(Math.min(1,up)); qtGreat(L,v[0]+vw*(.3+.12*q),H*.9+S*.5*(1-es(Math.min(1,up*1.25)))+es(dn)*S*1.3,S,p,t,{fonce:qtMix(a,b,.12),moyen:qtMix(a,b,.62),clair:qtMix(b,d,.34),ecume:qtMix(d,'#ffffff',.35),trait:qtMix(a,b,.2)}); }
-        for(let x=x0;x<=x1+st;x+=st) l.push([x,f(x)]); const c=col(i), foot=[[x1+st,H+2],[x0,H+2]]; L.push([qtPt(l.concat(foot),1),c,1]);
-        /* liseré d'écume, plus épais sur les crêtes, et une bande d'ombre dessous */
-        const th=x=>1.2+Math.pow(.5+.5*Math.sin(x*k1+t*sp+i*1.9),5)*(3+i*1.5); L.push([qtPt(l.concat(l.slice().reverse().map(q=>[q[0],q[1]+th(q[0])])),1),qtMix(d,c,.14+i*.05),.95]);
-        const g=x=>f(x+38+i*9)+16+i*7, h=x=>g(x)+(5+i*2.6)*Math.max(0,Math.sin(x*k1*.8+i+t*sp*.5)); L.push([qtPt(l.map(q=>[q[0],g(q[0])]).concat(l.slice().reverse().map(q=>[q[0],h(q[0])])),1),qtMix(c,d,.13),1]); } }
-  } else {
-    const pic=(x,k,p)=>1-Math.abs(((x*k+p)%2+2)%2-1), fond=qtMix(a,b,.5);
-    if(o.ciel){ /* faisceaux nets, puis les reliefs : les mêmes que Coucher de soleil, noyés dans l'eau */
-      [[.3,.05,.2],[.46,.07,.13],[.66,.045,.17],[.8,.08,.1]].forEach(([x,w,op])=>L.push([qtPt([[W*x,0],[W*(x+w),0],[W*(x+w*2.1-.11),H*.86],[W*(x-.17),H*.86]],1),d,op*.75]));
-      for(let i=0;i<6;i++){ const y=.6+i*.075, am=H*(.17-i*.013), c=qtMix(qtMix(fond,d,.24-i*.045),nuit,Math.pow(i/5,1.15)); let p='M0 '+H; for(let x=0;x<=W;x+=8){ const v=(pic(x,.0031+i*.0005,i*.77+.2)*1.05+pic(x,.0083+i*.0011,i*1.31)*.42+pic(x,.021+i*.002,i*.6)*.13)*am; p+='L'+x+' '+(H*(y+.07)-v).toFixed(1); } L.push([p+'L'+W+' '+H+'z',c,1]); } }
-    if(o.mer){ /* la surface, vue d'en dessous */ const v=o.vis||[0,W], x0=Math.max(0,v[0]-24), x1=Math.min(W,v[1]+24);
-      for(let i=0;i<4;i++){ const y=H*(.2-i*.047), l=[[x0,-2]]; for(let x=x0;x<=x1+16;x+=16) l.push([x,y+Math.sin(x*(.0062+i*.0013)+t*(.42-i*.06)*(i%2?-1:1)+i*2)*(15-i*2)+Math.sin(x*.0151-t*.5+i)*(6-i)]); l.push([x1+16,-2]); L.push([qtPt(l,1),qtMix(d,'#ffffff',i*.12),.1+i*.055]); } }
+function putAch(id,a){ rec('achats',id,S.achats[id]); S.achats[id]=a; render(); return write('achats/'+id,a); }
+function delAch(id){ rec('achats',id,S.achats[id]); delete S.achats[id]; render(); del('achats/'+id); }
+function achAdd(items,date){ items.forEach((p,k)=>putAch(uid('b'),{title:p.title, price:p.price, url:p.url, note:null, date:date!==undefined?date:p.date, done:false, doneAt:null, created:Date.now()-k})); return items.length; }
+const achOpen=()=>Object.entries(S.achats||{}).filter(([,a])=>a&&!a.done).sort((a,b)=>(a[1].date||'9').localeCompare(b[1].date||'9') || (b[1].created||0)-(a[1].created||0));
+const achPrice=n=>n.toLocaleString('fr-FR',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2})+' €';
+function achDay(d){ const n=dayDiff(today,d); return n<0?'Prévu '+fmtDay(d):n===0?'Aujourd\'hui':n===1?'Demain':fmtDay(d).replace(/^./,c=>c.toUpperCase()); }
+const achHref=u=>/^https?:\/\//i.test(u||'')?u:null;
+const achHost=u=>{ try{ return new URL(u).hostname.replace(/^www\./,''); }catch(e){ return 'Lien'; } };
+let achSig='';
+function achRender(){
+  const n=achOpen().length;
+  document.querySelectorAll('[data-v8="achats"]').forEach(b=>{ let i=b.querySelector('.sp-n'); if(!i){ i=document.createElement('i'); i.className='sp-n'; b.appendChild(i); } i.textContent=n||''; i.hidden=!n; });
+  /* prévu pour aujourd'hui : une ligne sous le programme, pas une tâche */
+  const drop=$('#todayDrop'); if(drop){ const k=achOpen().filter(([,a])=>a.date&&a.date<=today); let b=$('#achToday'); if(!k.length){ if(b) b.remove(); }
+    else { if(!b){ b=document.createElement('button'); b.type='button'; b.id='achToday'; b.onclick=()=>v8Go('achats'); drop.appendChild(b); } const h='<span>🛒 À acheter : '+esc(k.slice(0,3).map(([,a])=>a.title).join(', '))+(k.length>3?' et '+(k.length-3)+' de plus':'')+'</span><i aria-hidden="true">›</i>'; if(b.innerHTML!==h) b.innerHTML=h; } }
+  const box=$('#achBox'); if(!box) return;
+  if(!box.firstChild){
+    box.innerHTML='<form class="ach-add" autocomplete="off"><input id="achIn" placeholder="Ajouter un achat…" aria-label="Ajouter un achat" enterkeyhint="done"><button type="submit" class="btn-accent">Ajouter</button></form><div id="achList"></div>';
+    box.querySelector('form').onsubmit=e=>{ e.preventDefault(); const i=$('#achIn'), L=achParse(i.value); if(!L.length){ i.focus(); return; } achAdd(L); i.value=''; sfx('done'); buzz(12); i.focus(); };
   }
-  return L;
+  const L=achOpen(), D=Object.entries(S.achats||{}).filter(([,a])=>a&&a.done).sort((a,b)=>(b[1].doneAt||0)-(a[1].doneAt||0));
+  const sig=JSON.stringify([L,D,today]); if(sig===achSig) return; achSig=sig;
+  const was=$('#achDone'), open=was&&was.open, sum=L.reduce((s,[,a])=>s+(+a.price||0),0), priced=L.filter(([,a])=>a.price).length;
+  const row=([id,a])=>{ const u=achHref(a.url), late=a.date&&a.date<=today, sub=[a.date&&!a.done?'<b'+(late?' class="late"':'')+'>'+esc(achDay(a.date))+'</b>':'', a.note?esc(a.note.split('\n')[0]):''].filter(Boolean).join(' · ');
+    return '<div class="ach-r'+(a.done?' done':'')+'" data-id="'+esc(id)+'"><button type="button" class="ach-ck" data-k="ck" aria-label="'+(a.done?'Remettre à acheter':'Marquer comme acheté')+'">✓</button><button type="button" class="ach-t" data-k="ed"><span>'+esc(a.title)+'</span>'+(sub?'<small>'+sub+'</small>':'')+'</button>'+
+      (u&&!a.done?'<a class="ach-l" href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(achHost(u))+' ↗</a>':'')+(a.price?'<span class="ach-p">'+achPrice(+a.price)+'</span>':'')+'</div>'; };
+  $('#achList').innerHTML=(L.length?'<div class="ach-card">'+L.map(row).join('')+(priced>1?'<div class="ach-sum"><span>Total'+(priced<L.length?' de ceux qui ont un prix':'')+'</span><b>'+achPrice(sum)+'</b></div>':'')+'</div>':'<div class="ach-empty"><b>Rien à acheter</b><span>Écris « Acheter… » dans une nouvelle tâche : ça arrive ici tout seul.</span></div>')+
+    (D.length?'<details id="achDone"'+(open?' open':'')+'><summary>Achetés <span>'+D.length+'</span></summary><div class="ach-card">'+D.slice(0,60).map(row).join('')+'</div><button type="button" class="link-btn" id="achClr">Vider les achetés</button></details>':'');
+  $('#achList').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{ const r=b.closest('.ach-r'), id=r.dataset.id, a=S.achats[id]; if(!a) return;
+    if(b.dataset.k==='ed'){ achEdit(id); return; }
+    if(a.done){ putAch(id,{...a,done:false,doneAt:null}); return; }
+    r.classList.add('done'); sfx('done'); buzz(12); setTimeout(()=>{ const c=S.achats[id]; if(!c||c.done) return; putAch(id,{...c,done:true,doneAt:Date.now()}); toast('Acheté : '+c.title); },320); });
+  const cl=$('#achClr'); if(cl) cl.onclick=()=>{ D.forEach(([id])=>delAch(id)); toast(D.length+' achat'+(D.length>1?'s effacés':' effacé')); };
 }
-const qtRond=(x,y,r)=>'M'+(x-r)+' '+y+'a'+r+' '+r+' 0 1 0 '+2*r+' 0a'+r+' '+r+' 0 1 0 '+(-2*r)+' 0z';
-function qtFlatArt(T,o){
-  const a=qtDark(T.a,.13), b=qtDark(T.b,.16), d=T.d, h=T.m==='houle', cx=h?.63:.52, cy=h?.4:0;
-  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="1600" height="1000" preserveAspectRatio="xMidYMax slice"><defs><linearGradient id="s" x2="0" y2="1">'+(h?'<stop stop-color="'+a+'"/><stop offset=".62" stop-color="'+qtMix(b,d,.1)+'"/>':'<stop stop-color="'+qtMix(a,d,.3)+'"/><stop offset=".3" stop-color="'+a+'"/><stop offset="1" stop-color="'+b+'"/>')+'</linearGradient><radialGradient id="h"><stop stop-color="'+d+'" stop-opacity="'+(h?.42:.38)+'"/><stop offset=".5" stop-color="'+d+'" stop-opacity=".12"/><stop offset="1" stop-color="'+d+'" stop-opacity="0"/></radialGradient></defs><rect width="1600" height="1000" fill="url(#s)"/><ellipse cx="'+cx*1600+'" cy="'+cy*1000+'" rx="620" ry="430" fill="url(#h)"/>'+
-    qtFlat(T,3,o).map(([p,f,op,tr])=>'<path d="'+p+'" fill="'+(f||'none')+'" opacity="'+op+'"'+(tr?' stroke="'+tr[0]+'" stroke-width="'+tr[1].toFixed(1)+'" stroke-linejoin="round" stroke-linecap="round"':'')+'/>').join('')+'</svg>';
+function achEdit(id){
+  const a=S.achats[id]; if(!a) return;
+  openModal('<h3>Achat</h3><div class="field"><label for="acT">Quoi</label><input id="acT" class="inp" value="'+esc(a.title)+'"></div>'+
+    '<div class="row"><div class="field"><label for="acP">Prix (€)</label><input id="acP" class="inp" inputmode="decimal" value="'+(a.price?String(a.price).replace('.',','):'')+'"></div><div class="field"><label for="acD">Pour quand</label><input id="acD" class="inp" type="date" value="'+(a.date||'')+'"></div></div>'+
+    '<div class="field"><label for="acU">Lien</label><input id="acU" class="inp" type="url" placeholder="https://" value="'+esc(a.url||'')+'"></div>'+
+    '<div class="field"><label for="acN">Note</label><textarea id="acN" class="inp" rows="2" placeholder="Taille, couleur, magasin…">'+esc(a.note||'')+'</textarea></div>'+
+    '<div class="ach-more"><button type="button" class="link-btn" data-tk>En faire une tâche</button><button type="button" class="link-btn" data-rm>Supprimer</button></div>'+
+    '<div class="mfoot"><button class="puff" data-x>Annuler</button><button class="btn-accent puff" data-ok>Enregistrer</button></div>', m=>{
+    const v=s=>m.querySelector(s).value.trim();
+    const ok=()=>{ const title=v('#acT'); if(!title){ m.querySelector('#acT').focus(); return; } const pr=parseFloat(v('#acP').replace(/\s/g,'').replace(',','.')); let u=v('#acU'); if(u && !/^https?:\/\//i.test(u)) u='https://'+u.replace(/^[a-z]+:\/*/i,'');
+      closeModal(); putAch(id,{...S.achats[id]||a, title, price:pr>0?pr:null, date:v('#acD')||null, url:u||null, note:v('#acN')||null}); };
+    m.querySelector('[data-x]').onclick=closeModal; m.querySelector('[data-ok]').onclick=ok;
+    m.querySelectorAll('input').forEach(i=>i.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); ok(); } });
+    m.querySelector('[data-rm]').onclick=()=>{ closeModal(); delAch(id); toast('Achat supprimé'); };
+    m.querySelector('[data-tk]').onclick=()=>{ closeModal(); delAch(id); putTask(uid('t'),newTask({title:a.title, col:'inbox', imp:null, planned:a.date&&a.date>today?a.date:null, day:a.date&&a.date<=today?today:null, ...(a.url?{url:a.url}:{}), ...(a.note?{memo:a.note}:{})})); toast('Mise dans tes tâches, À trier'); };
+  });
 }
-
-/* la version animée : un seul canvas, seulement la bande qui bouge. Sans carte graphique : 18 images/s et 1 point par pixel */
-let qtVivKey='', qtGwT=0;
-function qtViv(T){
-  const flat=!!QT_FLAT[T.m], root=document.documentElement, key=flat?[T.m,T.a,T.b,T.d].join():''; root.classList.toggle('qt-viv',flat); root.classList.toggle('qt-anim',flat||T.m==='mer'); if(key===qtVivKey) return; qtVivKey=key;
-  const old=document.getElementById('qtViv'); if(old) old.remove(); if(!flat) return; root.style.setProperty('--qt-imgb','url("data:image/svg+xml,'+encodeURIComponent(qtFlatArt(T,{ciel:1})).replace(/'/g,'%27')+'")');
-  const c=document.createElement('canvas'), g=c.getContext('2d'), lite=qtLite(), calme=matchMedia('(prefers-reduced-motion:reduce)').matches; c.id='qtViv'; const bg=document.getElementById('qtBg'); bg.appendChild(c); let k=0, x0=0, y0=0, w=0, h=0; const [ya,yb]=T.m==='houle'?[.4,1]:[0,.26]; qtGwT=performance.now()+9000;
-  const taille=()=>{ w=innerWidth; h=bg.offsetHeight||innerHeight; const z=Math.max(w/1600,h/1000), r=lite?1:Math.min(2,devicePixelRatio||1), top=Math.round(h-1000*z*(1-ya)), H=Math.ceil(1000*z*(yb-ya)); k=z*r; x0=(1600-w/z)/2; y0=ya*1000; c.width=Math.round(w*r); c.height=Math.round(H*r); c.style.cssText='position:absolute;left:0;top:'+top+'px;width:'+w+'px;height:'+H+'px'; };
-  const draw=t=>{ if(!c.isConnected) return; if(innerWidth!==w || (bg.offsetHeight||innerHeight)!==h) taille(); let q=(t-qtGwT)/15000; if(q>1){ qtGwT=t+30000+Math.random()*35000; q=0; }
-    g.setTransform(k,0,0,k,-x0*k,-y0*k); g.clearRect(x0,y0,w/k*4,1000); for(const [p,f,op,tr] of qtFlat(T,t/1000,{mer:1,vague:calme?0:Math.max(0,q),vis:[x0,1600-x0]})){ const P=new Path2D(p); g.globalAlpha=op; if(f){ g.fillStyle=f; g.fill(P); } if(tr){ g.strokeStyle=tr[0]; g.lineWidth=tr[1]; g.lineJoin='round'; g.stroke(P); } } };
-  let last=0; const pas=t=>{ if(!c.isConnected) return; if(t-last>=(lite?52:30)){ last=t; draw(t); } if(calme) return; if(document.hidden) setTimeout(()=>requestAnimationFrame(pas),1000); else requestAnimationFrame(pas); }; taille(); draw(performance.now()); requestAnimationFrame(pas);
-}
-{ const _a=qtArt; qtArt=function(T,W,H){ return QT_FLAT[T.m]?qtFlatArt(T,{ciel:1,mer:1,vague:T.v?.55:0}):_a.apply(this,arguments); }; }
-{ const _q=qtApply; qtApply=function(T0){ _q.apply(this,arguments); const T=T0||qtGet(); try{ document.documentElement.style.setProperty('--qt-d',T.d); document.documentElement.style.setProperty('--qt-b',T.b); qtViv(T); }catch(e){ console.warn('vague',e); } }; }
-QT_MOTIFS.splice(4,0,['houle','Grande vague'],['abysse','Sous la mer']); QT_MOTIFS.find(m=>m[0]==='mer')[1]='Poissons';
-QT_PRESETS.splice(13,0,['houle','Grande vague',{a:'#0A1836',b:'#2F5F93',d:'#F6E3BD',c:'#F4C978',m:'houle',k:78}],['abysse','Sous la mer',{a:'#0A2E5C',b:'#0A1A3C',d:'#8FD8F2',c:'#86D3F0',m:'abysse',k:78}]);
-qtSig=''; try{ qtApply(); }catch(e){}
+{ const _a=spAfterRender; spAfterRender=function(){ const r=_a.apply(this,arguments); try{ achSweep(); achRender(); }catch(e){ console.warn('achats',e); } return r; }; }
 })();
