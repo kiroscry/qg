@@ -20,11 +20,17 @@ try{ if('serviceWorker' in navigator){ navigator.serviceWorker.addEventListener(
 let upNew = 0, upAt = Date.now();
 const upFree = () => { const r = window.QG_run && window.QG_run(), a = document.activeElement, m = document.getElementById('modalRoot');
   return !(r && r.st === 'run') && !(m && m.innerHTML) && !(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.value) && !document.querySelector('#voRec,#qgRace,#qgCity'); };
-const upTry = () => { if(!upNew || !navigator.onLine || !upFree()) return; try{ if(sessionStorage.getItem('qg.up') === String(upNew)) return; sessionStorage.setItem('qg.up', String(upNew)); }catch(e){ return; } location.reload(); };
+/* le site peut encore servir l'ancienne page quelques minutes après une publication : on ne recharge que si la nouvelle arrive vraiment, et on réessaie tant qu'on est en retard */
+let upBusy = false;
+const upTry = async () => { if(!upNew || upBusy || !navigator.onLine || !upFree()) return; upBusy = true;
+  try{ if(Date.now() - (+sessionStorage.getItem('qg.upAt') || 0) < 5 * 60000) return;
+    const t = await (await fetch('./', { cache:'reload' })).text(), v = +(t.match(/"v": *(\d+)/) || [])[1]; if(!(v >= upNew) || !upFree()) return;
+    sessionStorage.setItem('qg.upAt', String(Date.now())); location.reload(); }catch(e){} finally{ upBusy = false; } };
 async function upCheck(){ if(!navigator.onLine || Date.now() - upAt < 10 * 60000) return; upAt = Date.now();
   try{ const t = await (await fetch('index.html?chk=' + upAt, { cache:'no-store' })).text(), v = +(t.match(/"v": *(\d+)/) || [])[1]; if(v > (CFG.v || 0)) upNew = v; }catch(e){} }
 document.addEventListener('visibilitychange', () => { if(document.hidden) return setTimeout(() => { if(document.hidden) upTry(); }, 3000); upTry(); upCheck().then(upTry); });
-setInterval(() => upCheck().then(() => { if(document.hidden) upTry(); }), 60000);
+// fenêtre cachée, ou posée sur l'accueil : rien à perdre, on se met à jour
+setInterval(() => upCheck().then(() => { if(document.hidden || document.getElementById('qgHub')) upTry(); }), 60000);
 
 /* ---------- écran d'accueil : profils + classement, puis connexion par mot de passe ---------- */
 let sessionReady, curSession = null, entered = false;
@@ -1856,8 +1862,9 @@ const rowAge = r => Date.now() - new Date(r.updated_at || 0).getTime();
 const otherDev = () => { const v = LG.me && LG.me.ville && LG.me.ville.run; return !!(v && v.dev !== devId() && v.st !== 'stop' && Date.now() - v.at < FRESH && !(window.QG_run && QG_run())); };
 const getRace = () => lsGet('qg.race', null);
 const runSig = v => v && [v.st, v.t, v.c, v.hid, v.since, v.race && v.race.h, v.race && v.race.t0];
+const raceW = t0 => window.QG_workSince ? QG_workSince(ymdL(new Date(t0))) : null;
 const dayWork0 = t0 => (window.QG_workSince && QG_workSince(ymdL(new Date(t0)))) || 0;
-const myDist = R => { const w = dayWork0(R.t0) - R.base; return Math.max(0, Math.min(w, (Date.now() - R.t0) / 1000)); };
+const myDist = R => { const w = dayWork0(R.t0) - R.base - (R.x || 0); return Math.max(0, Math.min(w, (Date.now() - R.t0) / 1000)); };
 function myRun(){
   const R = window.QG_run && QG_run(), race = getRace(); if(!R && !race) return null;
   const s = lsGet('qg.sess', null), show = lsGet('qg.showTask', true), title = R && show && R.t && R.t !== R.c ? R.t.slice(0, 80) : '';
@@ -1866,6 +1873,7 @@ function myRun(){
 const myMsg = () => { const a = lsGet('qg.raceMsg', null), b = LG.me && LG.me.ville && LG.me.ville.msg; return !a ? b || null : !b || a.at >= b.at ? a : b; };
 function villeRow(){
   const v = citySnap(); if(!v) return null;
+  v.app = CFG.v; // version ouverte, pour voir tout de suite qui est resté sur une ancienne
   v.run = otherDev() ? LG.me.ville.run : myRun(); const m = myMsg(); if(m) v.msg = m; return v;
 }
 async function runPush(){
@@ -1916,9 +1924,21 @@ function joinSheet(to){
     d.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { d.remove(); start(); location.hash = '#jour'; setTimeout(() => { window.QG_quick && QG_quick(b.dataset.c); setTimeout(go, 500); setTimeout(() => lgSync().catch(() => {}), 2500); }, 300); });
   });
 }
-/* après une correction à la main : la distance reste entre 0 et le temps écoulé depuis le départ, et repart de là */
-window.QG_raceFix = () => { const r = getRace(), w = r && window.QG_workSince && QG_workSince(ymdL(new Date(r.t0))); if(!r || w == null) return;
-  const el = (Date.now() - r.t0) / 1000; r.base = Math.min(w, Math.max(r.base, w - el)); raceSet(r); raceTick(); };
+/* la distance reste entre 0 et le temps écoulé depuis le départ. Vérifié à chaque seconde, donc valable pour tout ce qui change le temps
+   (✏️, pause comptée en travail, tâche cochée avec sa durée, séance supprimée, autre appareil…) : sinon la course avancerait encore pendant une pause */
+function raceNorm(r){ const w = raceW(r.t0); if(w == null) return r; const el = (Date.now() - r.t0) / 1000, k = r.h + r.t0; let b = r.base, x = r.x || 0;
+  // x = temps ajouté qui dépasse le temps écoulé, mis de côté ; du temps retiré se prend d'abord là (ajouter 2 h par erreur puis les enlever ne change rien)
+  // on ne baisse le départ que sur une vraie baisse vue en direct, jamais au démarrage (tâches pas encore toutes chargées)
+  if(RC.wk === k && w < RC.w - 2){ x = Math.max(0, x - (RC.w - w)); if(w < b + x){ x = Math.max(0, w - b); b = Math.min(b, w); } } RC.w = w; RC.wk = k;
+  if(w - b - x > el + 2) x = w - b - el;
+  if(b !== r.base || x !== (r.x || 0)){ r.base = b; r.x = x; raceSet(r); } return r; }
+window.QG_raceFix = raceTick;
+/* temps noté à la main sur une tâche faite sans chrono : il compte dans la journée, pas dans la course */
+window.QG_raceSkip = s => { const r = getRace(); if(r && s > 0){ r.base += s; raceSet(r); } };
+/* mon temps affiché dans la course = le chiffre du chrono lui-même (même fonction, même instant) ; les autres sont situés par leur écart avec moi */
+const raceChr = () => { const c = window.QG_chrono && QG_chrono(); return c || ''; };
+window.QG_raceClock = c => document.querySelectorAll('.rc-chr').forEach(e => { if(e.textContent !== c) e.textContent = c; });
+const raceT = (x, me) => { if(!me) return clk(x.d); if(x.mine) return raceChr() || clk(x.d); const g = x.d - me.d; return Math.abs(g) < 3 ? 'à égalité' : (g > 0 ? '+ ' : '− ') + clk(Math.abs(g)); };
 /* notif « il t'a dépassé » à celui que je double, même QG fermé : seulement s'il est dans la course, une par personne toutes les 30 min */
 function racePush(to){ const L = lsGet('qg.racePush', {}); if(Date.now() - (L[to] || 0) < 30 * 60e3) return; L[to] = Date.now(); lsSet('qg.racePush', L); lgFn({ action:'notify', kind:'race', to }).catch(() => {}); }
 /* les coureurs, du premier au dernier */
@@ -1948,6 +1968,7 @@ function raceTick(){
   // chrono arrêté : 10 min pour en relancer un, sinon la course est finie pour moi
   if(race && !R){ if(!race.gone){ race.gone = now; lsSet('qg.race', race); } else if(now - race.gone > 10 * 60e3){ raceSet(null); race = null; raceClose(); } }
   else if(race && race.gone){ delete race.gone; lsSet('qg.race', race); }
+  if(race && R) race = raceNorm(race);
   // tout changement (pause, reprise, tâche, course) part tout de suite
   // et une correction du temps (✏️, pause comptée en travail, séance modifiée…) aussi : les autres prolongent ma distance depuis mon dernier envoi, on vérifie qu'ils tombent juste
   if(!otherDev()){ const mr = myRun(), sent = LG.me.ville && LG.me.ville.run, sig = JSON.stringify(runSig(mr));
@@ -2026,14 +2047,14 @@ function raceDraw(d, race, L, i){
   const by = L.slice().sort((a, b) => a.r.owner < b.r.owner ? -1 : 1), top = L.length ? L[0].d : 0, span = Math.max(300, top - (L.length ? L[L.length - 1].d : 0));
   // les couloirs gardent leur place : on ne les recrée que si les coureurs changent
   put('#rcL', by.map((x, k) => '<div class="rc-lane" data-k="' + k + '" style="--c:' + x.v.col + ';--k:' + k + ';--n:' + by.length + '"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="rl-f" d="' + creteD(k) + 'V260H0z"/><path class="rl-l" d="' + creteD(k) + '"/></svg><div class="rc-tr"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="' + creteD(k) + '"/></svg></div><span class="rc-nm">' + escH(x.r.name) + (x.mine ? ' (toi)' : '') + '</span><div class="rc-bub"></div><div class="rc-run"><div class="rc-av">' + avOf(x.r) + '<span class="rc-fx"></span></div></div></div>').join(''));
-  by.forEach((x, k) => { const el = q('[data-k="' + k + '"]'), go = x.v.st === 'run', m = msgOf(x.r, race), fx = go ? clk(x.d) : x.v.st === 'stop' ? 'Arrêté' : x.v.st === 'off' ? 'Hors ligne' : 'En pause', px = 84 - 70 * (top - x.d) / span, bub = m && now - m.at < 5 * 60e3 ? m.x : '';
+  by.forEach((x, k) => { const el = q('[data-k="' + k + '"]'), go = x.v.st === 'run', m = msgOf(x.r, race), fx = go ? raceT(x, L[i]) : x.v.st === 'stop' ? 'Arrêté' : x.v.st === 'off' ? 'Hors ligne' : 'En pause', px = 84 - 70 * (top - x.d) / span, bub = m && now - m.at < 5 * 60e3 ? m.x : '';
     el.classList.toggle('stop', !go); el.dataset.px = px.toFixed(1); creteGo(); el.classList.toggle('av', px > 50);
-    const f = el.querySelector('.rc-fx'), b = el.querySelector('.rc-bub'); if(f.textContent !== fx) f.textContent = fx; if(b.textContent !== bub) b.textContent = bub; });
+    const f = el.querySelector('.rc-fx'); f.classList.toggle('rc-chr', go && x.mine && !!raceChr()); const b = el.querySelector('.rc-bub'); if(f.textContent !== fx) f.textContent = fx; if(b.textContent !== bub) b.textContent = bub; });
   q('.rc-track').classList.toggle('go', L.some(x => x.v.st === 'run'));
   const host = LG.rows.find(r => r.owner === race.h), old = host && host.owner !== LG.me.owner && !(host.ville && host.ville.b);
   const ban = RC.ban && now - RC.ban.at < 8000 ? RC.ban.x : old ? host.name + ' a encore l\'ancienne version du QG : recharger la page suffit' : L.length < 2 ? 'Personne d\'autre dans la course pour l\'instant' : gapTxt(L, i); put('#rcB', escH(ban));
   put('#rcC', L.map((x, k) => { const m = msgOf(x.r, race), st = x.v.st, lab = st === 'run' ? 'Bosse' : st === 'pause' ? 'En pause depuis ' + sinceTxt(x.v.since) : st === 'stop' ? 'A arrêté' : 'Plus de nouvelles depuis ' + sinceTxt(x.v.at || new Date(x.r.updated_at).getTime());
-    return '<div class="rc-c' + (x.mine ? ' me' : '') + '"><i>' + (k + 1) + '</i><div><b>' + escH(x.r.name) + (x.mine ? ' (toi)' : '') + '</b><span class="rc-st ' + st + '">' + lab + '</span>' + (st === 'stop' || x.v.hid ? '' : '<p>' + what(x.v) + '</p>') + (m ? '<p class="rc-say">' + escH(m.x) + ' <small>' + ago(m.at) + '</small></p>' : '') + '</div><em>' + clk(x.d) + (k ? '<small>à ' + clk(top - x.d) + '</small>' : '') + '</em></div>'; }).join(''));
+    return '<div class="rc-c' + (x.mine ? ' me' : '') + '"><i>' + (k + 1) + '</i><div><b>' + escH(x.r.name) + (x.mine ? ' (toi)' : '') + '</b><span class="rc-st ' + st + '">' + lab + '</span>' + (st === 'stop' || x.v.hid ? '' : '<p>' + what(x.v) + '</p>') + (m ? '<p class="rc-say">' + escH(m.x) + ' <small>' + ago(m.at) + '</small></p>' : '') + '</div><em>' + (x.mine && raceChr() ? '<span class="rc-chr">' + raceChr() + '</span><small>ton chrono</small>' : raceT(x, L[i])) + '</em></div>'; }).join(''));
   const R = QG_run(); put('#rcP', !R ? 'Relancer un chrono' : R.st === 'run' ? 'Me mettre en pause' : 'Reprendre');
   const m = myMsg(), left = m ? RACE_MSG_GAP - (now - m.at) : 0, inp = q('#rcI'), btn = q('#rcS'), ph = left > 0 ? 'Prochain message dans ' + Math.ceil(left / 60e3) + ' min' : 'Un message (1 toutes les 30 min)';
   inp.disabled = btn.disabled = left > 0; if(inp.placeholder !== ph) inp.placeholder = ph;

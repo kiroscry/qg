@@ -17,7 +17,9 @@ self.addEventListener('fetch', e => {
   if(!own && !cdn) return; // Supabase, Google : toujours en direct
   // réseau d'abord (pour avoir la dernière version), cache si pas de réseau
   const local = () => caches.match(r).then(m => m || caches.match(u.origin + u.pathname)).then(m => m || (r.mode === 'navigate' ? caches.match('./index.html') : undefined));
-  const net = fetch(r).then(res => { if(res && res.ok){ const cp = res.clone(), cp2 = own && u.search ? res.clone() : null; caches.open(CACHE).then(c => { c.put(r, cp); if(cp2) c.put(u.origin + u.pathname, cp2); }); } return res; });
+  // la page elle-même : jamais une copie gardée par le navigateur ou par le site, sinon on reste sur l'ancienne version
+  const page = own && r.mode === 'navigate' && /\/(index\.html)?$/.test(u.pathname);
+  const net = (page ? fetch(u.origin + u.pathname + '?chk=' + Date.now(), { cache: 'no-store' }) : fetch(r)).then(res => { if(res && res.ok){ const cp = res.clone(), cp2 = own && u.search ? res.clone() : null; caches.open(CACHE).then(c => { c.put(r, cp); if(cp2) c.put(u.origin + u.pathname, cp2); }); } return res; });
   // réseau mort mais « connecté » (wifi de train) : au bout de 5 s on ouvre la copie locale
   // (jamais un ancien app.js à la place du nouveau : pour un fichier numéroté, seulement la copie exacte)
   // une fois le réseau reconnu mort, les fichiers suivants n'attendent plus

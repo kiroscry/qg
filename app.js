@@ -279,7 +279,7 @@ function toggleDone(id, fromEl, askedSpent){
     askSpent(t, (sec, pz) => {
       if(sec>0){ const work=sec-pz, e0=(t.estOrig||t.est||0)*60;
         /* v91 : le temps choisi à la main (ex. un cours de 2 h) compte dans « Bossé aujourd'hui », la barre du jour et les stats */
-        v8Credit(id, work, pz, pz?1:0, Date.now());
+        v8Credit(id, work, pz, pz?1:0, Date.now()); if(window.QG_raceSkip) QG_raceSkip(work);
         const p={manualTime:true};
         if(e0 && !t.misEst && work<e0) p.earlyBy=Math.round(e0-work);
         patchTask(id,p,{keepTouched:true}); }
@@ -7658,6 +7658,7 @@ function v8FocusTick(){
     if(neg && !T.asked){ T.asked=true; saveT(); try{ qgAlarm(t.title||''); }catch(e){ beep(); } if(T.mini) setMini(false); }
   } else if(dur.innerHTML){ dur.innerHTML=''; dur.dataset.h=''; }
   const set=(id,v)=>{ const b=$('#'+id+' b'); if(b && b.textContent!==v) b.textContent=v; };
+  if(window.QG_raceClock) QG_raceClock(v8clk(D.w));
   set('v8MW', v8clk(D.w)); set('v8MP', v8clk(D.p)); set('v8MT', v8clk(D.tot));
   { /* % de pause par rapport au travail d'aujourd'hui sur cette tâche ; la case rougit jusqu'à 50 % */
     const mp=$('#v8MP'), pp=$('#v8PP'); if(mp && pp){
@@ -10240,6 +10241,7 @@ window.QG_runSubj=()=>{ try{ const t=T&&T.start&&S.tasks[T.id]; return t&&isStud
 window.QG_city={V95:()=>V95, RAR:()=>V95_RAR, bld:()=>bld(), put:(b)=>putBuild(b), inv:(B)=>inv(B), chest:(r,src)=>grantChest(r,src,null,0), give:(B,it)=>{ inv(B); if(!Array.isArray(B.inv.sp)) B.inv.sp=[]; B.got=B.got||{}; B.log=B.log||[]; return v95Give(B,it); }};
 /* course d'avatars : état du chrono, pause, temps travaillé depuis un jour donné (toutes tâches, chrono en cours compris) */
 window.QG_run=()=>{ try{ const t=T&&S.tasks[T.id]; if(!t || (!T.start && T.pausedAt==null)) return null; const c=COL[t.col], st=isStudy(t); return {st:T.start?'run':'pause', id:T.id, t:st?String(t.title||''):'', c:st&&c?c.name:'', col:st&&c?c.c:'', since:T.start||T.pausedAt}; }catch(e){ return null; } };
+window.QG_chrono=()=>{ try{ return T&&S.tasks[T.id]&&(T.start||T.pausedAt!=null)?v8clk(v8DayOf(T.id).w):null; }catch(e){ return null; } };
 window.QG_workSince=(day)=>{ try{ let s=0; for(const t of Object.values(S.tasks||{})) for(let d=day,k=0;d<=today&&k<8;d=addDays(d,1),k++) s+=runSec(t,d)||0; return s+(T?v8Live().w:0); }catch(e){ return null; } };
 window.QG_pauseToggle=()=>{ if(!T) return false; if(T.start) v8PauseNow(); else { const seg=T.pausedAt?(Date.now()-T.pausedAt)/1000:0; if(seg>=15*60){ setMini(false); v8LongPause(seg); return 'ask'; } v8Resume(); } try{ v8FocusTick(); }catch(e){} return true; };
 /* la ville d'un autre joueur, avec le même dessin que la sienne. Tout ce qui vient de lui est filtré. */
