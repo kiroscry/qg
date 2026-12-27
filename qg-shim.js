@@ -43,9 +43,11 @@ const DIVS0 = [['Bronze','🥉'],['Argent','🥈'],['Or','🥇'],['Saphir','💠
 const fhA = s => { const m = Math.round((s || 0) / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); };
 function monA(){ const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function enter(s){ if(entered) return; entered = true; try{ sessionStorage.setItem('qg.entered', '1'); }catch(e){} const l = document.getElementById('qgLogin'); if(l) l.remove(); sessionReady(s); }
+const QG_GATE0={on:true,c:"--bg: #1c1d2e; --rail: rgba(22,23,37,0.8096); --s1: #232435; --s2: #2a2b3b; --s3: #333443; --s4: #3d3e4c; --v8-glass: rgba(35,36,53,0.88); --line: rgba(164,165,171,0.16); --line2: rgba(164,165,171,0.25); --line3: rgba(164,165,171,0.36); --ink2: #cacbce; --ink3: #afb0b5; --ink4: #898a92; --qh: 237; --qs: 0.97; --accent: #FFA45C; --v8-a: #FFA45C; --accent-ink: #0B1420; --qt-top: #17233F;  --qt-x: 78%; --qt-d: #FFC27A; --qt-b: #C2553A; --glow: transparent; --qt-img: url(\"data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1600 1000%22 width=%221600%22 height=%221000%22 preserveAspectRatio=%22xMidYMax slice%22%3E%3Cdefs%3E%3ClinearGradient id=%22s%22 x2=%220%22 y2=%221%22%3E%3Cstop stop-color=%22%2317233F%22/%3E%3Cstop offset=%221%22 stop-color=%22%23af4d34%22/%3E%3C/linearGradient%3E%3CradialGradient id=%22h%22%3E%3Cstop stop-color=%22%23FFC27A%22 stop-opacity=%220.7%22/%3E%3Cstop offset=%22.5%22 stop-color=%22%23FFC27A%22 stop-opacity=%220.2%22/%3E%3Cstop offset=%221%22 stop-color=%22%23FFC27A%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3ClinearGradient id=%22b0%22 x2=%220%22 y2=%221%22%3E%3Cstop stop-color=%22%23c77049%22 stop-opacity=%220%22/%3E%3Cstop offset=%221%22 stop-color=%22%23c77049%22 stop-opacity=%220.3%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22b1%22 x2=%220%22 y2=%221%22%3E%3Cstop stop-color=%22%23c77049%22 stop-opacity=%220%22/%3E%3Cstop offset=%221%22 stop-color=%22%23c77049%22 stop-opacity=%220.2%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22b2%22 x2=%220%22 y2=%221%22%3E%3Cstop stop-color=%22%23c77049%22 stop-opacity=%220%22/%3E%3Cstop offset=%221%22 stop-color=%22%23c77049%22 stop-opacity=%220.1%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22b3%22 x2=%220%22 y2=%221%22%3E%3Cstop stop-color=%22%23c77049%22 stop-opacity=%220%22/%3E%3Cstop offset=%221%22 stop-color=%22%23c77049%22 stop-opacity=%220.1%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22b4%22 x2=%220%22 y2=%221%22%3E%3Cstop stop-color=%22%23c77049%22 stop-opacity=%220%22/%3E%3Cstop offset=%221%22 stop-color=%22%23c77049%22 stop-opacity=%220.0%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22b5%22 x2=%220%22 y2=%221%22%3E%3Cstop stop-color=%22%23c77049%22 stop-opacity=%220%22/%3E%3Cstop offset=%221%22 stop-color=%22%23c77049%22 stop-opacity=%220.0%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%221600%22 height=%221000%22 fill=%22url(%23s)%22/%3E%3Cellipse cx=%221088%22 cy=%22500%22 rx=%22576%22 ry=%22512%22 fill=%22url(%23h)%22/%3E%3Ccircle cx=%221088%22 cy=%22460%22 r=%2262%22 fill=%22%23ffe4c3%22 opacity=%22.6%22/%3E%3Cpath d=%22M0 1000L0 623.9L20 610.9L40 590.7L60 582L80 568L100 558.9L120 540.6L140 532.1L160 527.7L180 513.9L200 511.9L220 508.5L240 500.4L260 499.6L280 496.3L300 495.2L320 492.4L340 497.2L360 505L380 500.5L400 505.1L420 515.6L440 509.8L460 494.6L480 485.5L500 483.7L520 472.7L540 469.9L560 465.1L580 464L600 461.4L620 463.2L640 455.4L660 458.3L680 464.9L700 465.6L720 481.8L740 484.9L760 494.9L780 505.7L800 517L820 522.9L840 534.8L860 536.6L880 541L900 535.7L920 536.5L940 537.8L960 531.8L980 532.5L1000 536.9L1020 544.5L1040 546.1L1060 553.1L1080 556.9L1100 567.8L1120 575.3L1140 570.4L1160 570.1L1180 572L1200 568.4L1220 570.5L1240 567.8L1260 572.9L1280 567.5L1300 556.7L1320 538.3L1340 533.2L1360 522.8L1380 511.8L1400 504.1L1420 496.4L1440 486.8L1460 481.7L1480 474.4L1500 469.7L1520 473.1L1540 469.8L1560 470.6L1580 473.5L1600 479.5L1600 1000z%22 fill=%22%23ca754c%22/%3E%3Crect y=%22530%22 width=%221600%22 height=%22130%22 fill=%22url(%23b0)%22/%3E%3Cpath d=%22M0 1000L0 593L20 593.6L40 589.2L60 585.9L80 578.6L100 580.8L120 583.6L140 579.4L160 585.6L180 589.8L200 596.2L220 596L240 607.5L260 618.8L280 628.1L300 645.3L320 654.2L340 675.1L360 686.4L380 693.5L400 676.2L420 661.7L440 645.8L460 629.4L480 623.6L500 606.1L520 598.2L540 587.5L560 586.9L580 577L600 577.6L620 572.2L640 569.1L660 570.3L680 579.8L700 576.3L720 579.3L740 583.7L760 587.5L780 582.6L800 568L820 564L840 553.5L860 549.2L880 547.9L900 550.6L920 549L940 555.4L960 558.9L980 563.2L1000 562.3L1020 573.7L1040 588.9L1060 595.2L1080 605.9L1100 622L1120 635.5L1140 635.1L1160 637.6L1180 640.9L1200 641.4L1220 641.6L1240 643L1260 641L1280 648L1300 650.4L1320 638.5L1340 630.9L1360 625.6L1380 624.8L1400 620.9L1420 624L1440 621.3L1460 619L1480 625.8L1500 622.5L1520 610.4L1540 596L1560 587.3L1580 579.9L1600 565.2L1600 1000z%22 fill=%22%23a25e42%22/%3E%3Crect y=%22605%22 width=%221600%22 height=%22130%22 fill=%22url(%23b1)%22/%3E%3Cpath d=%22M0 1000L0 703.4L20 696.7L40 686.4L60 677.6L80 661.7L100 649.8L120 644.9L140 640.1L160 637.5L180 635.6L200 634.1L220 635.1L240 637.9L260 640.6L280 649.4L300 656.1L320 666.5L340 678.6L360 674.3L380 673.6L400 670.1L420 669.3L440 668.5L460 670.5L480 681.2L500 680.2L520 692.1L540 697.5L560 706.8L580 724.7L600 733.4L620 751.1L640 751.1L660 752L680 745.9L700 728.7L720 717L740 704L760 686.6L780 678L800 664.6L820 659.4L840 652.2L860 648.5L880 641.3L900 646.7L920 644.5L940 652L960 653.4L980 661.5L1000 669L1020 670.9L1040 658.9L1060 654.8L1080 652.7L1100 641.7L1120 648.2L1140 643.8L1160 642.4L1180 650.5L1200 653L1220 665.7L1240 671.2L1260 682.2L1280 700L1300 709.7L1320 726.6L1340 743.4L1360 745L1380 749.7L1400 745.4L1420 740.8L1440 722.5L1460 713.8L1480 705.6L1500 689.9L1520 689.3L1540 677.6L1560 679.3L1580 676L1600 670.7L1600 1000z%22 fill=%22%237b493b%22/%3E%3Crect y=%22680%22 width=%221600%22 height=%22130%22 fill=%22url(%23b2)%22/%3E%3Cpath d=%22M0 1000L0 793.7L20 796.5L40 801.3L60 798.8L80 804L100 800.5L120 811.3L140 800.3L160 796.4L180 785.9L200 782.1L220 771.5L240 773L260 775.3L280 774.4L300 778L320 768L340 758.6L360 748.6L380 734.3L400 729.2L420 722L440 713.8L460 715.6L480 720.2L500 722.9L520 720.4L540 735.5L560 743.2L580 754.4L600 761.7L620 771.2L640 768.5L660 766.7L680 774.3L700 774.2L720 771.6L740 780.7L760 788.6L780 793.6L800 802.4L820 808.5L840 806.6L860 803.1L880 805.3L900 801.2L920 802.9L940 784.2L960 771.5L980 760.6L1000 750.3L1020 737.4L1040 725.8L1060 725.8L1080 721.7L1100 724L1120 719.8L1140 729.6L1160 733.5L1180 737.2L1200 746L1220 760.6L1240 754.6L1260 747.6L1280 745.4L1300 748.4L1320 749L1340 749.6L1360 757.9L1380 761.2L1400 774.9L1420 782.5L1440 797.9L1460 806.4L1480 824.2L1500 836.3L1520 830.9L1540 820.6L1560 804L1580 788.9L1600 775.2L1600 1000z%22 fill=%22%23563734%22/%3E%3Crect y=%22755%22 width=%221600%22 height=%22130%22 fill=%22url(%23b3)%22/%3E%3Cpath d=%22M0 1000L0 834.6L20 838.2L40 829.2L60 818.6L80 814.6L100 811.9L120 811.7L140 811.7L160 818.5L180 821.8L200 828L220 842L240 857.5L260 869.5L280 889.3L300 895.2L320 896.5L340 899.7L360 888.7L380 879.1L400 865.5L420 856.6L440 847.4L460 841.4L480 836.8L500 840.3L520 837.7L540 838.2L560 841.3L580 836.9L600 823.5L620 820.4L640 809.2L660 807.4L680 806.1L700 802.7L720 805.2L740 814.7L760 818.6L780 832.6L800 843.2L820 858L840 874.1L860 875.5L880 876.6L900 872L920 879.7L940 881.3L960 884.7L980 871.7L1000 868.1L1020 861.7L1040 861.3L1060 858.2L1080 856.4L1100 855.5L1120 854.2L1140 839.5L1160 829.8L1180 823L1200 814.3L1220 809L1240 806.6L1260 804.3L1280 802.4L1300 805.7L1320 817.5L1340 825.9L1360 839.3L1380 850.4L1400 855L1420 854.9L1440 854.2L1460 857.5L1480 856.9L1500 863.8L1520 871.8L1540 879L1560 885.5L1580 881.7L1600 876.5L1600 1000z%22 fill=%22%23322730%22/%3E%3Crect y=%22830.0%22 width=%221600%22 height=%22130%22 fill=%22url(%23b4)%22/%3E%3Cpath d=%22M0 1000L0 986.2L20 976.6L40 960.3L60 944.7L80 934.4L100 919.5L120 911.7L140 904.5L160 903.6L180 900.3L200 901.8L220 903.5L240 912.1L260 918.5L280 915.9L300 907.8L320 907.6L340 904.4L360 907.2L380 908.7L400 913.2L420 919.1L440 929.8L460 940.9L480 956.7L500 973.7L520 990.6L540 981.9L560 967L580 952.7L600 936.5L620 926.1L640 916.5L660 914.8L680 907.9L700 903.3L720 906.7L740 912.1L760 914.3L780 920.7L800 913.7L820 901.5L840 899.3L860 899.5L880 894.9L900 902L920 909.6L940 917.5L960 926.8L980 941.6L1000 953.7L1020 967.2L1040 976.5L1060 979.9L1080 969.4L1100 960.4L1120 946.4L1140 933.5L1160 923.6L1180 918.7L1200 917.2L1220 917.1L1240 915.9L1260 915.9L1280 920.6L1300 918.8L1320 908.3L1340 900.5L1360 893.3L1380 889.8L1400 891.7L1420 897.4L1440 904.2L1460 912.9L1480 922.8L1500 938.4L1520 950.3L1540 964.8L1560 965.6L1580 965.2L1600 966.6L1600 1000z%22 fill=%22%2310192c%22/%3E%3C/svg%3E\");"};
+function gate0(){ const H=document.documentElement, g=lsGet('qg.gate',null)||QG_GATE0; if(g.c&&!H.classList.contains('qt-on')&&!H.style.getPropertyValue('--accent')){ H.style.cssText=g.c; H.classList.toggle('qt-on',!!g.on); } }
 async function landing(){
   if(document.getElementById('qgLogin')) return;
-  const g = lsGet('qg.gate', null), H = document.documentElement; if(g && g.c && !H.classList.contains('qt-on')){ H.style.cssText = g.c; H.classList.toggle('qt-on', !!g.on); }
+  gate0();
   const d = document.createElement('div'); d.id = 'qgLogin'; document.body.appendChild(d);
   let rows = [];
   try{ const r = await sb.from('qg_league').select('owner,name,division,week,secs,avatar'); rows = r.data || []; }catch(e){}
@@ -60,27 +62,20 @@ async function landing(){
     + '<div id="qglForm" hidden></div>'
     + (rank.length ? '<div class="qgl-rank"><h3>🏆 Classement de la semaine</h3>' + '<div class="qgl-podwrap">' + podium(rank, me && me.id) + '</div>' + rank.map((r, i) => '<div class="qgl-rr' + (me && r.owner === me.id ? ' me' : '') + '"><b>' + (i + 1) + '</b><span>' + escH(r.name) + ' <small>' + (DIVS0[r.division] || DIVS0[0])[1] + '</small></span><em>' + fhA(r.s) + '</em></div>').join('') + '</div>' : '')
     + '</div>';
-  // sur téléphone, on installe AVANT de créer son profil : sur iPhone l'appli installée ne partage pas la connexion de Safari (sinon il faudrait se reconnecter)
-  if(/iPhone|iPad|iPod|Android/.test(navigator.userAgent) && !isStandalone() && !me && !lsGet('qg.webOk', false)){
-    d.innerHTML = '<div class="qgl-box"><div class="qgi-n">Étape 1 sur 2</div><h1>📲 Installe d\'abord le QG</h1><p>Il s\'ouvrira comme une vraie appli, en plein écran, avec les notifs. <b>Fais-le avant de créer ton profil</b> : tu n\'auras à te connecter qu\'une seule fois.</p>'
-      + '<button class="qgl-main" id="qgiGo">Voir comment (30 secondes)</button><p class="qgi-s">Ensuite, ouvre le QG depuis l\'icône sur ton écran d\'accueil : la création du profil commencera là.</p>'
-      + '<button class="qgl-link" id="qgiWeb">Continuer dans le navigateur quand même</button></div>';
-    d.querySelector('#qgiGo').onclick = () => installGuide();
-    d.querySelector('#qgiWeb').onclick = () => { lsSet('qg.webOk', true); d.remove(); landing(); };
-    return;
-  }
-  if(/iPhone|iPad|iPod|Android/.test(navigator.userAgent) && !isStandalone()){ const ib = document.createElement('button'); ib.className = 'qgl-inst'; ib.innerHTML = '📲 <b>Installe le QG comme une appli</b><span>Voir comment (30 s) ›</span>'; ib.onclick = () => installGuide(); d.querySelector('.qgl-box').prepend(ib); }
+  // appareil neuf : le formulaire d'abord (créer ou se connecter), le classement ensuite ; l'installation se propose plus tard (instTip)
+  const fresh = !people.length || (!me && !local.length), iosApp = /iPhone|iPad|iPod/.test(navigator.userAgent) && isStandalone();
+  if(fresh){ d.querySelector('.qgl-profs').remove(); d.querySelector('.qgl-box > p').textContent = 'Tes tâches, ton chrono, et une ligue avec tes potes.'; }
   const form = d.querySelector('#qglForm');
   const showForm = (p, isNew) => {
     form.hidden = false;
-    form.innerHTML = '<p class="qgl-who">' + (isNew ? '✨ Crée ton profil en 30 secondes' : p && p.name ? 'Salut ' + escH(p.name) + ' 👋' : '🔑 Connecte-toi à ton compte') + '</p>'
-      + '<label class="qgl-lab">' + (isNew ? '1. Ton adresse mail' : 'Ton adresse mail') + '</label><input id="qglMail" type="email" placeholder="exemple@gmail.com" autocomplete="email" value="' + escH(p && p.email || '') + '">'
-      + '<label class="qgl-lab">' + (isNew ? '2. Invente un mot de passe' : 'Ton mot de passe') + '</label><div class="qgl-pw"><input id="qglPw" type="password" placeholder="' + (isNew ? '6 caractères minimum' : 'Mot de passe') + '" autocomplete="' + (isNew ? 'new-password' : 'current-password') + '"><button type="button" id="qglEye" aria-label="Voir le mot de passe">👁</button></div>'
-      + (isNew ? '<p class="qgl-tip">Retiens-le : il te servira pour ouvrir ton QG sur ton téléphone et ton ordi.</p>' : '')
+    form.innerHTML = (fresh ? '<div class="qgl-seg"><button type="button" id="qglHave0"' + (isNew ? ' class="on"' : '') + '>Créer mon profil</button><button type="button" id="qglHave"' + (isNew ? '' : ' class="on"') + '>J\'ai déjà un compte</button></div>' : '<p class="qgl-who">' + (isNew ? 'Crée ton profil' : p && p.name ? 'Salut ' + escH(p.name) + ' 👋' : 'Connecte-toi à ton compte') + '</p>')
+      + '<label class="qgl-lab">' + 'Ton adresse mail' + '</label><input id="qglMail" type="email" placeholder="exemple@gmail.com" autocomplete="email" value="' + escH(p && p.email || '') + '">'
+      + '<label class="qgl-lab">' + (isNew ? 'Invente un mot de passe' : 'Ton mot de passe') + '</label><div class="qgl-pw"><input id="qglPw" type="password" placeholder="' + (isNew ? '6 caractères minimum' : 'Mot de passe') + '" autocomplete="' + (isNew ? 'new-password' : 'current-password') + '"><button type="button" id="qglEye" aria-label="Voir le mot de passe">👁</button></div>'
+      + (isNew ? '<p class="qgl-tip">Le même sur ton téléphone et ton ordi.</p>' : '')
       + '<button id="qglGo" class="qgl-main">' + (isNew ? 'Créer mon profil' : 'Se connecter') + '</button>'
       + (isNew ? '' : '<button id="qglCode" class="qgl-link">Pas de mot de passe ou oublié ? Recevoir un lien par mail</button>')
       + '<div id="qglCodeBox" hidden><input id="qglCodeIn" inputmode="numeric" autocomplete="one-time-code" placeholder="Code reçu par mail"><button id="qglCodeGo" class="qgl-main">Valider le code</button></div>'
-      + (isNew ? '<button id="qglHave" class="qgl-link">J\'ai déjà un compte → me connecter</button>' : '')
+      + (isNew && !fresh ? '<button id="qglHave" class="qgl-link">J\'ai déjà un compte</button>' : '')
       + '<p id="qglMsg"></p>';
     const $f = s => form.querySelector(s), msg = t => { $f('#qglMsg').textContent = t; };
     const mail = () => $f('#qglMail').value.trim().toLowerCase();
@@ -103,6 +98,7 @@ async function landing(){
       lsSet('qg.pwset.' + r.data.session.user.id, true); curSession = r.data.session; enter(r.data.session);
     };
     if($f('#qglHave')) $f('#qglHave').onclick = () => showForm({ email: mail() }, false);
+    if($f('#qglHave0')) $f('#qglHave0').onclick = () => showForm({ email: mail() }, true);
     $f('#qglPw').onkeydown = e => { if(e.key === 'Enter') $f('#qglGo').click(); };
     $f('#qglEye').onclick = () => { const i = $f('#qglPw'); i.type = i.type === 'password' ? 'text' : 'password'; };
     if($f('#qglCode')) $f('#qglCode').onclick = async () => {
@@ -131,8 +127,8 @@ async function landing(){
       return; }
     showForm(p, false);
   });
-  d.querySelector('#qglNew').onclick = () => { d.querySelectorAll('.qgl-prof').forEach(x => x.classList.remove('on')); d.querySelector('#qglNew').classList.add('on'); showForm(null, true); };
-  if(!people.length || (!me && !local.length)) d.querySelector('#qglNew').click(); // premier lancement sur cet appareil : on ouvre direct la création de profil
+  if(!fresh) d.querySelector('#qglNew').onclick = () => { d.querySelectorAll('.qgl-prof').forEach(x => x.classList.remove('on')); d.querySelector('#qglNew').classList.add('on'); showForm(null, true); };
+  if(fresh) showForm(null, !iosApp); // appli iPhone installée : le profil existe déjà, il reste à se connecter
 }
 const storedSession = () => { try{ const k = Object.keys(localStorage).find(k => /^sb-.*-auth-token$/.test(k)); const v = k && JSON.parse(localStorage.getItem(k)); return v && v.user ? v : null; }catch(e){ return null; } };
 const sessWait = sb.auth.getSession().catch(() => ({ data:{ session:null } }));
@@ -202,6 +198,8 @@ const stab = v => JSON.stringify(v === undefined ? null : v, (k, x) => x && type
 function mergeDoc(path, base, loc, cur){
   if(cur == null || same(cur, loc) || same(cur, base)) return loc;
   if(!base && /^tasks\/(rec|perma)-/.test(path) && !loc.spent && !loc.done) return cur; // tâche du jour recréée à vide : celle du serveur gagne
+  // temps modifié des deux côtés : on garde le plus grand, sauf si l'un des deux a retiré du temps exprès, alors ce retrait s'applique
+  const num = (l, c, b) => { l = +l || 0; c = +c || 0; b = +b || 0; return l < b ? Math.max(0, c + l - b) : c < b ? Math.max(0, l + c - b) : Math.max(l, c); };
   const B = base || {}, out = { ...cur }, segs = a => (a || []).reduce((n, x) => n + (x.b - x.a), 0);
   new Set([...Object.keys(B), ...Object.keys(loc)]).forEach(k => {
     if(same(loc[k], B[k])) return;                 // pas touché ici
@@ -209,15 +207,20 @@ function mergeDoc(path, base, loc, cur){
     if(same(cur[k], B[k])){ out[k] = loc[k]; return; } // pas touché ailleurs
     const l = loc[k], c = cur[k];
     if(path.startsWith('tasks/')){
-      if(k === 'spent' || k === 'paused'){ out[k] = Math.max(+l || 0, +c || 0); return; }
-      if(k === 'runLog' || k === 'spentLog'){ const o = { ...(c || {}) }; Object.entries(l || {}).forEach(([d, v]) => o[d] = Math.max(+v || 0, +o[d] || 0)); out[k] = o; return; }
-      if(k === 'cred'){ const o = { ...(c || {}) }; Object.entries(l || {}).forEach(([d, v]) => { if(!o[d] || (v.s || 0) >= (o[d].s || 0)) o[d] = v; }); out[k] = o; return; }
+      if(k === 'spent' || k === 'paused'){ out[k] = num(l, c, B[k]); return; }
+      if(k === 'runLog' || k === 'spentLog'){ const o = { ...(c || {}) }; Object.entries(l || {}).forEach(([d, v]) => o[d] = num(v, o[d], (B[k] || {})[d])); out[k] = o; return; }
+      if(k === 'cred'){ const o = { ...(c || {}) }; Object.entries(l || {}).forEach(([d, v]) => { const b = (B[k] || {})[d] || {}, c0 = o[d]; if(!c0){ o[d] = v; return; } o[d] = { ...c0, ...v, s: num(v.s, c0.s, b.s), pz: num(v.pz, c0.pz, b.pz), ov: num(v.ov, c0.ov, b.ov) }; }); out[k] = o; return; }
       if(k === 'slog'){ const o = { ...(c || {}) }; Object.entries(l || {}).forEach(([d, v]) => { if(segs(v) >= segs(o[d])) o[d] = v; }); out[k] = o; return; }
     }
     out[k] = l;
   });
   return out;
 }
+const sent = {}; // path -> dernières versions envoyées d'ici
+const sentAdd = (path, data) => { const L = sent[path] = (sent[path] || []).filter(x => Date.now() - x.at < 60e3).slice(-11); L.push({ at: Date.now(), k: stab(data) }); };
+const lateEcho = (path, data) => { const L = sent[path]; if(!L || !L.length) return false; const k = stab(data), i = L.findIndex(x => x.k === k); return i >= 0 && i < L.length - 1 && L[L.length - 1].k !== k && Date.now() - L[i].at < 60e3 && same(store[path], srv[path]); };
+/* un emoji coupé en deux ou un caractère nul : le serveur refuse tout le document, et la modif restait en attente pour toujours */
+const okText = v => JSON.parse(JSON.stringify(v, (k, x) => typeof x === 'string' ? x.replace(/\u0000|[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDFFF]/g, m => m.length === 2 ? m : '') : x));
 async function flush(){
   if(flushing || !Object.keys(outbox).length) return; flushing = true;
   let stop = false, bad = 0;
@@ -232,6 +235,7 @@ async function flush(){
           if(r.error) throw r.error;
           data = mergeDoc(path, w.base, w.data, r.data && r.data.data);
         }
+        if(w.op === 'set'){ data = okText(data); sentAdd(path, data); }
         ({ error } = w.op === 'del' ? await sb.from('qg_docs').delete().eq('path', path) : await sb.from('qg_docs').upsert({ owner, path, coll: collOf(path), data, updated_at: new Date().toISOString() }));
       }catch(e){ error = e; }
       if(error){
@@ -313,7 +317,7 @@ function openChan(){
   chanOk = false;
   const ch = chan = sb.channel('qg_docs_' + Math.random().toString(36).slice(2)).on('postgres_changes', { event:'*', schema:'public', table:'qg_docs' }, p => {
       if(p.eventType === 'DELETE'){ const path = p.old && p.old.path; if(path){ touched[path] = Date.now(); delete srv[path]; } if(path && path in store && !(path in outbox)){ delete store[path]; idb.del('docs', path); emit(path); } }
-      else { const r = p.new; if(!r) return; if(r.path in outbox){ if(!flushing) srv[r.path] = r.data; return; } touched[r.path] = Date.now(); srv[r.path] = r.data; if(JSON.stringify(store[r.path]) === JSON.stringify(r.data)) return; store[r.path] = r.data; idb.put('docs', r.path, r.data); emit(r.path); }
+      else { const r = p.new; if(!r) return; if(lateEcho(r.path, r.data)) return; if(r.path in outbox){ if(!flushing) srv[r.path] = r.data; return; } touched[r.path] = Date.now(); srv[r.path] = r.data; if(JSON.stringify(store[r.path]) === JSON.stringify(r.data)) return; store[r.path] = r.data; idb.put('docs', r.path, r.data); emit(r.path); }
     }).subscribe(st => {
       if(ch !== chan) return;
       if(st === 'SUBSCRIBED'){ chanOk = true; if(subOnce) resync(); subOnce = true; }
@@ -425,7 +429,7 @@ function gGuide(retry){
   };
   document.body.appendChild(d); draw();
 }
-function toastQ(t){ try{ if(typeof toast === 'function') return toast(t); }catch(e){} console.log(t); }
+function toastQ(t){ if(window.QG_toast) return QG_toast(t); console.log(t); }
 function showPill(){
   let p = document.getElementById('qgGPill');
   if(window.QG_P && !QG_P.modules.google) gNeedAuth = false;
@@ -447,7 +451,7 @@ async function calImport(force){
   window.QG_calDbg = 'start';
   try{ const r = await gfetch(CAL + 'primary/events?singleEvents=true&showDeleted=true&maxResults=250&orderBy=startTime&timeMin=' + encodeURIComponent(min) + '&timeMax=' + encodeURIComponent(max)); evs = (r && r.items) || []; window.QG_calDbg = 'got ' + evs.length; }catch(e){ window.QG_calDbg = 'err ' + (e.message || e.code); return; }
   if(!Array.isArray(evs)) return;
-  const all = JSON.stringify(store), known = new Set([...all.matchAll(/"(?:calId|gid|eventId)":"([^"]+)"/g)].map(m => m[1]));
+  const all = JSON.stringify(store), known = new Set([...all.matchAll(/"(?:calId|gid|eventId|calEventId)":"([^"]+)"/g)].map(m => m[1]));
   const dls = Object.entries(store).filter(([p]) => p.startsWith('deadlines/'));
   const isExam = t => /exam|partiel|[ée]val|contr[ôo]le|\bcc\b|\bds\b|rendu|oral|concours|toeic|tage/i.test(t);
   let added = 0, removed = 0; const cand = [];
@@ -467,7 +471,7 @@ async function calImport(force){
     const cur = store[path];
     if(cur){ if(cur.title !== title || cur.date !== date || (cur.time || null) !== time){ await setDoc(path, { ...cur, title, date, time, dur, calSynced: true }); } continue; }
     if(known.has(ev.id)) continue; // créé par le QG lui-même
-    if(date < now.toISOString().slice(0, 10)) continue;
+    if(date < ymdL(now)) continue;
     cand.push([path, { title, col: 'inbox', date, time, dur, kind: isExam(title) ? 'eval' : 'rdv', diff: 3, imp: isExam(title) ? 8 : 5, calSynced: true, calId: ev.id, fromCal: true }]);
   }
   const doAdd = async () => { for(const [p, d] of cand){ await setDoc(p, d); added++; } };
@@ -1308,41 +1312,40 @@ function derive(p){
 }
 const SEXES = [['h','🙋‍♂️ Un mec'],['f','🙋‍♀️ Une meuf'],['x','🙂 Je préfère pas dire']];
 const AVATARS = ['😎','🦊','🐼','🐯','🦁','🐸','🐙','🦄','🐻','🐨','🐧','🦉','🌸','⚡','🔥','🌙','🍀','🎧','🎨','⚽','🏀','🎸','🚀','👑'];
-const ACC_OPTS = [['violet','Bleu','#5B9BF8'],['rose','Rose','#F2789F'],['ocean','Océan','#5AB1F2'],['menthe','Menthe','#45CFA2'],['sunset','Soleil','#F59768'],['mono','Sobre','#D4D1E6']];
-const BG_OPTS = [['galaxie','Ardoise','linear-gradient(135deg,#1D2530,#2B3645)'],['aurore','Aurore','linear-gradient(135deg,#0f2a3a,#1f6f6a 50%,#4b2a7a)'],['sunset','Coucher de soleil','linear-gradient(135deg,#3a1a40,#c2557a 55%,#f0a060)'],['ocean','Océan','linear-gradient(135deg,#0a1f3a,#145a8a 55%,#1f8fb0)'],['nuit','Nuit douce','linear-gradient(135deg,#14141f,#2a2a40)'],['foret','Forêt','linear-gradient(135deg,#0f2418,#1f5a3a 55%,#3a6a2a)']];
+// mêmes clés, noms et couleurs que QT_PRESETS (app.js) : ce qu'on choisit ici est exactement ce qu'on obtient
+const BG_OPTS = [['sunset','Coucher de soleil','#17233F','#C2553A','#FFA45C'],['ocean','Grand large','#03264A','#07647F','#43D3EA'],['foret','Forêt brumeuse','#1B4A40','#0A241F','#A9DB7C'],['desert','Désert','#5A2B2E','#A3532E','#FFB565'],['aurore','Aurore boréale','#041420','#0E4A50','#4DE3AE'],['bordeaux','Bordeaux la nuit','#0A1836','#33517F','#FFBD66']];
 function onboarding(prev, done, only){
-  const st = prev ? JSON.parse(JSON.stringify(prev)) : { name:'', kind:'', cats:[], modules:{ ville:true }, goal:'', avatar:'', style:{ accent:'violet', bg:'galaxie' }, cal:'', ics:'' };
+  const st = prev ? JSON.parse(JSON.stringify(prev)) : { name:'', kind:'', cats:[], modules:{ ville:true }, goal:'', avatar:'', style:{ accent:'violet', bg:'sunset' }, cal:'', nv:1, ics:'' };
   st.style = st.style || { accent:'violet', bg:'galaxie' }; st.modules = st.modules || {};
   if(!st.cal) st.cal = prev ? (st.modules.google ? 'google' : 'none') : '';
   let sel = new Set((st.cats || []).filter(c => c.work).map(c => c.name)), life = new Set(prev ? (st.cats || []).filter(c => !c.work).map(c => c.name) : ['Perso','Admin']);
   const extra = { w: [...sel].filter(n => !Object.values(SUGG).flat().includes(n)), l: [...life].filter(n => !LIFE.includes(n)) };
-  const ORDER = only ? [only] : (prev ? ['name','kind','fil','work','life','style','cal','extras'] : ['hello','name','kind','fil','work','life','style','cal','extras','done']);
-  let q = '';
+  const ORDER = only ? [only] : (prev ? ['name','kind','fil','work','life','cal','extras'] : ['name','kind','fil','work','style']);
+  let q = '', allW = !!prev;
   let si = 0;
-  const d = document.createElement('div'); d.id = 'qgOnb'; document.body.appendChild(d);
+  const d = document.createElement('div'); gate0(); d.id = 'qgOnb'; document.body.appendChild(d);
   const chips = (list, set, key) => '<div class="qo-chips">' + list.map(n => '<button class="qo-c' + (set.has(n) ? ' on' : '') + '" data-' + key + '="' + escH(n) + '">' + (set.has(n) ? '✓ ' : '') + escH(n) + '</button>').join('') + '</div>';
   const card = (key, val, ic, t, sub, on) => '<button class="qo-card' + (on ? ' on' : '') + '" data-' + key + '="' + val + '"><span class="qo-ic">' + ic + '</span><span><b>' + t + '</b><small>' + sub + '</small></span></button>';
   const S = {
-    hello: () => '<div class="qo-big">👋</div><h2>Bienvenue sur le QG !</h2><p>Ton espace pour t\'organiser et bosser, rien qu\'à toi.</p><ul class="qo-list"><li>✅ Tes tâches et ta journée au même endroit</li><li>⏱️ Un chrono pour voir combien tu bosses vraiment</li><li>🏆 Une ligue avec tes potes pour te motiver</li></ul><p class="qo-hint">On le règle ensemble en 2 minutes. Tu pourras tout changer après.</p>',
-    name: () => '<h2>Comment tu t\'appelles ?</h2><p>C\'est ce que verront les autres dans le classement.</p><input id="qoName" placeholder="Ton prénom" value="' + escH(st.name) + '" autocomplete="given-name"><p class="qo-sub">T\'es…</p><div class="qo-chips qo-sx">' + SEXES.map(([k, t]) => '<button class="qo-c' + (st.sexe === k ? ' on' : '') + '" data-sx="' + k + '">' + t + '</button>').join('') + '</div><p class="qo-hint" style="margin-top:4px">Pour que les notifs te chambrent au bon genre.</p>' + (prev ? '<button class="qo-c" id="qoAv">Changer mon avatar</button>' : '<p class="qo-sub">Choisis ton avatar</p><div class="qo-av">' + AVATARS.map(a => '<button class="' + (st.avatar === a ? 'on' : '') + '" data-av="' + a + '">' + a + '</button>').join('') + '</div>' + '<p class="qo-hint">Tu pourras mettre une photo juste après, en touchant ton avatar sur l\'accueil.</p>'),
+    name: () => '<h2>Comment tu t\'appelles ?</h2><p>C\'est ce que les autres verront dans le classement.</p><input id="qoName" placeholder="Ton prénom" value="' + escH(st.name) + '" autocomplete="given-name"><p class="qo-sub">T\'es…</p><div class="qo-chips qo-sx">' + SEXES.map(([k, t]) => '<button class="qo-c' + (st.sexe === k ? ' on' : '') + '" data-sx="' + k + '">' + t + '</button>').join('') + '</div><p class="qo-hint" style="margin-top:4px">Facultatif : pour que les notifs te chambrent au bon genre.</p>' + (prev ? '<button class="qo-c" id="qoAv">Changer mon avatar</button>' : '<p class="qo-sub">Choisis ton avatar</p><div class="qo-av">' + AVATARS.map(a => '<button class="' + (st.avatar === a ? 'on' : '') + '" data-av="' + a + '">' + a + '</button>').join('') + '</div>'),
     kind: () => '<h2>Tu fais quoi en ce moment' + (st.name ? ', ' + escH(st.name) : '') + ' ?</h2><p>Touche la case qui te correspond.</p><div class="qo-cards">'
       + card('k','etudes','🎓','Études sup','Fac, école, BTS, prépa…', st.kind === 'etudes') + card('k','lycee','🏫','Lycée','Seconde, première, terminale', st.kind === 'lycee')
       + card('k','travail','💼','Je travaille','Boulot, alternance, freelance', st.kind === 'travail') + card('k','autre','🌱','Autre','Projet perso, recherche d\'emploi…', st.kind === 'autre') + '</div>',
     fil: () => { const F = FILIERES[st.kind] || [], cur = F.find(f => f[0] === st.fil);
-      return '<h2>' + (st.kind === 'lycee' ? 'Tu es en quelle classe ?' : 'Tu es dans quel type d\'études ?') + '</h2><p>Ça sert à te proposer tes matières et la bonne façon de calculer tes notes.</p><div class="qo-cards">'
+      return '<h2>' + (st.kind === 'lycee' ? 'Tu es en quelle classe ?' : 'Tu es dans quel type d\'études ?') + '</h2><p>Pour te proposer tes matières.</p><div class="qo-cards">'
         + F.map(f => card('fil', f[0], f[1], f[2], f[3], st.fil === f[0])).join('') + '</div>'
         + (cur && cur[4].length > 1 ? '<p class="qo-sub">' + (st.kind === 'lycee' ? 'Quelle voie ?' : 'Quelle filière ?') + '</p><div class="qo-chips">' + cur[4].map(x => '<button class="qo-c' + (st.dom === x ? ' on' : '') + '" data-dom="' + escH(x) + '">' + (st.dom === x ? '✓ ' : '') + escH(x) + '</button>').join('') + '</div>' : ''); },
     work: () => { const isStudy = st.kind === 'etudes' || st.kind === 'lycee', key = (st.kind === 'lycee' ? 'lycee' : st.fil) + '|' + (st.dom || ''), sug = TPL_SUBJ[key] || SUGG[st.kind || 'autre'];
       const nq = normS(q), match = n => !nq || normS(n).includes(nq);
-      const cat = isStudy ? Object.entries(CATALOG).map(([g, L]) => { const M = L.filter(n => match(n) && !sug.includes(n)); return M.length ? '<p class="qo-sub">' + escH(g) + '</p>' + chips(M, sel, 'w') : ''; }).join('') : '';
-      return '<h2>' + ({ travail:'Sur quoi tu bosses ?', autre:'Tes projets', lycee:'Tes matières', etudes:'Tes matières' }[st.kind] || 'Tes domaines') + '</h2><p>Touche toutes celles qui te concernent. Le temps passé dessus comptera dans la ligue.</p>'
+      const more = isStudy && !allW && !nq, cat = isStudy && !more ? Object.entries(CATALOG).map(([g, L]) => { const M = L.filter(n => match(n) && !sug.includes(n)); return M.length ? '<p class="qo-sub">' + escH(g) + '</p>' + chips(M, sel, 'w') : ''; }).join('') : '';
+      return '<h2>' + ({ travail:'Sur quoi tu bosses ?', autre:'Tes projets', lycee:'Tes matières', etudes:'Tes matières' }[st.kind] || 'Tes domaines') + '</h2><p>Garde celles qui te concernent. Le temps passé dessus compte dans la ligue.</p>'
       + (isStudy ? '<input id="qoSearch" class="qo-search" placeholder="🔎 Chercher une matière (ex. compta, droit, SVT…)" value="' + escH(q) + '">' : '')
-      + (isStudy ? '<p class="qo-sub">✨ Proposées pour toi</p>' : '') + chips(sug.filter(match).concat(extra.w.filter(match)), sel, 'w') + cat + '<div class="qo-add"><input id="qoAddW" placeholder="Il en manque une ? Écris-la ici"><button id="qoAddWb">+ Ajouter</button></div><p class="qo-count">' + sel.size + ' choisie' + (sel.size > 1 ? 's' : '') + '</p>'; },
+      + (isStudy ? '<p class="qo-sub">✨ Proposées pour toi</p>' : '') + chips(sug.filter(match).concat(extra.w.filter(match)), sel, 'w') + cat + (more ? '<button class="qgl-link" id="qoAll">Voir toutes les matières</button>' : '') + '<div class="qo-add"><input id="qoAddW" placeholder="Il en manque une ? Écris-la ici"><button id="qoAddWb">+ Ajouter</button></div><p class="qo-count">' + sel.size + ' choisie' + (sel.size > 1 ? 's' : '') + '</p>'; },
     life: () => '<h2>Et le reste de ta vie ?</h2><p>Pour ranger les tâches qui ne sont pas du travail (elles ne comptent pas dans la ligue).</p>' + chips(LIFE.concat(extra.l), life, 'l') + '<div class="qo-add"><input id="qoAddL" placeholder="Autre (ex. Musique)"><button id="qoAddLb">+ Ajouter</button></div>',
-    style: () => '<h2>Ton style 🎨</h2><p>Choisis ta couleur et ton fond. L\'aperçu change en direct.</p>'
-      + '<div class="qo-prev" style="background:' + (BG_OPTS.find(b => b[0] === st.style.bg) || BG_OPTS[0])[2] + ';--a:' + (ACC_OPTS.find(a => a[0] === st.style.accent) || ACC_OPTS[0])[2] + '"><div class="qo-prev-h">' + (st.avatar || '🙂') + ' Le QG de ' + escH(st.name || 'toi') + '</div><div class="qo-prev-b">▶ Lancer le chrono</div><div class="qo-prev-t"><i></i>Réviser 45 min ce soir</div></div>'
-      + '<p class="qo-sub">Couleur</p><div class="qo-sw">' + ACC_OPTS.map(([k, n, c]) => '<button class="' + (st.style.accent === k ? 'on' : '') + '" data-acc="' + k + '" title="' + n + '"><i style="background:' + c + '"></i><span>' + n + '</span></button>').join('') + '</div>'
-      + '<p class="qo-sub">Fond</p><div class="qo-sw qo-bg">' + BG_OPTS.map(([k, n, g]) => '<button class="' + (st.style.bg === k ? 'on' : '') + '" data-bg="' + k + '"><i style="background:' + g + '"></i><span>' + n + '</span></button>').join('') + '</div>',
+    style: () => { const b = BG_OPTS.find(x => x[0] === st.style.bg) || BG_OPTS[0];
+      return '<h2>Ton ambiance</h2><p>Touche celle qui te plaît. Il y en a d\'autres dans « Fond et couleurs ».</p>'
+      + '<div class="qo-prev" style="background:linear-gradient(160deg,' + b[2] + ',' + b[3] + ');--a:' + b[4] + '"><div class="qo-prev-h">' + (st.avatar || '🙂') + ' Le QG de ' + escH(st.name || 'toi') + '</div><div class="qo-prev-b">▶ Lancer le chrono</div><div class="qo-prev-t"><i></i>Réviser 45 min ce soir</div></div>'
+      + '<div class="qo-sw qo-bg qo-amb">' + BG_OPTS.map(([k, n, x, y, c]) => '<button class="' + (st.style.bg === k ? 'on' : '') + '" data-bg="' + k + '"><i style="background:linear-gradient(160deg,' + x + ',' + y + ' 70%,' + c + ')"></i><span>' + n + '</span></button>').join('') + '</div>'; },
     cal: () => '<h2>Ton agenda 📅</h2><p>Pour voir tes cours et tes rendez-vous dans ton QG.</p><div class="qo-cards">'
       + card('cal','google','📆','Google Agenda','Tu le relies en 1 clic dans ton QG', st.cal === 'google')
       + card('cal','ics','🍎','Calendrier Apple (iPhone)','On le relie avec un lien, je te montre', st.cal === 'ics')
@@ -1350,8 +1353,7 @@ function onboarding(prev, done, only){
       + (st.cal === 'ics' ? '<div class="qo-steps"><b>Sur ton iPhone :</b><ol><li>Ouvre l\'appli <b>Calendrier</b>, touche <b>Calendriers</b> en bas.</li><li>Touche le <b>ⓘ</b> à côté de ton calendrier.</li><li>Active <b>Calendrier public</b>, puis <b>Partager le lien</b> → <b>Copier</b>.</li><li>Colle le lien ici :</li></ol><input id="qoIcs" placeholder="webcal://p…icloud.com/…" value="' + escH(st.ics) + '"><small>Pas le temps ? Laisse vide, tu pourras le faire plus tard depuis l\'onglet Agenda.</small></div>' : '')
       + (st.cal === 'google' ? '<div class="qo-steps"><b>C\'est noté.</b> Une fois dans ton QG, touche le bouton bleu <b>🔌 Connecter Google</b> et accepte. Si Google affiche « appli non validée », touche <b>Paramètres avancés</b> puis <b>Continuer</b> : c\'est normal, c\'est le QG.</div>' : ''),
     extras: () => '<h2>Les bonus</h2><p>Active ce qui te motive.</p><label class="qo-t"><input type="checkbox" id="qoVille"' + (st.modules.ville !== false ? ' checked' : '') + '><span><b>🏙️ La ville</b><br>Ta tour grandit quand tu bosses, tu gagnes des coffres avec des objets à poser. Un petit jeu pour te motiver.</span></label>'
-      + '<p class="qo-sub">Un objectif en ce moment ? (facultatif)</p><input id="qoGoal" placeholder="Ex. avoir mon bac, finir mon mémoire…" value="' + escH(st.goal) + '">',
-    done: () => '<div class="qo-big">' + (st.avatar || '🎉') + '</div><h2>C\'est prêt, ' + escH(st.name) + ' !</h2><ul class="qo-list"><li>📚 ' + sel.size + ' matière' + (sel.size > 1 ? 's' : '') + ' : ' + escH([...sel].slice(0, 4).join(', ')) + (sel.size > 4 ? '…' : '') + '</li><li>🎨 ' + (ACC_OPTS.find(a => a[0] === st.style.accent) || ACC_OPTS[0])[1] + ' sur fond ' + (BG_OPTS.find(b => b[0] === st.style.bg) || BG_OPTS[0])[1] + '</li><li>📅 ' + ({ google:'Google Agenda', ics:'Calendrier Apple', none:'Agenda du QG' }[st.cal] || 'Agenda du QG') + '</li></ul><p class="qo-hint">Dans ton QG, une petite liste « Premiers pas » te guide pour la suite.</p>'
+      + '<p class="qo-sub">Un objectif en ce moment ? (facultatif)</p><input id="qoGoal" placeholder="Ex. avoir mon bac, finir mon mémoire…" value="' + escH(st.goal) + '">'
   };
   const collect = () => {
     const $q = x => d.querySelector(x);
@@ -1364,7 +1366,7 @@ function onboarding(prev, done, only){
     const used = new Set(), old = {}; (prev && prev.cats || []).forEach(c => { old[c.name] = c; used.add(c.id); });
     let pi = (prev ? (prev.cats || []).length : 0); const mk = (n, work) => old[n] ? { ...old[n], work } : { id: slug(n, used), name: n, c: PAL[(pi++) % PAL.length], work };
     st.cats = [...sel].map(n => mk(n, true)).concat([...life].filter(n => !sel.has(n)).map(n => mk(n, false)));
-    st.modules.google = st.cal === 'google'; if(st.cal !== 'ics') st.ics = st.ics || '';
+    if(!st.cal) st.cal = 'none'; st.modules.google = st.cal === 'google'; if(st.cal !== 'ics') st.ics = st.ics || '';
     st.v = 2; st.updated = Date.now();
     return Promise.resolve(done(st)).then(() => d.remove());
   };
@@ -1373,7 +1375,7 @@ function onboarding(prev, done, only){
     d.innerHTML = '<div class="qo-box">' + (ORDER.length > 1 ? (() => { const SO = ORDER.filter(x => x !== 'fil' || !st.kind || FILIERES[st.kind]), n = SO.indexOf(k) + 1; return '<div class="qo-top"><span>Étape ' + n + ' sur ' + SO.length + '</span><div class="qo-bar"><i style="width:' + Math.round(n / SO.length * 100) + '%"></i></div></div>'; })() : '')
       + '<div class="qo-body">' + S[k]() + '</div><p class="qo-err" id="qoErr"></p>'
       + '<div class="qo-nav">' + (si ? '<button class="qo-back" id="qoBack">← Retour</button>' : (prev ? '<button class="qo-back" id="qoCancel">Annuler</button>' : '<span></span>'))
-      + '<button class="qo-next" id="qoNext">' + (k === 'hello' ? 'C\'est parti →' : last ? (prev ? 'Enregistrer' : 'Entrer dans mon QG ✨') : 'Suivant →') + '</button></div></div>';
+      + '<button class="qo-next" id="qoNext">' + (last ? (prev ? 'Enregistrer' : 'Entrer dans mon QG') : 'Suivant →') + '</button></div></div>';
     const $q = x => d.querySelector(x), err = t => { $q('#qoErr').textContent = t; };
     d.querySelectorAll('[data-sx]').forEach(b => b.onclick = () => { collect(); st.sexe = b.dataset.sx; draw(); });
     if($q('#qoAv')) $q('#qoAv').onclick = () => { collect(); avatarOpen(() => { st.avatar = avEmo() || st.avatar; }); };
@@ -1381,9 +1383,9 @@ function onboarding(prev, done, only){
     d.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { st.kind = b.dataset.k; si++; if(ORDER[si] === 'fil' && !FILIERES[st.kind]) si++; draw(); });
     d.querySelectorAll('[data-fil]').forEach(b => b.onclick = () => { st.fil = b.dataset.fil; const F = (FILIERES[st.kind] || []).find(f => f[0] === st.fil); st.dom = F && F[4].length === 1 ? F[4][0] : ''; draw(); });
     d.querySelectorAll('[data-dom]').forEach(b => b.onclick = () => { st.dom = b.dataset.dom; draw(); });
+    if($q('#qoAll')) $q('#qoAll').onclick = () => { allW = true; draw(); };
     { const sr = $q('#qoSearch'); if(sr){ sr.oninput = () => { q = sr.value; const pos = sr.selectionStart; draw(); const n = d.querySelector('#qoSearch'); if(n){ n.focus(); try{ n.setSelectionRange(pos, pos); }catch(e){} } }; } }
     d.querySelectorAll('[data-cal]').forEach(b => b.onclick = () => { collect(); st.cal = b.dataset.cal; draw(); });
-    d.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => { st.style.accent = b.dataset.acc; draw(); });
     d.querySelectorAll('[data-bg]').forEach(b => b.onclick = () => { st.style.bg = b.dataset.bg; draw(); });
     d.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { const n = b.dataset.w; sel.has(n) ? sel.delete(n) : sel.add(n); draw(); });
     d.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { const n = b.dataset.l; life.has(n) ? life.delete(n) : life.add(n); draw(); });
@@ -1394,7 +1396,7 @@ function onboarding(prev, done, only){
     $q('#qoNext').onclick = () => {
       collect();
       if(k === 'name' && !st.name) return err('Écris ton prénom 🙂');
-      if(k === 'name' && !st.sexe) return err('Dis-nous si t\'es un mec ou une meuf (ou passe avec « Je préfère pas dire »)');
+      if(k === 'name' && !st.sexe) st.sexe = 'x';
       if(k === 'name' && !st.avatar) st.avatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
       if(k === 'kind' && !st.kind) return err('Touche une des 4 cases');
       if(k === 'fil' && !st.fil) return err('Touche la case qui te correspond');
@@ -1418,13 +1420,31 @@ window.QG_calSetup = () => { if(window.QG_P) onboarding(QG_P.raw, saveProfile, '
 let deferredInstall = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; });
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const onPhone = () => /iPhone|iPad|iPod|Android/.test(navigator.userAgent);
+/* installer : fenêtre du navigateur si elle est disponible (Android), sinon le guide en images */
+async function instGo(){ if(!deferredInstall) return installGuide(); const e = deferredInstall; deferredInstall = null; try{ e.prompt(); await e.userChoice; }catch(x){ installGuide(); } }
+addEventListener('appinstalled', () => { deferredInstall = null; const t = document.getElementById('qgIT'); if(t) t.remove(); });
+/* petite carte refusable, après un premier vrai chrono et jamais pendant : 3 fois au plus, à 5 jours d'écart */
+let asked = false; // une seule proposition (installer ou notifs) par ouverture
+const hasWorked = () => { const W = window.QG_weekWork && QG_weekWork(), D = window.QG_dayWork && QG_dayWork(21); return !!(W && !W.running && (W.tot > 0 || Object.keys(D || {}).length)); };
+const BUSY = '#qgOnb,#qgTour,#qgInst,#qgLogin,#qgCoach,#qgPw,#qgHub,#qgGG,#qgNP,#qgIT,.lg-sheet,#qgRace,#qgCity,#qgLg,#qgNotes,.cp';
+function instTip(){
+  if(asked || !window.QG_P || !onPhone() || isStandalone() || !hasWorked() || document.querySelector(BUSY) || document.querySelector('#modalRoot .modal')) return;
+  const h = lsGet('qg.inst', { n:0, at:0 }); if(h.n >= 3 || Date.now() - h.at < 5 * 864e5) return;
+  asked = true; lsSet('qg.inst', { n: h.n + 1, at: Date.now() });
+  const d = document.createElement('div'); d.id = 'qgIT';
+  d.innerHTML = '<img src="apple-touch-icon.png" alt=""><div><b>Ton chrono à portée de pouce</b><small>Mets le QG sur ton écran d\'accueil.</small></div><button class="it-go">Installer</button><button class="it-x" aria-label="Plus tard">✕</button>';
+  document.body.appendChild(d);
+  d.querySelector('.it-x').onclick = () => d.remove();
+  d.querySelector('.it-go').onclick = () => { d.remove(); instGo(); };
+}
 function installGuide(){
   if(document.getElementById('qgInst')) return;
   const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua), android = /Android/.test(ua), crios = /CriOS/.test(ua);
   const d = document.createElement('div'); d.id = 'qgInst';
   const phone = inner => '<div class="ig-phone">' + inner + '</div>';
   const SL = ios ? [
-    ['Touche le bouton <b>Partager</b>', crios ? 'Dans Chrome, il est en haut à droite, dans la barre d\'adresse.' : 'C\'est le carré avec une flèche, en bas de Safari.',
+    ['Touche le bouton <b>Partager</b>', crios ? 'Dans Chrome, il est en haut à droite, dans la barre d\'adresse.' : 'C\'est le carré avec une flèche, en bas de Safari. Tu ne le vois pas ? Touche d\'abord <b>•••</b>.',
       phone('<div class="ig-page"><div class="ig-line"></div><div class="ig-line s"></div><div class="ig-line"></div></div><div class="ig-bar"><span>‹</span><span>›</span><span class="ig-hl">⬆︎</span><span>📖</span><span>⧉</span></div>')],
     ['Touche <b>Sur l\'écran d\'accueil</b>', 'Si tu ne le vois pas, fais défiler la liste vers le bas.',
       phone('<div class="ig-sheet"><div class="ig-row">Copier <span>⧉</span></div><div class="ig-row">Ajouter aux favoris <span>☆</span></div><div class="ig-row ig-hl">Sur l\'écran d\'accueil <span>⊞</span></div><div class="ig-row">Imprimer <span>🖨</span></div></div>')],
@@ -1438,6 +1458,8 @@ function installGuide(){
     ['Touche <b>Installer</b>', 'Le QG arrive sur ton écran d\'accueil.', phone('<div class="ig-app"><span class="ig-ico">QG</span><span>' + escH(QG_nom.get() || 'Le QG') + '</span></div><div class="ig-top"><span>Annuler</span><span class="ig-hl">Installer</span></div>')],
     ['Ouvre le QG <b>depuis l\'icône</b>', 'Connecte-toi avec ton mot de passe. C\'est fait !', phone('<div class="ig-home">' + ['📷','💬','🗺️','🎵','⚙️','📅','🌤️'].map(x => '<span>' + x + '</span>').join('') + '<span class="ig-hl ig-ico">QG</span></div>')]
   ];
+  // ouvert depuis Instagram, Snapchat… : on ne peut pas installer là, il faut le vrai navigateur
+  if(/Instagram|FBAN|FBAV|Snapchat|musical_ly|TikTok/i.test(ua)) SL.splice(0, SL.length, ['Ouvre d\'abord le QG dans ' + (ios ? 'Safari' : 'Chrome'), 'Touche le menu <b>•••</b> de cette page, puis « Ouvrir dans le navigateur ». Ensuite, reviens ici : Toutes les actions, « Installer sur mon téléphone ».', '']);
   let i = 0;
   const draw = () => {
     const [t, sub, ill] = SL[i];
@@ -1451,32 +1473,35 @@ function installGuide(){
     d.querySelector('.ig-f').onclick = () => { if(i === SL.length - 1) close(); else { i++; draw(); } };
     if(d.querySelector('.ig-one')) d.querySelector('.ig-one').onclick = async () => { deferredInstall.prompt(); try{ await deferredInstall.userChoice; }catch(e){} deferredInstall = null; close(); };
   };
-  const close = () => { d.remove(); if(window.QG_P) setTimeout(() => qgTour(false, guideFirst), 300); };
+  const close = () => d.remove();
   document.body.appendChild(d); draw();
 }
 window.QG_installGuide = installGuide;
+/* « déjà vu » gardé dans le profil : rien ne se réaffiche sur un deuxième appareil ou dans l'appli installée */
+const profMark = k => { const P = window.QG_P; if(!P || !P.raw || P.raw[k]) return; P.raw[k] = 1; setDoc('meta/profile', P.raw).catch(() => {}); };
 /* liste « Premiers pas » pour les nouveaux profils */
 function firstSteps(P){
   const K = 'qg.fs.done';
-  if(lsGet(K, false)) return;
+  if(lsGet(K, false) || P.raw.fsx) return;
   const el = document.createElement('div'); el.id = 'qgFs'; document.body.appendChild(el);
-  let open = !lsGet('qg.fs.min', innerWidth < 760);
-  const isIOS2 = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone2 = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  let open = !lsGet('qg.fs.min', innerWidth < 760 && !window.QG_first);
+  const fin = () => { lsSet(K, true); profMark('fsx'); el.remove(); };
   const items = () => [
     ['task', '✍️', 'Ajoute ta première tâche', Object.keys(store).some(p => p.startsWith('tasks/')), () => { document.dispatchEvent(new KeyboardEvent('keydown', { key:'n', bubbles:true })); }],
-    ['chrono', '⏱️', 'Lance le chrono sur une matière', !!(window.QG_weekWork && (QG_weekWork() || {}).tot > 0) || lsGet('qg.fs.chrono', false), () => { location.hash = '#jour'; }],
-    ['cal', '📅', P.cal === 'google' ? 'Connecte Google Agenda' : P.cal === 'ics' ? 'Relie ton calendrier Apple' : 'Agenda : celui du QG', P.cal === 'none' || (P.cal === 'ics' && !!P.ics) || (P.cal === 'google' && !!gTok), () => { if(P.cal === 'google') window.QG_connectGoogle(); else window.QG_calSetup(); }],
-    ['install', '📲', 'Installe le QG sur ton téléphone', !isIOS2 || !!standalone2, installGuide],
-    ['notif', '🔔', 'Active les notifs de la ligue', 'Notification' in window && Notification.permission === 'granted', () => lgOpen()]
-  ];
+    ['chrono', '⏱️', 'Lance le chrono sur une matière', !!(window.QG_weekWork && (QG_weekWork() || {}).tot > 0) || lsGet('qg.fs.chrono', false), () => { location.hash = '#jour'; setTimeout(() => { const e = [...document.querySelectorAll('h1,h2,h3,b,strong,div')].find(x => /^Lancer le chrono$/.test((x.textContent || '').trim())); if(e) e.scrollIntoView({ block:'center', behavior:'smooth' }); }, 300); }],
+    ['dl', '🎯', 'Ajoute ta prochaine échéance', Object.keys(store).some(p => p.startsWith('deadlines/')), () => { window.QG_openComposer && QG_openComposer(); setTimeout(() => { const b = [...document.querySelectorAll('.cp button')].find(x => /Échéance/.test(x.textContent || '')); if(b) b.click(); }, 250); }],
+    P.cal !== 'none' && ['cal', '📅', P.cal === 'google' ? 'Connecte Google Agenda' : 'Relie ton calendrier Apple', (P.cal === 'ics' && !!P.ics) || (P.cal === 'google' && !!gTok), () => { if(P.cal === 'google') window.QG_connectGoogle(); else window.QG_calSetup(); }],
+    onPhone() && ['install', '📲', 'Installe le QG sur ton téléphone', !!isStandalone(), instGo],
+    !/^(ios|no)$/.test(pushState()) && ['notif', '🔔', 'Active les notifs de la ligue', pushState() === 'granted', () => notifPitch(true)]
+  ].filter(Boolean);
   const draw = () => {
     const L = items(), n = L.filter(x => x[3]).length;
-    if(n === L.length){ lsSet(K, true); el.remove(); try{ QG_toast('🎉 Premiers pas terminés !'); }catch(e){} return; }
+    if(n === L.length){ fin(); try{ QG_toast('🎉 Premiers pas terminés !'); }catch(e){} return; }
     el.className = open ? 'open' : '';
     el.innerHTML = '<button class="fs-h" id="fsH"><b>🚀 Premiers pas</b><span>' + n + '/' + L.length + '</span><i>' + (open ? '▾' : '▸') + '</i></button>'
       + (open ? '<div class="fs-l">' + L.map(([k, ic, t, ok]) => '<button class="fs-i' + (ok ? ' ok' : '') + '" data-fs="' + k + '"><span>' + (ok ? '✅' : ic) + '</span>' + t + '</button>').join('') + '<button class="fs-x" id="fsX">Masquer pour toujours</button></div>' : '');
     el.querySelector('#fsH').onclick = () => { open = !open; lsSet('qg.fs.min', !open); draw(); };
-    if(el.querySelector('#fsX')) el.querySelector('#fsX').onclick = () => { lsSet(K, true); el.remove(); };
+    if(el.querySelector('#fsX')) el.querySelector('#fsX').onclick = fin;
     el.querySelectorAll('[data-fs]').forEach(b => b.onclick = () => { const it = items().find(x => x[0] === b.dataset.fs); if(it && !it[3]) it[4](); });
   };
   draw(); setInterval(() => { if(document.body.contains(el)) draw(); }, 5000);
@@ -1520,14 +1545,14 @@ window.QG_guide = () => { lsSet('qg.guide', 0); guideFirst(); };
 function qgTour(force, onEnd){
   if(document.getElementById('qgTour')) return;
   if(!force && lsGet('qg.tour', false)){ onEnd && onEnd(); return; }
-  lsSet('qg.tour', true);
+  lsSet('qg.tour', true); if(!force) profMark('vu');
   { const hb = document.getElementById('qgHub'); if(hb) hb.remove(); }
   const vis = e => { if(!e) return false; const r = e.getBoundingClientRect(); return r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < innerHeight * 1.5 && getComputedStyle(e).visibility !== 'hidden'; };
   const byText = (sel, re) => [...document.querySelectorAll(sel)].find(e => re.test((e.textContent || '').trim()) && vis(e));
   const up = (e, sel) => { if(!e) return e; const c = e.closest(sel); if(c && c.getBoundingClientRect().height < innerHeight * 0.6) return c; let p = e; while(p.parentElement && p.parentElement !== document.body && p.parentElement.getBoundingClientRect().height < Math.min(420, innerHeight * 0.6)) p = p.parentElement; return p; };
   const STEPS = [
     [() => byText('button', /^\+?\s*Nouvelle tâche/) || document.getElementById('mAdd'), '✍️ Une chose à faire ? Ajoute-la ici.'],
-    [() => up(byText('h1,h2,h3,b,strong,div', /^Lancer le chrono$/), '.clay,section,.card,[class*=card]'), '⏱️ Touche une matière : le chrono démarre. Tu bosses, il compte.'],
+    [() => document.querySelector('.v8h-idle') || up(byText('h1,h2,h3,b,strong,div', /^Lancer le chrono$/), '.clay,section,.card,[class*=card]'), '⏱️ Touche une matière : le chrono démarre. Tu bosses, il compte.'],
     [() => up(byText('b,strong,div,span', /^Bossé aujourd'hui$/), 'section,div'), '📊 Ici, tout ce que tu as bossé aujourd\'hui.'],
     [() => up(byText('b,strong,h3,div,span', /^Au programme$/), '.clay,section,[class*=card]'), '📋 Tes tâches du jour. ▶ sur une tâche = chrono sur cette tâche.'],
     [() => up(byText('b,strong,h3,div,span', /^Ma journée$/), '.clay,section,[class*=card]'), '🕒 Glisse une tâche sur une heure pour planifier ta journée.'],
@@ -1537,6 +1562,7 @@ function qgTour(force, onEnd){
     [() => document.getElementById('qgLgBtn'), '🏆 La ligue : ton rang contre les autres. Plus tu bosses, plus tu montes.'],
     [() => byText('button,a', /Toutes les actions/) || document.getElementById('mMore'), '☰ Tout le reste est ici : réglages, couleurs, agenda, profil…']
   ];
+  if(!force) STEPS.splice(0, STEPS.length, STEPS[1], STEPS[0], STEPS[8], STEPS[9]); // à l'arrivée : l'essentiel ; la visite complète reste dans « Toutes les actions »
   let i = -1;
   const ov = document.createElement('div'); ov.id = 'qgTour'; ov.innerHTML = '<div class="tr-hole"></div><div class="tr-tip"><p></p><div><button class="tr-skip">Passer</button><button class="tr-next">Suivant →</button></div></div>'; document.body.appendChild(ov);
   const hole = ov.querySelector('.tr-hole'), tip = ov.querySelector('.tr-tip');
@@ -1571,6 +1597,7 @@ function rememberProfile(name, email, owner){
 }
 function startApp(p, session){
   const P = p ? derive(p) : null; window.QG_P = P; window.QG_RAWP = p;
+  window.QG_first = !!(p && p.nv && !p.vu); // toute première ouverture du compte
   const name = P ? P.name : 'Louis';
   if(P){ // chaque profil a ses propres réglages sur l'appareil (Louis garde les siens)
     const pre = 'u:' + session.user.id + ':', keep = k => /^qg\.(profiles|lgwork|pwset\.|lgprev\.|mail|saved)/.test(k) || /^sb-/.test(k) || k.startsWith('u:');
@@ -1580,6 +1607,7 @@ function startApp(p, session){
     sp.removeItem = function(k){ return this === localStorage && !keep(String(k)) ? rm.call(this, pre + k) : rm.call(this, k); };
     if(P.style){ let pr = {}; try{ pr = JSON.parse(localStorage.getItem('qg.prefs') || '{}') || {}; }catch(e){} pr.accent = P.style.accent || pr.accent; pr.bg = P.style.bg || pr.bg; localStorage.setItem('qg.prefs', JSON.stringify(pr)); }
   }
+  if(P && !QG_first) lsSet('qg.tour', true);
   rememberProfile(name, session.user.email, session.user.id);
   document.title = QG_nom.get() || (P ? 'Le QG' : 'Le QG de Louis');
   const b = document.body; if(P){ b.classList.add('qgp'); if(!P.modules.ville) b.classList.add('qgp-noville'); if(!P.modules.notes) b.classList.add('qgp-nonotes'); }
@@ -1588,7 +1616,7 @@ function startApp(p, session){
   if(P){ QG_EXTRA_ACTIONS.push(['Réglages','👤','Mon profil (matières, options)', () => onboarding(P.raw, saveProfile)]);
     QG_EXTRA_ACTIONS.push(['Réglages','🎨','Fond et couleurs', () => window.QG_colors()]);
     QG_EXTRA_ACTIONS.push(['Réglages','📅','Mon agenda (Google, Apple)', () => window.QG_calSetup()]);
-    QG_EXTRA_ACTIONS.push(['Réglages','📲','Installer sur mon téléphone', () => installGuide()]); }
+    QG_EXTRA_ACTIONS.push(['Réglages','📲','Installer sur mon téléphone', () => instGo()]); }
   QG_EXTRA_ACTIONS.push(['Réglages','✏️','Nom du QG', () => window.QG_nomEdit()]);
   QG_EXTRA_ACTIONS.push(['Réglages','🔁','Changer de profil', () => { try{ sessionStorage.removeItem('qg.entered'); }catch(e){} location.reload(); }]);
   QG_EXTRA_ACTIONS.push(['Réglages','🔑','Mon mot de passe', () => window.QG_setPassword(false)]);
@@ -1600,7 +1628,7 @@ function startApp(p, session){
   QG_EXTRA_ACTIONS.push(['Réglages','🧭','Visite guidée', () => qgTour(true)]);
   QG_EXTRA_ACTIONS.push(['Réglages','📌','Remettre les boutons flottants à leur place', () => window.QG_resetPos()]);
   QG_EXTRA_ACTIONS.push(['Réglages','🎓','Refaire les premiers pas guidés', () => window.QG_guide()]);
-  if(P){ setTimeout(() => { if(!document.getElementById('qgInst') && !document.getElementById('qgPw')) qgTour(false, guideFirst); firstSteps(P); calBanner(P); askSexe(); }, 3000); }
+  if(P){ setTimeout(() => { if(QG_first) qgTour(false, () => firstSteps(P)); else firstSteps(P); calBanner(P); askSexe(); }, 3000); setInterval(instTip, 8000); }
   moodleInbox();
   if(!lsGet('qg.pwset.' + session.user.id, false)){ lsSet('qg.pwset.' + session.user.id, 'asked'); setTimeout(() => window.QG_setPassword(true), 5000); }
   const sc = document.createElement('script'); sc.src = 'app.js?v=' + (CFG.v || 1); document.body.appendChild(sc);
@@ -1710,7 +1738,8 @@ function makeDrag(el, k){
   el.addEventListener('contextmenu', e => e.preventDefault());
 }
 function dragScan(){ makeDrag(document.getElementById('qgLgBtn'), 'lg'); makeDrag(document.getElementById('askFab'), 'claude'); document.querySelectorAll('.wdg-add').forEach(el => makeDrag(el, 'minuteur')); }
-new MutationObserver(() => dragScan()).observe(document.documentElement, { childList: true, subtree: true });
+let dragQ = false;
+new MutationObserver(() => { if(dragQ) return; dragQ = true; requestAnimationFrame(() => { dragQ = false; dragScan(); }); }).observe(document.documentElement, { childList: true, subtree: true });
 addEventListener('resize', () => [['qgLgBtn', 'lg'], ['askFab', 'claude']].forEach(([id, k]) => { const el = document.getElementById(id); if(el) applyPos(el, k); }));
 window.QG_resetPos = () => { ['lg', 'claude', 'minuteur'].forEach(k => localStorage.removeItem(posKey(k))); location.reload(); };
 /* sans position choisie, les boutons flottants de droite s'empilent sans se chevaucher : Claude en bas, minuteur au-dessus, ligue tout en haut */
@@ -2145,6 +2174,7 @@ function hubDraw(){
     + '<button class="hb-t" data-go="troph"><span class="hb-i"><svg viewBox="0 0 24 24"><circle cx="12" cy="15" r="5.5"/><path d="M8.5 10.5 6 3.5h12l-2.5 7M12 13v4"/></svg></span><b>Trophées</b><small>' + tn + ' / ' + TROPH.length + ' débloqués</small></button>'
     + '<button class="hb-t hb-wide" data-go="claude"><span class="hb-i"><svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M15 7l5 5-5 5"/></svg></span><b>Relier mon Claude</b><small>Ajoute tes tâches et pose tes questions au QG directement depuis Claude</small></button>'
     + '</div></div>';
+  if(window.QG_deco) QG_deco(h);
   h.querySelector('#hbX').onclick = hubClose; h.querySelector('#hbAv').onclick = () => avatarOpen();
   h.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const k = b.dataset.go;
     if(k === 'qg') return hubClose();
@@ -2207,9 +2237,10 @@ const FAKE = n => { const PR = LG.rows.filter(r => !LG.me || r.owner !== LG.me.o
   return [['🐐', a + ' vient de finir 3 h d\'affilée de micro', ga + ' vous mog, bande de merdes.'], ['⚔️', b + ' te défie', 'Qui bosse le plus d\'ici dimanche ? Accepte ou assume d\'être une poule.'], ['💀', a + ' bosse à minuit', 'Couche-tard débloqué. Toi tu dors, ' + ga.toLowerCase() + ' te passe devant.'], ['⚡', c + ' vient de te dépasser', 'Tu vas laisser faire ?'], ['👑', b + ' ' + gb + ' de la journée : 7 h 12', 'Les autres, vous êtes des figurants.'], ['🫠', '0 min aujourd\'hui', 'Même le chat a plus bossé que toi.']].slice(0, n || 6); };
 function notifPitch(force){
   const ps = pushState(); if(ps === 'granted' || ps === 'no') return false;
-  if(document.getElementById('qgNP') || document.querySelector('#qgOnb,#qgTour,#qgInst,#qgLogin,#qgCoach,#qgPw,#qgHub,#qgGG,.lg-sheet,#qgRace,#qgCity,#qgLg,#qgNotes') || document.querySelector('#modalRoot .modal')) return false;
+  if(!force && (ps === 'ios' || asked || (window.QG_P && QG_P.raw.nv && !hasWorked()) || (window.QG_P && onPhone() && !isStandalone() && !lsGet('qg.inst', { n:0 }).n))) return false; // iPhone sans l'appli : instTip suffit ; compte neuf : pas avant le premier chrono ; téléphone : l'installation d'abord
+  if(document.getElementById('qgNP') || document.querySelector('#qgOnb,#qgTour,#qgInst,#qgLogin,#qgCoach,#qgPw,#qgHub,#qgGG,#qgIT,.lg-sheet,#qgRace,#qgCity,#qgLg,#qgNotes') || document.querySelector('#modalRoot .modal')) return false;
   const last = lsGet('qg.npAt', 0); if(!force && Date.now() - last < 20 * 3600e3) return false;
-  lsSet('qg.npAt', Date.now());
+  asked = true; lsSet('qg.npAt', Date.now());
   const d = document.createElement('div'); d.id = 'qgNP';
   const btn = ps === 'ios' ? '<button class="np-go" id="npGo">📲 Installer le QG sur l\'écran d\'accueil</button><p class="np-s">Sur iPhone, les notifs ne marchent que si le QG est installé. 30 secondes, promis.</p>'
     : ps === 'denied' ? '<p class="np-s"><b>Tu les as bloquées.</b> Va dans <b>Réglages › Notifications › Le QG</b> (ou les réglages du site dans ton navigateur) et active-les.</p><button class="np-go" id="npOk">C\'est fait</button>'
@@ -2273,7 +2304,7 @@ function lgStart(name){
   setInterval(raceTick, 1000);
   setTimeout(() => { go(); routeHash(); }, 4000);
   const hashGo = /^#(lg|fil|defis|defi=|live=)/.test(location.hash);
-  if(!hashGo){ let n = 0; const t = setInterval(() => { if(++n > 20){ clearInterval(t); return; } if(document.querySelector('#qgOnb,#qgTour,#qgCoach,#qgInst,#qgLogin,#qgPw,#qgGG') || (window.QG_P && !lsGet('qg.tour', false))) return; clearInterval(t); hubOpen(); }, 700); } setInterval(go, 60000); setInterval(() => wgPush().catch(() => {}), 20000); setInterval(() => { try{ lgCard(); hubLive(); }catch(e){} }, 30000);
+  if(!hashGo && !window.QG_first){ let n = 0; const t = setInterval(() => { if(++n > 20){ clearInterval(t); return; } if(document.querySelector('#qgOnb,#qgTour,#qgCoach,#qgInst,#qgLogin,#qgPw,#qgGG') || (window.QG_P && !lsGet('qg.tour', false))) return; clearInterval(t); hubOpen(); }, 700); } setInterval(go, 60000); setInterval(() => wgPush().catch(() => {}), 20000); setInterval(() => { try{ lgCard(); hubLive(); }catch(e){} }, 30000);
   addEventListener('hashchange', routeHash);
   setTimeout(pitchLoop, 9000);
 }
@@ -2295,6 +2326,6 @@ function lgStart(name){
   await domReady;
   if(prof){ startApp(prof, session); return; }
   if(count > 0){ startApp(null, session); return; }
-  onboarding(null, p => setDoc('meta/profile', p).then(() => { startApp(p, session); if(/iPhone|iPad|iPod/.test(navigator.userAgent) && !(matchMedia('(display-mode: standalone)').matches || navigator.standalone)) setTimeout(installGuide, 1800); }));
+  onboarding(null, p => setDoc('meta/profile', p).then(() => { startApp(p, session); }));
 })();
 })();
